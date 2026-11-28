@@ -575,7 +575,7 @@ export default class Workspace extends View {
           .id("workspace-list")
           .flex_1()
           .min_h(0)
-          .overflow_y_scrollbar()
+          .overflow_y_scroll()
           .track_scroll(this.scroll)
           .children(rows.map((r) => this.renderRow(r, ctx))),
       );

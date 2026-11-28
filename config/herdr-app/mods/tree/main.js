@@ -656,7 +656,7 @@ export default class Tree extends View {
           .id("tree-list")
           .flex_1()
           .min_h(0)
-          .overflow_y_scrollbar()
+          .overflow_y_scroll()
           .track_scroll(this.scroll)
           .children(this.rows.map((r, i) => (r.kind === "root" ? this.renderRoot(r, isFocused) : this.renderEntry(r, i, isFocused)))),
       )
