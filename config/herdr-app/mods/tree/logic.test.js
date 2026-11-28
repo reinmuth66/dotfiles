@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseStatus, ORDER, STRENGTH, folderState, counts, GIT_STYLE, fileIcon, flatten, treeRoot, parentIndex } from "./logic.js";
+import { parseStatus, ORDER, STRENGTH, folderState, entryState, counts, GIT_STYLE, fileIcon, flatten, treeRoot, parentIndex } from "./logic.js";
 import { GLYPH, PALETTE } from "./ui.js";
 
 test("parseStatus: 空白と日本語のパス", () => {
@@ -31,6 +31,13 @@ test("folderState と counts", () => {
   assert.equal(folderState(s, "modules"), null);
   assert.deepEqual(counts(s), [{ state: "staged", n: 1 }, { state: "modified", n: 1 }, { state: "deleted", n: 1 }, { state: "untracked", n: 1 }]);
   assert.deepEqual(counts({}), []);
+});
+test("entryState: 開いたフォルダは印を出さず、閉じたフォルダは中の一番強いもの", () => {
+  const s = { "config/a.md": "modified", "x.nix": "deleted" };
+  assert.equal(entryState(s, { rel: "config", dir: true, open: true }), null);
+  assert.equal(entryState(s, { rel: "config", dir: true, open: false }), "modified");
+  assert.equal(entryState(s, { rel: "config/a.md", dir: false }), "modified");
+  assert.equal(entryState(s, { rel: "y.nix", dir: false }), null);
 });
 test("folderState: 名前の前方一致でフォルダを取り違えない", () => {
   assert.equal(folderState({ "config2/a": "modified" }, "config"), null);

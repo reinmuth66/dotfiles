@@ -47,6 +47,12 @@ export function folderState(states, folder) {
   return best;
 }
 
+// 行に出す印。開いたフォルダは中の行が印を出すので、自分では出さない (Issue #152)
+export function entryState(states, row) {
+  if (!row.dir) return states[row.rel] ?? null;
+  return row.open ? null : folderState(states, row.rel);
+}
+
 export function counts(states) {
   const n = {};
   for (const state of Object.values(states)) n[state] = (n[state] ?? 0) + 1;

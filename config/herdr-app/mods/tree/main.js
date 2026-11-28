@@ -22,7 +22,7 @@ import {
 } from "herdr";
 import { GLYPH, METRICS, PALETTE, REMOTE_LABEL, cells, isRemoteAddress, isRemoteSpace } from "./ui.js";
 import { RETRY_MS, repoRoot } from "./data.js";
-import { GIT_STYLE, counts, fileIcon, flatten, folderState, parentIndex, parseStatus, treeRoot } from "./logic.js";
+import { GIT_STYLE, counts, entryState, fileIcon, flatten, parentIndex, parseStatus, treeRoot } from "./logic.js";
 import { REFS_ARGS, failureReason, filterBranches, parseRefs, switchPlan } from "./branches.js";
 import { renderPicker } from "./picker.js";
 
@@ -530,7 +530,7 @@ export default class Tree extends View {
     const icon = row.dir
       ? { text: row.open ? GLYPH.folderOpen : GLYPH.folder, fg: PALETTE.blue }
       : fileIcon(row.name, this.icons);
-    const state = row.dir ? folderState(this.states, row.rel) : this.states[row.rel];
+    const state = entryState(this.states, row);
     const style = state ? GIT_STYLE[state] : null;
     const faded = row.name.startsWith(".") || this.isIgnored(row.rel);
     return this.cursorBg(
