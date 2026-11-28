@@ -59,31 +59,6 @@
       ]
     },
     {
-      "id": "preview-area",
-      "type": "stack",
-      "active": "preview",
-      "size": { "px": 480 },
-      "min": 160,
-      "max": 900,
-      "children": [
-        {
-          "id": "preview",
-          "type": "block",
-          "content": { "mod": "preview" }
-        },
-        {
-          "id": "wtr",
-          "type": "block",
-          "content": { "terminal": "wtr" }
-        },
-        {
-          "id": "browser",
-          "type": "block",
-          "content": { "terminal": "browser" }
-        }
-      ]
-    },
-    {
       "id": "agent-area",
       "type": "block",
       "min": 320,

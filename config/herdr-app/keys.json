@@ -32,7 +32,6 @@
     "cmd-b": "layout.toggle:sidebar",
     "cmd-shift-b": "resize-mode.cycle-sidebar",
     "cmd-u": "workspace.toggle-view",
-    "cmd-p": "resize-mode.wtr",
     "cmd-r": "resize-mode.start",
     "cmd-e": "layout.switch",
     "cmd-o": "mod.open:picker",

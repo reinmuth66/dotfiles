@@ -122,7 +122,7 @@ function ringElement(fraction, color, highlight) {
 
 function agentIcon(program, model) {
   const spec = agentIconSpec(program, model);
-  if (!spec) return div().w(METRICS.agentIcon).text_size(METRICS.agentIcon).text_color(PALETTE.overlay2).child(GLYPH.terminal);
+  if (!spec) return div().w(METRICS.agentIcon).text_size(METRICS.agentIcon).text_color(PALETTE.overlay2).child(GLYPH.shell);
   if (spec.tint) return svg(spec.src).text_color(spec.color ?? PALETTE.text).w(spec.size).h(spec.size);
   return image(spec.src).w(spec.size).h(spec.size);
 }

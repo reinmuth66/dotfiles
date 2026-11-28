@@ -8,7 +8,7 @@ export const isAgentPane = (pane) => pane.status != null || Boolean(pane.program
 // 別のコンピューターの枠では、main.js が session と repoRoot に null を渡す
 export function headerFor({ pane, session, repoRoot, home }) {
   // mod の枠 (pane.split {mod}) は端末を持たない。枠の名前だけ
-  if (pane.terminal == null) return { kind: "plain", icon: GLYPH.terminal, text: pane.title ?? pane.mod ?? "" };
+  if (pane.terminal == null) return { kind: "plain", icon: GLYPH.shell, text: pane.title ?? pane.mod ?? "" };
   const program = pane.program;
   if (isAgentPane(pane)) {
     const pct = contextPercent(session?.context);

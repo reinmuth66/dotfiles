@@ -1,12 +1,12 @@
-// 大きさを変えるモードと、帯の 3 通りの切り替え、wtr の出し入れ。
+// 大きさを変えるモードと、帯の 3 通りの切り替え。
 // レイアウトの floating に置く。モードの間だけ「RESIZE」と描き、それ以外は何も描かない。
-// コマンド: resize-mode.start (モードに入る)、resize-mode.cycle-sidebar (帯の出し分け)、resize-mode.wtr (wtr の出し入れ)
+// コマンド: resize-mode.start (モードに入る)、resize-mode.cycle-sidebar (帯の出し分け)
 // 判断は logic.js にある。ここは herdr とのやり取りだけ。
 
 import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { checking, focused, layout, nextCommand, run, theme } from "herdr";
-import { keyToMove, nextSize, nextSidebarMode, wtrStep, LIMITS, STEP } from "./logic.js";
+import { keyToMove, nextSize, nextSidebarMode, LIMITS, STEP } from "./logic.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -58,7 +58,6 @@ export default class ResizeMode extends View {
     this.handle = cx.focus_handle();
     this.active = false;
     this.back = null; // モードに入る前のフォーカス
-    this.wtrBack = null; // wtr を開く前のフォーカス
     this.sidebarMode = loadSidebarMode();
     if (checking()) return;
     applySidebarMode(this.sidebarMode);
@@ -67,7 +66,6 @@ export default class ResizeMode extends View {
         const c = await nextCommand();
         if (c === "start") this.start(cx);
         else if (c === "cycle-sidebar") this.cycleSidebar();
-        else if (c === "wtr") this.toggleWtr(cx);
         else if (c === "focus" && this.active) this.handle.focus();
         cx.notify();
       }
@@ -106,31 +104,6 @@ export default class ResizeMode extends View {
     const back = this.back;
     this.back = null;
     if (!focusTarget(back)) run("pane.go", { direction: "left" });
-  }
-
-  toggleWtr(cx) {
-    const area = find(layout(), "preview-area");
-    if (!area) return;
-    const step = wtrStep({
-      hidden: Boolean(area.hidden),
-      active: area.active ?? null,
-      onWtr: focused()?.terminal === "wtr",
-    });
-    if (step === "show") {
-      this.wtrBack = currentFocus();
-      run("layout.show", { id: "preview-area" });
-      run("layout.select", { stack: "preview-area", child: "wtr" });
-      // 欄が出た直後でないと pane.focus が no such pane で失敗する
-      cx.timer.after(50, () => run("pane.focus", { terminal: "wtr" }));
-    } else if (step === "focus") {
-      this.wtrBack = currentFocus();
-      run("pane.focus", { terminal: "wtr" });
-    } else {
-      run("layout.hide", { id: "preview-area" });
-      const back = this.wtrBack;
-      this.wtrBack = null;
-      if (!focusTarget(back)) run("pane.go", { direction: "left" });
-    }
   }
 
   cycleSidebar() {

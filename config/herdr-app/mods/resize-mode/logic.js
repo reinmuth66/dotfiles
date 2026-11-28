@@ -3,20 +3,16 @@
 // 1 回に動かす量 (px)
 export const STEP = 20;
 
-// 動かすブロックと、下限と上限、レイアウトに px の値がないときの大きさ。
-// プレビューの上限は、エージェントの枠が潰れないよう 900 に抑える (同梱の main の右パネルと同じ)
+// 動かすブロックと、下限と上限、レイアウトに px の値がないときの大きさ
 export const LIMITS = {
   sidebar: { id: "sidebar", min: 160, max: 480, fallback: 240 },
-  preview: { id: "preview-area", min: 160, max: 900, fallback: 480 },
   workspace: { id: "workspace", min: 80, max: 1200, fallback: 300 },
 };
 
 // u / a / o / i は、focus していた pane の境目を上 / 下 / 左 / 右へ動かす (pane.resize)。
-// Shift を付けた ijkl は、j と l がプレビューの幅、i と k が帯の中の一覧の高さ。y と h は帯の幅 (狭く / 広く)
+// Shift を付けた i と k は帯の中の一覧の高さ。y と h は帯の幅 (狭く / 広く)
 const PANE_MOVES = { u: "up", a: "down", o: "left", i: "right" };
 const SHIFT_MOVES = {
-  j: { target: "preview", delta: STEP },
-  l: { target: "preview", delta: -STEP },
   k: { target: "workspace", delta: STEP },
   i: { target: "workspace", delta: -STEP },
 };
@@ -46,11 +42,4 @@ const SIDEBAR_MODES = ["both", "list", "tree"];
 export function nextSidebarMode(mode) {
   const i = SIDEBAR_MODES.indexOf(mode);
   return SIDEBAR_MODES[(i + 1) % SIDEBAR_MODES.length];
-}
-
-// wtr の出し入れの次の一手を決める
-export function wtrStep({ hidden, active, onWtr }) {
-  if (hidden || active !== "wtr") return "show";
-  if (!onWtr) return "focus";
-  return "hide";
 }

@@ -32,7 +32,7 @@ test("サイドバーに最小の幅がある", () => {
 });
 
 test("resize-mode が動かすブロックの id がある", () => {
-  for (const id of ["sidebar", "usage", "workspace", "tree", "preview-area", "agent-area"]) {
+  for (const id of ["sidebar", "usage", "workspace", "tree", "agent-area"]) {
     assert.ok(byId[id], `${id} がない`);
   }
 });
@@ -43,9 +43,4 @@ test("枠の見出しは pane-header", () => {
 
 test("帯の中は usage、workspace、tree の 3 つの自分の mod", () => {
   assert.deepEqual(byId.sidebar.children.map((c) => [c.id, c.content?.mod]), [["usage", "usage"], ["workspace", "workspace"], ["tree", "tree"]]);
-});
-
-test("preview-area の stack に preview、wtr、browser の枠がある", () => {
-  assert.deepEqual(byId["preview-area"].children.map((c) => c.id), ["preview", "wtr", "browser"]);
-  assert.equal(byId.browser.content.terminal, "browser");
 });

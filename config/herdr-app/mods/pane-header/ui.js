@@ -16,7 +16,6 @@ export const GLYPH = {
   diffAdded: "\u{f457}",
   diffRemoved: "\u{f458}",
   branch: "\u{f418}",
-  terminal: "\u{f489}",
 };
 
 // WezTerm の process_icons から。yazi だけ md_duck
@@ -40,7 +39,6 @@ export const GLYPH_INK = {
   [GLYPH.space]: 12,
   [GLYPH.shell]: 13.3,
   [GLYPH.yazi]: 13.3,
-  [GLYPH.terminal]: 16,
   [PROCESS_ICONS.git]: 12.7,
   [PROCESS_ICONS.gh]: 12.1,
   [PROCESS_ICONS.lua]: 14,
@@ -191,7 +189,7 @@ const baseName = (path) => path.replace(/\/+$/, "").split("/").pop() || path;
 
 // 枠の見出しの、エージェント以外の 3 行 (プログラム、リポジトリの中のシェル、外のシェル)
 export function paneLabel({ processName, shell, cwd, repoRoot, home }) {
-  if (!shell) return { icon: (Object.hasOwn(PROCESS_ICONS, processName) ? PROCESS_ICONS[processName] : GLYPH.terminal), text: processName };
+  if (!shell) return { icon: Object.hasOwn(PROCESS_ICONS, processName) ? PROCESS_ICONS[processName] : GLYPH.shell, text: processName };
   const icon = GLYPH.shell;
   if (!cwd) return { icon, text: processName };
   const trim = (p) => (p.length > 1 ? p.replace(/\/+$/, "") : p);
