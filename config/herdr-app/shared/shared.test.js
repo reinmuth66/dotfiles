@@ -7,6 +7,7 @@ import {
   PROCESS_ICONS,
   STATUS,
   PALETTE,
+  selectedFill,
   mostUrgent,
   contextPercent,
   contextColor,
@@ -119,6 +120,11 @@ test("別のコンピューターの判断", () => {
   assert.equal(isRemoteAddress("laptop/t1"), true);
 });
 // mod は自分のフォルダの外を import できないので、正本を写して使う。写しがずれていないこと
+test("selectedFill は surface0 に chrome の透明度を付ける", () => {
+  assert.equal(selectedFill("#1e2030b3"), "#363a4fb3");
+  assert.equal(selectedFill("#1e2030"), "#363a4f");
+});
+
 test("ui.js と data.js の写しは正本と同じ", () => {
   for (const name of ["ui.js", "data.js"]) {
     const original = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");

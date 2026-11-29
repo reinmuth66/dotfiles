@@ -2,7 +2,7 @@
 // どちらも statusline.sh が書き出す。表示の組み立ては logic.js、色と寸法は ui.js にある
 import { View, div, image, svg, PathBuilder } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { checking } from "herdr";
+import { checking, theme } from "herdr";
 import { METRICS, PALETTE, arcSteps, cells } from "./ui.js";
 import { watchJsonDir } from "./data.js";
 import { pickAgyPool, windowView } from "./logic.js";
@@ -128,6 +128,8 @@ export default class Usage extends View {
         if (e.click_count >= 2) cx.stop_propagation();
       })
       .size_full()
+      // サイドバーの地はレイアウトでは塗らず、mod が塗る (shared/ui.js の selectedFill)
+      .bg(theme().chrome)
       .pl(METRICS.padLeft)
       .pr(PAD_RIGHT)
       .items_center()
