@@ -490,7 +490,7 @@ export default class Tree extends View {
       ? counts(this.states).map(({ state, n }) =>
           h_flex()
             .flex_none()
-            .gap(2)
+            .gap(4.5)
             .items_center()
             .child(this.glyph(GIT_STYLE[state].glyph, GIT_STYLE[state].color))
             .child(div().text_color(PALETTE.subtext0).child(String(n))),
@@ -522,7 +522,7 @@ export default class Tree extends View {
           .child(this.rootOpen ? GLYPH.rootOpen : GLYPH.rootClosed),
       )
       .child(div().flex_1().min_w(0).truncate().font_weight(700).text_color(PALETTE.text).child(row.name))
-      .child(h_flex().flex_none().gap(cells(1)).items_center().children(marks));
+      .child(h_flex().flex_none().gap(cells(0.5)).items_center().children(marks));
   }
 
   // [padLeft][depth+1 × 字下げ][記号の枠][間][名前][右端の git の印]

@@ -372,7 +372,7 @@ export default class Workspace extends View {
     const line = h_flex()
       .flex_none()
       .w_full()
-      .h(METRICS.row)
+      .h(METRICS.treeRow)
       .pl(indent)
       .pr(PAD_RIGHT)
       .items_center()
@@ -449,7 +449,7 @@ export default class Workspace extends View {
       div()
         .absolute()
         .left(offset)
-        .top((METRICS.row - METRICS.ring) / 2)
+        .top((METRICS.treeRow - METRICS.ring) / 2)
         .child(ringElement(pct == null ? 0 : Math.min(1, pct / 100), pct == null ? null : contextColor(pct), highlight)),
     );
     slot.push(agentIcon(r.program, session?.model ?? null).flex_none());
