@@ -17,6 +17,14 @@ stdenvNoCC.mkDerivation rec {
     runHook preInstall
     # tarball に macOS の拡張属性 (._*) が入っていて、GNU tar はふつうのファイルとして出す。署名の外のファイルになり、起動が止められるので消す
     find . -name '._*' -delete
+    # データのフォルダ名 (terminal-browser-<8 桁>) は、置き場所のパスの sha256 から作られ、cookie などの userData もそこにある。
+    # 本体は Homebrew の版のフォルダしか正規化しないので、ストアのパスも 1 つに寄せて、更新してもフォルダが変わらないようにする。
+    # 置き換えが外れたら (本体の書き方が変わったら) ビルドを止める
+    for f in cli/dist/main.js browser/dist/main.js; do
+      substituteInPlace "$f" --replace-fail \
+        '[^/\\]+/, "$1");' \
+        '[^/\\]+/, "$1").replace(/^\/nix\/store\/[^/]+-terminal-browser-[^/]+/, "/nix/store/terminal-browser");'
+    done
     mkdir -p $out/share/terminal-browser $out/bin
     cp -R . $out/share/terminal-browser/
     ln -s $out/share/terminal-browser/bin/terminal-browser $out/bin/terminal-browser
