@@ -3,10 +3,10 @@
 // 同梱の pane mod を元にした。props: { pane, terminal }。押すとその枠に移る
 import { View, div, image, svg, PathBuilder } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { focused, home, panes, props, run } from "herdr";
+import { focused, home, panes, props, run, shared, theme } from "herdr";
 import { GLYPH, GLYPH_INK, METRICS, PALETTE, agentIconSpec, arcSteps, isRemoteAddress, tone, toneColor } from "./ui.js";
 import { repoRootNow, watchJsonDir } from "./data.js";
-import { headerFor, isAgentPane } from "./logic.js";
+import { RESIZE_KEY, headerFor, isAgentPane, isResizeTarget } from "./logic.js";
 
 const FONT = "Moralerspace Neon HW";
 // 端末と同じ大きさ (settings.json の font_size)。文字の始まり (padLeft + 輪 + gap = 34px) が端末の 4 文字目の位置に
@@ -102,7 +102,7 @@ export default class PaneHeader extends View {
               .flex_none()
               .when(ink != null, (g) => g.w(ink))
               .text_size(METRICS.glyphSize)
-              .text_color(PALETTE.overlay0)
+              .text_color(c.glyph ?? PALETTE.overlay0)
               .child(h.icon),
           ),
       )
@@ -134,6 +134,12 @@ export default class PaneHeader extends View {
       .on_click(() => run("pane.focus", { pane: p.pane }));
     // focus している枠だけ濃く (TONE)
     const on = focused()?.pane === p.pane;
+    // resize-mode が動かしている pane は、地を暖色 (peach) にし、文字を端末の地の色にする。
+    // キー入力が resize-mode にある間は herdr がフォーカスの枠を描かないので、その代わり
+    if (isResizeTarget(shared(RESIZE_KEY), p.pane)) {
+      const ink = theme().background;
+      return this[h.kind === "agent" ? "agent" : "plain"](el.bg(PALETTE.peach), h, { name: ink, extra: ink, tokens: ink, glyph: ink });
+    }
     const c = { ...tone(on), tokens: toneColor(h.tokensColor, on) };
     return h.kind === "agent" ? this.agent(el, h, c) : this.plain(el, h, c);
   }

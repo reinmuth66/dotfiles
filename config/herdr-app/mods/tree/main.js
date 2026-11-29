@@ -1165,11 +1165,11 @@ export default class Tree extends View {
             .children(footerChildren),
         ),
       )
-      .children(this.picker ? [this.renderPickerWindow()] : []);
+      .children(this.picker ? [this.renderPickerWindow(footerChildren.length)] : []);
   }
 
-  // ブランチ名の行のすぐ上に重ねる。幅は帯の幅から左右の余白を引いたもの (left と right で決める)
-  renderPickerWindow() {
+  // フッター (git 状態とブランチ名) のすぐ上に重ねる。幅は帯の幅から左右の余白を引いたもの (left と right で決める)
+  renderPickerWindow(footerRows) {
     const rows = this.pickerRows();
     this.picker.cursor = Math.max(0, Math.min(this.picker.cursor, rows.length - 1));
     const { query, cursor, message } = this.picker;
@@ -1177,7 +1177,8 @@ export default class Tree extends View {
       .absolute()
       .left(METRICS.padLeft)
       .right(METRICS.padLeft)
-      .bottom(FOOTER_ROW + FOOTER_PAD_Y)
+      // フッターの高さ (行、上下の余白、上の区切り線 1px) の分だけ上げ、フッターの外に出す
+      .bottom(FOOTER_ROW * footerRows + FOOTER_PAD_Y * 2 + 1)
       .child(renderPicker({ query, rows, cursor, message, width: null }));
   }
 }

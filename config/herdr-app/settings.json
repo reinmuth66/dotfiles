@@ -4,6 +4,7 @@
     "enabled": true
   },
   "font": "Moralerspace Neon HW",
+  "ui_font": "Moralerspace Neon HW",
   "font_size": 13,
   "font_ligatures": false,
   "terminal_line_height": 1,

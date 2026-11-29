@@ -1,12 +1,13 @@
 // 大きさを変えるモードと、帯の 3 通りの切り替え。
-// レイアウトの floating に置く。モードの間だけ「RESIZE」と描き、それ以外は何も描かない。
-// コマンド: resize-mode.start (モードに入る)、resize-mode.cycle-sidebar (帯の出し分け)
+// レイアウトの floating に置く。モードの間はキーを受ける大きさ 0 の要素だけを描き、見た目には何も出さない。
+// モードの間は、動かしている pane を共有の値 (RESIZE_KEY) に書き、pane-header がその見出しの色を変える
+// (キー入力がこの mod にあるので、herdr は pane のフォーカスの枠を描かない。代わりに見出しで示す)。
+// コマンド: resize-mode.toggle (モードに入る。モードの間なら抜ける)、resize-mode.cycle-sidebar (帯の出し分け)
 // 判断は logic.js にある。ここは herdr とのやり取りだけ。
 
 import { View, div } from "gpui-kit";
-import { h_flex } from "gpui-base";
-import { checking, focused, layout, nextCommand, run, theme } from "herdr";
-import { keyToMove, nextSize, nextSidebarMode, LIMITS, STEP } from "./logic.js";
+import { checking, focused, layout, nextCommand, run, setShared } from "herdr";
+import { keyToMove, nextSize, nextSidebarMode, resizeState, LIMITS, RESIZE_KEY, STEP } from "./logic.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -60,11 +61,16 @@ export default class ResizeMode extends View {
     this.back = null; // モードに入る前のフォーカス
     this.sidebarMode = loadSidebarMode();
     if (checking()) return;
+    // 共有の値は再起動のあとも残るので、前のモードの値を消す
+    setShared(RESIZE_KEY, null);
     applySidebarMode(this.sidebarMode);
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
-        if (c === "start") this.start(cx);
+        if (c === "toggle") {
+          if (this.active) this.exit();
+          else this.start(cx);
+        }
         else if (c === "cycle-sidebar") this.cycleSidebar();
         else if (c === "focus" && this.active) this.handle.focus();
         cx.notify();
@@ -75,15 +81,20 @@ export default class ResizeMode extends View {
   start(cx) {
     if (!this.active) this.back = currentFocus();
     this.active = true;
+    this.publish();
     this.handle.focus();
     // 描く前は focus を受ける要素がないので、描いたあとにもう一度取る
     cx.timer.after(16, () => this.active && this.handle.focus());
-    // クリックなどでフォーカスが外へ出たら、モードを畳む (RESIZE の表示を残さない)
+    // モードは cmd-r でしか抜けない。クリックなどでフォーカスが外へ出たら、モードを続けたまま、
+    // 移った先の pane を動かす相手にしてフォーカスを取り戻す (pane 以外へ移ったときは相手を変えない)
     if (!this.watching) {
       this.watching = true;
       cx.timer.every(200, (cx) => {
         if (this.active && this.focusedOnce && !this.handle.is_focused()) {
-          this.collapse();
+          const now = currentFocus();
+          if (now.pane) this.back = now;
+          this.publish();
+          this.handle.focus();
           cx.notify();
         }
         if (this.active && this.handle.is_focused()) this.focusedOnce = true;
@@ -91,19 +102,18 @@ export default class ResizeMode extends View {
     }
   }
 
-  // フォーカスは動かさずに、モードだけを畳む (修飾キー付きの操作や、外へのクリックのとき)
-  collapse() {
-    this.active = false;
-    this.back = null;
-    this.focusedOnce = false;
-  }
-
   exit() {
     this.focusedOnce = false;
     this.active = false;
     const back = this.back;
     this.back = null;
+    this.publish();
     if (!focusTarget(back)) run("pane.go", { direction: "left" });
+  }
+
+  // 動かしている pane を pane-header に知らせる (モードの外では null)
+  publish() {
+    setShared(RESIZE_KEY, resizeState(this.active, this.back));
   }
 
   cycleSidebar() {
@@ -119,15 +129,13 @@ export default class ResizeMode extends View {
   key(e, cx) {
     const move = keyToMove(e.key, e.modifiers ?? {});
     if (!move) return;
-    if (move === "collapse") {
-      // キーは止めずに global の操作 (cmd-l の pane.go など) に渡す
-      this.collapse();
-      cx.notify();
+    if (move === "swallow") {
+      // cmd-r 以外の修飾キー付きのキーは、モードの間は何もしない
+      cx.stop_propagation();
       return;
     }
-    if (move === "exit") this.exit();
     // focus はこの mod にあるので、モードに入る前の pane を名指しする
-    else if (move.target === "pane") {
+    if (move.target === "pane") {
       if (this.back?.pane) run("pane.resize", { direction: move.direction, pane: this.back.pane, px: STEP });
     } else resize(LIMITS[move.target], move.delta);
     cx.stop_propagation();
@@ -136,17 +144,11 @@ export default class ResizeMode extends View {
 
   render() {
     if (!this.active) return div();
-    const t = theme();
-    return h_flex()
+    // キーを受けるためだけの要素。モードの印は pane-header が見出しに出す
+    return div()
       .id("resize-mode")
       .track_focus(this.handle)
       .on_key_down((e, cx) => this.key(e, cx))
-      .h(22)
-      .px(10)
-      .items_center()
-      .text_size(11)
-      .font_semibold()
-      .text_color(t.accent)
-      .child("RESIZE");
+      .size(0);
   }
 }

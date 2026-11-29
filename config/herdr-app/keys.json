@@ -33,7 +33,7 @@
     "cmd-shift-b": "resize-mode.cycle-sidebar",
     "cmd-alt-b": "tree.toggle",
     "cmd-u": "workspace.toggle-view",
-    "cmd-r": "resize-mode.start",
+    "cmd-r": "resize-mode.toggle",
     "cmd-e": "layout.switch",
     "cmd-p": "mod.open:picker",
     "cmd-shift-p": "app.palette",

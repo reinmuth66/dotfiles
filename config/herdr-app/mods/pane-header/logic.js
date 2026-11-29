@@ -36,3 +36,9 @@ export function headerFor({ pane, session, repoRoot, home }) {
   });
   return { kind: "plain", icon: label.icon, text: label.text };
 }
+
+// resize-mode が、モードの間に動かしている pane を書く共有の値の鍵 (resize-mode/logic.js の RESIZE_KEY と同じ)
+export const RESIZE_KEY = "resize-mode";
+
+// この見出しの pane を、resize-mode が動かしているか
+export const isResizeTarget = (state, pane) => state?.pane != null && state.pane === pane;

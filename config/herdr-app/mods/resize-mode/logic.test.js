@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { keyToMove, nextSize, nextSidebarMode, LIMITS } from "./logic.js";
+import { keyToMove, nextSize, nextSidebarMode, resizeState, LIMITS } from "./logic.js";
 
-// u/a/o/i は pane の境目 (上/下/左/右)、Shift を付けた u/a/o/i は帯の境目 (u/a: 一覧の高さ、o/i: 帯の幅)、Enter/Escape で抜ける
+// u/a/o/i は pane の境目 (上/下/左/右)、Shift を付けた u/a/o/i は帯の境目 (u/a: 一覧の高さ、o/i: 帯の幅)
 test("keyToMove: 境目を動かすキー", () => {
   assert.deepEqual(keyToMove("u"), { target: "pane", direction: "up" });
   assert.deepEqual(keyToMove("a"), { target: "pane", direction: "down" });
@@ -17,17 +17,19 @@ test("keyToMove: 境目を動かすキー", () => {
   for (const k of ["y", "h", "j", "k", "l", "x", "constructor"]) assert.equal(keyToMove(k, { shift: true }), null);
 });
 
-test("keyToMove: Enter と Escape で抜ける", () => {
-  assert.equal(keyToMove("enter"), "exit");
-  assert.equal(keyToMove("escape"), "exit"); // Review Focus 3
+// モードを抜けるのは cmd-r だけ。Enter と Escape では抜けない
+test("keyToMove: Enter と Escape では抜けない", () => {
+  assert.equal(keyToMove("enter"), null);
+  assert.equal(keyToMove("escape"), null);
 });
 
-// 修飾キー付きのキー (cmd-l の pane.go など) は global の操作に渡すが、
-// モードは畳む。畳まないと、フォーカスが外へ出たあとも RESIZE の表示が残る
-test("keyToMove: 修飾キー付きのキーでモードを畳む", () => {
-  assert.equal(keyToMove("l", { control: true, shift: true }), "collapse");
-  assert.equal(keyToMove("t", { platform: true }), "collapse");
-  assert.equal(keyToMove("o", { alt: true }), "collapse");
+// cmd-r は global の resize-mode.toggle に素通しにする。ほかの修飾キー付きのキーは止める
+test("keyToMove: cmd-r だけを素通しにし、ほかの修飾キー付きのキーは止める", () => {
+  assert.equal(keyToMove("r", { platform: true }), null);
+  assert.equal(keyToMove("r", { platform: true, shift: true }), "swallow");
+  assert.equal(keyToMove("l", { control: true, shift: true }), "swallow");
+  assert.equal(keyToMove("t", { platform: true }), "swallow");
+  assert.equal(keyToMove("o", { alt: true }), "swallow");
 });
 
 test("nextSize", () => {
@@ -47,4 +49,11 @@ test("nextSidebarMode", () => {
   assert.equal(nextSidebarMode("both"), "list");
   assert.equal(nextSidebarMode("list"), "tree");
   assert.equal(nextSidebarMode("tree"), "both");
+});
+
+test("resizeState: モードの間だけ、動かしている pane を知らせる", () => {
+  assert.deepEqual(resizeState(true, { pane: "p1", terminal: "t1" }), { pane: "p1" });
+  assert.equal(resizeState(false, { pane: "p1" }), null);
+  assert.equal(resizeState(true, { pane: null, terminal: "t1" }), null);
+  assert.equal(resizeState(true, null), null);
 });

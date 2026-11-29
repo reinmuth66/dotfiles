@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GLYPH, PALETTE } from "./ui.js";
-import { headerFor } from "./logic.js";
+import { headerFor, isResizeTarget } from "./logic.js";
 
 const pane = (extra) => ({ pane: "p1", terminal: "t1", cwd: "/Users/x/dotfiles", status: null, program: { key: "shell", name: "zsh", shell: true, agent: false }, ...extra });
 const claude = { key: "claude", name: "Claude Code", shell: false, agent: true };
@@ -40,4 +40,10 @@ test("シェル以外のプログラムは名前と記号", () => {
 });
 test("mod の枠は枠の名前", () => {
   assert.deepEqual(headerFor({ pane: { pane: "p2", terminal: null, mod: "preview", title: "preview", status: null }, session: null, repoRoot: null, home: "/Users/x" }), { kind: "plain", icon: GLYPH.shell, text: "preview" });
+});
+test("isResizeTarget: resize-mode が動かしている pane の見出しだけ", () => {
+  assert.equal(isResizeTarget({ pane: "p1" }, "p1"), true);
+  assert.equal(isResizeTarget({ pane: "p1" }, "p2"), false);
+  assert.equal(isResizeTarget(null, "p1"), false);
+  assert.equal(isResizeTarget({}, undefined), false);
 });

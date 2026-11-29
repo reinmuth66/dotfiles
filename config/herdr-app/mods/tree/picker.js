@@ -23,7 +23,7 @@ function renderRow(b, selected) {
     .h(METRICS.treeRow)
     .px(METRICS.padLeft)
     .items_center()
-    .when(selected, (x) => x.bg(PALETTE.surface0))
+    .when(selected, (x) => x.bg(theme().selected))
     .child(
       div()
         .flex_none()
@@ -37,7 +37,7 @@ function renderRow(b, selected) {
         .flex_1()
         .min_w(0)
         .truncate()
-        .text_color(b.worktree ? theme().dim : PALETTE.text)
+        .text_color(b.worktree ? theme().dim : theme().foreground)
         .child(b.name),
     )
     .children(note ? [div().flex_none().pl(METRICS.padLeft).text_color(theme().dim).child(note)] : []);
@@ -63,7 +63,7 @@ export function renderPicker({ query, rows, cursor, message, width }) {
         .px(METRICS.padLeft)
         .items_center()
         .font_weight(700)
-        .text_color(PALETTE.subtext0)
+        .text_color(theme().muted)
         .child("Switch branch"),
     )
     .child(
@@ -72,7 +72,7 @@ export function renderPicker({ query, rows, cursor, message, width }) {
         .h(METRICS.treeRow)
         .px(METRICS.padLeft)
         .items_center()
-        .child(div().flex_1().min_w(0).truncate().text_color(PALETTE.text).child(`> ${query}`)),
+        .child(div().flex_1().min_w(0).truncate().text_color(theme().foreground).child(`> ${query}`)),
     )
     .children(items.map((b, i) => renderRow(b, start + i === cursor)))
     .children(
