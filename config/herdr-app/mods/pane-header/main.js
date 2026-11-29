@@ -127,7 +127,7 @@ export default class PaneHeader extends View {
       .gap(8)
       .items_center()
       .border_b(1)
-      .border_color(PALETTE.surface0)
+      .border_color(PALETTE.surface2)
       .font_family(FONT)
       .text_size(TEXT)
       .text_color(PALETTE.text)

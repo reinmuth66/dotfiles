@@ -48,6 +48,7 @@ const PER_FOLDER = 500; // 同梱の files と同じ
 const GIT_TIMEOUT = 5000;
 const SWITCH_TIMEOUT = 15000;
 const HOME_POLL = 10000;
+const FOCUS_POLL = 100;
 const SELECT_DEBOUNCE_MS = 35;
 const STEP_JUMP = 5;
 const PAGE_JUMP = 10;
@@ -244,18 +245,39 @@ export default class Tree extends View {
     this.poll = cx.timer.every(HOME_POLL, (cx) => {
       if (this.root && isHome(this.root)) this.reload(cx);
     });
+    // focus が外れても再描画されないので、選んだ行の色が 1 回遅れる。変わったときだけ描き直す
+    this.wasFocused = false;
+    this.focusPoll = cx.timer.every(FOCUS_POLL, (cx) => {
+      const now = this.handle.is_focused();
+      // tree.toggle で戻る先。tree の外で最後に focus していた pane
+      if (!now) this.lastPane = focused()?.pane ?? this.lastPane;
+      if (now === this.wasFocused) return;
+      this.wasFocused = now;
+      cx.notify();
+    });
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
         if (c === "focus") this.handle.focus();
+        if (c === "toggle") this.toggleFocus();
         cx.notify();
       }
     });
   }
 
+  // tree にいなければ tree へ、いれば最後に focus していた pane へ戻す
+  toggleFocus() {
+    if (!this.handle.is_focused()) {
+      this.handle.focus();
+    } else if (this.lastPane) {
+      run("pane.focus", { pane: this.lastPane });
+    }
+  }
+
   close() {
     this.stopContext();
     this.poll?.cancel();
+    this.focusPoll?.cancel();
     this.selectTimer?.cancel();
   }
 
@@ -912,7 +934,7 @@ export default class Tree extends View {
       .items_center()
       .bg(PALETTE.surface0)
       .border_b(1)
-      .border_color(theme().border)
+      .border_color(PALETTE.surface2)
       .child(
         div()
           .flex_1()
@@ -1058,6 +1080,11 @@ export default class Tree extends View {
       .text_size(METRICS.fontSize)
       .text_color(PALETTE.text)
       .relative()
+      // focus を pane の focus の枠と同じ色で示す。外れても幅を変えないよう透明の枠を残す。
+      // is_focused() で塗ると、focus が外れても再描画されず 1 回遅れるので、.focus() の style にする
+      .border_1()
+      .border_color("#00000000")
+      .focus((el) => el.border_color(PALETTE.lavender))
       .track_focus(this.handle)
       .on_key_down((e, cx) => this.key(e, cx));
     if (this.remote) {
@@ -1134,7 +1161,7 @@ export default class Tree extends View {
             .w_full()
             .py(FOOTER_PAD_Y)
             .border_t(1)
-            .border_color(theme().border)
+            .border_color(PALETTE.surface2)
             .children(footerChildren),
         ),
       )

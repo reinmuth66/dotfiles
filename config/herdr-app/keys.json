@@ -31,6 +31,7 @@
     "shift-f2": "space.rename",
     "cmd-b": "layout.toggle:sidebar",
     "cmd-shift-b": "resize-mode.cycle-sidebar",
+    "cmd-alt-b": "tree.toggle",
     "cmd-u": "workspace.toggle-view",
     "cmd-r": "resize-mode.start",
     "cmd-e": "layout.switch",

@@ -14,8 +14,9 @@
   "terminal_padding": [6, 10],
   "terminal_opacity": 0,
   "divider": {
-    "width": 1,
-    "color": "border"
+    "width": 0,
+    "color": "#00000000",
+    "hover": "#8087a2"
   },
   "floating": [
     {
@@ -33,7 +34,8 @@
       "min": 240,
       "max": 480,
       "background": "chrome",
-      "divider": { "width": 1, "color": "border" },
+      "border": { "width": 1, "color": "#8087a280" },
+      "divider": { "width": 1, "color": "#5b6078" },
       "children": [
         {
           "id": "usage",
@@ -70,9 +72,9 @@
           "radius": 0,
           "background": "#00000000",
           "lone": true,
-          "border": { "width": 1, "color": "#6e738d" },
-          "focus": { "width": 1, "color": "#6e738d" },
-          "veil": 0.2,
+          "border": { "width": 1, "color": "#8087a280" },
+          "focus": { "width": 1, "color": "#b7bdf8" },
+          "veil": 0,
           "header": {
             "content": { "mod": "pane-header" },
             "height": 28,
