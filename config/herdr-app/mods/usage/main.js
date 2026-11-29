@@ -122,6 +122,11 @@ export default class Usage extends View {
 
     return h_flex()
       .id("usage")
+      // このブロックは window_drag で、ダブルクリックは窓の最大化になる。AeroSpace がタイルの大きさに戻して
+      // 窓が揺れて見えるので、2 回目の押下を止めて最大化だけを外す (1 回目は通すので、ドラッグでの移動は残る)
+      .on_mouse_down("left", (e, cx) => {
+        if (e.click_count >= 2) cx.stop_propagation();
+      })
       .size_full()
       .pl(METRICS.padLeft)
       .pr(PAD_RIGHT)
