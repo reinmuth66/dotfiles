@@ -21,7 +21,7 @@ const expected = {
   "cmd-t": "tab.new", "cmd-w": "tab.close", "cmd-n": "space.new", "f2": "tab.rename", "shift-f2": "space.rename",
   "cmd-b": "layout.toggle:sidebar", "cmd-shift-b": "resize-mode.cycle-sidebar", "cmd-u": "workspace.toggle-view",
   "cmd-r": "resize-mode.start", "cmd-e": "layout.switch",
-  "cmd-o": "mod.open:picker", "cmd-shift-p": "app.palette", "cmd-,": "app.settings", "cmd-/": "app.help",
+  "cmd-p": "mod.open:picker", "cmd-shift-p": "app.palette", "cmd-,": "app.settings", "cmd-/": "app.help",
   "cmd-=": "app.zoom_in", "cmd--": "app.zoom_out", "cmd-0": "app.zoom_reset", "cmd-q": "app.quit", "cmd-m": "window.minimize",
 };
 

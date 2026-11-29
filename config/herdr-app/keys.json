@@ -34,7 +34,7 @@
     "cmd-u": "workspace.toggle-view",
     "cmd-r": "resize-mode.start",
     "cmd-e": "layout.switch",
-    "cmd-o": "mod.open:picker",
+    "cmd-p": "mod.open:picker",
     "cmd-shift-p": "app.palette",
     "cmd-,": "app.settings",
     "cmd-/": "app.help",
