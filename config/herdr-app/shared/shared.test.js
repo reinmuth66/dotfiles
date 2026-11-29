@@ -8,6 +8,7 @@ import {
   STATUS,
   PALETTE,
   mostUrgent,
+  contextPercent,
   contextColor,
   tokensToCompact,
   formatTokens,
@@ -22,6 +23,12 @@ import {
 test("GLYPH と STATUS の番号は glyphnames.json の値", () => {
   assert.equal(GLYPH.space.codePointAt(0), 0xf120e);
   assert.equal(GLYPH.rootOpen.codePointAt(0), 0xf0dcf);
+  assert.equal(GLYPH.diffIgnored.codePointAt(0), 0xf474);
+  assert.equal(GLYPH.cloudOff.codePointAt(0), 0xf0164);
+  assert.equal(GLYPH.arrowUp.codePointAt(0), 0xf431);
+  assert.equal(GLYPH.arrowDown.codePointAt(0), 0xf433);
+  assert.equal(GLYPH.stack.codePointAt(0), 0xf51e);
+  assert.equal(GLYPH.commit.codePointAt(0), 0xf417);
   assert.equal(STATUS.working.glyph.codePointAt(0), 0xf07c3);
   assert.equal(PROCESS_ICONS.yazi, GLYPH.yazi);
 });
@@ -34,9 +41,13 @@ test("contextColor と formatTokens", () => {
   assert.equal(contextColor(49.9), PALETTE.green);
   assert.equal(contextColor(50), PALETTE.peach);
   assert.equal(contextColor(80), PALETTE.red);
-  assert.equal(tokensToCompact({ used: 46600, size: 200000 }), 123400);
+  assert.equal(contextPercent({ used: 250000, size: 1000000 }), 50);
+  assert.equal(contextPercent({ used: 100000, size: 200000 }), 50);
+  assert.equal(tokensToCompact({ used: 150000, size: 1000000 }), 350000);
+  assert.equal(tokensToCompact({ used: 46600, size: 200000 }), 153400);
   assert.equal(formatTokens(123456), "123.4K");
-  assert.equal(tokensToCompact({ used: 190000, size: 200000 }), 0);
+  assert.equal(tokensToCompact({ used: 510000, size: 1000000 }), 0);
+  assert.equal(tokensToCompact({ used: 210000, size: 200000 }), 0);
 });
 test("formatDuration", () => {
   assert.equal(formatDuration(42_000), "0m");

@@ -29,7 +29,7 @@ function renderRow(b, selected) {
         .flex_none()
         .w(METRICS.glyphCol)
         .text_size(METRICS.glyphSize)
-        .text_color(PALETTE.sky)
+        .text_color(PALETTE.mauve)
         .child(b.current ? GLYPH.branch : ""),
     )
     .child(

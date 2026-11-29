@@ -278,17 +278,19 @@ if [ -n "$cwd" ] && cd "$cwd" 2>/dev/null; then
   done
 fi
 
-# コンテキスト使用率計算 - ベースカラー: 緑
+# コンテキスト使用率計算 - ベースカラー: 緑 (上限 500K、それ未満のモデルは context_window_size)
 ctx_str=""
 usage=$(echo "$input" | jq '.context_window.current_usage')
 size=$(echo "$input" | jq '.context_window.context_window_size // 0')
 if [ "$usage" != "null" ] && [ "$size" -gt 0 ]; then
   current=$(echo "$input" | jq '.context_window.current_usage | (.input_tokens // 0) + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0)')
-  ctx_pct=$(((current * 100 + size / 2) / size))
+  limit=500000
+  [ "$size" -lt "$limit" ] && limit=$size
+  ctx_pct=$(((current * 100 + limit / 2) / limit))
+  [ "$ctx_pct" -gt 100 ] && ctx_pct=100
   ctx_color=$(get_color $ctx_pct "$GREEN")
   ctx_bar=$(make_progress_bar $ctx_pct 10)
-  compact_threshold=$((size * 85 / 100))
-  remaining=$((compact_threshold - current))
+  remaining=$((limit - current))
   [ "$remaining" -lt 0 ] && remaining=0
   k_int=$((remaining / 1000))
   k_dec=$(((remaining % 1000) / 100))

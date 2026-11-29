@@ -70,7 +70,7 @@ GitHub Actions のアクションは commit SHA で固定し、タグをコメ�
   - `settings.json` は丸ごと置き換えず、activation で jq マージする。Nix に書いたキーが勝ち、`enabledPlugins` や `permissions.allow` など Claude Code が書き込むものは残る。`hooks` だけは Nix の内容で置き換える
   - 自前の mod は `config/claude/mods/<名前>/` に置く。`~/.claude/mods/<名前>` へ `mkOutOfStoreSymlink` で配り、`settings.env.CLAUDE_CODE_PLUGIN_DIRS` に書いて常に読み込ませる (新しい mod は switch が要る)。Claude Code が mod のフォルダに書く `.claude-plugin/types/` は `.gitignore` 済み
   - `agy` は `agy:worker` サブエージェントを定義し、その要求をモデルに送らず agy (`pkgs/antigravity-cli/`) の headless 実行 (auto mode は `agy-settings.json` の `agentMode` で示す。headless の `--mode auto` は公開のフラグで止められていて警告が出るので付けない。agy の sandbox は `/nix` を読めず Nix のツールを起動できないので、`--dangerously-skip-permissions` で外で走らせる。git の書き込みは `agy-settings.json` の deny (regex は `(`、`+`、`[...]`、`--` を含む式が効かない)、`git-hooks/`、空の `pushInsteadOf` で止め、前後の HEAD、refs、index の比較で気づく。`git reset --hard` のような作業ツリーだけを変える操作と、シェルによる作業ディレクトリの外への書き込みには気づけない) に回す。判断の部分は `hooks/logic.mjs` にあり、`checks.claude-scripts` が試す
-  - `CLAUDE.md` と `statusline.sh` は `mkOutOfStoreSymlink` で dotfiles を直接指すので、編集は switch なしで反映される
+  - `CLAUDE.md`、`statusline.sh`、テーマ (`config/claude/themes/`、`~/.claude/themes/` に置き、`settings.theme` の `custom:<名前>` で選ぶ) は `mkOutOfStoreSymlink` で dotfiles を直接指すので、編集は switch なしで反映される
 - `herdr-app.nix`: herdr アプリの設定と自前の mod (`config/herdr-app/`)
   - mod は自分のフォルダの外を `import` できない。共通の部品は `config/herdr-app/shared/` の正本を、使う mod のフォルダへ `cp` で同じ中身に写す。`shared/shared.test.js` が一致を確かめる
   - Claude Code から mod へは `~/.config/herdr-app/data/` で渡す。`config/claude/statusline.sh` が `limits/` と `sessions/`、`config/claude/hooks/herdr-record.mjs` が `activity/` を書き、mod が `watchJsonDir` で読む。どちらも herdr の外 (`HC_TERMINAL_ID` がない) では何も書かない
@@ -80,5 +80,5 @@ GitHub Actions のアクションは commit SHA で固定し、タグをコメ�
   - 帯の一覧 (workspace の mod) は focus を受けない。移動と開閉は global のキーから `workspace.<命令>` で受け、今の表示 (space ごと / 状態別) に合わせて herdr の命令を呼ぶ
   - `keys.json` の global のキーは、`cmd` を含むか F キーにする (AeroSpace は `cmd` を含まないキーだけを使うので被らない)。`keys.test.js` が確かめる
   - mod のフォルダは dotfiles への out-of-store のリンク。中のファイルの編集はレイアウトを読み直せば効く (`layout.switch` で別のレイアウトへ移ってから戻す)。新しい mod や新しくリンクするファイルは switch が要る
-- `gh-dash.nix`: Issue の一覧で `C` が `herdr-issue-task` (Issue を herdr の新しいタブの Claude Code に渡す)、`N` が herdr の新しいタブで `gh issue create` を開く。組み込みの `C` (checkout) は上書きしている
+- `gh-dash.nix`: Issue の一覧で `C` が `herdr-issue-task` (Issue を herdr の新しいタブの Claude Code に渡す)。組み込みの `C` (checkout) は上書きしている
 - `agent-skills.nix`: ユーザー全体の skill を agent-skills-nix で `~/.claude/skills` に配る。取得元は flake input ではなく `config/agent-skills/registry/sources/*.nix` で固定し、`nix run .#skills-sources-lock -- --manifest-dir config/agent-skills/registry/sources --lock-file config/agent-skills/registry/sources.lock.json` で更新する (`update-agent-skills.yaml` が週次で実行)。hooks や agents を含むプラグインは skill として配らず、`claude.nix` の方法で置く (superpowers など、前から `/plugin` で入れているものはそのまま)

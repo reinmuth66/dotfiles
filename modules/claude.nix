@@ -15,6 +15,8 @@ let
   settings = {
     "$schema" = "https://json.schemastore.org/claude-code-settings.json";
     model = "opus";
+    # 端末のほかのツールと同じ Catppuccin Macchiato (config/claude/themes/)
+    theme = "custom:catppuccin-macchiato";
     permissions.defaultMode = "default";
     # 自前の mod (config/claude/mods/) を常に読み込ませる。複数は区切り文字 (:) でつなぐ
     env.CLAUDE_CODE_PLUGIN_DIRS = "${claudeDir}/mods/agy";
@@ -31,6 +33,8 @@ let
     awaySummaryEnabled = false;
     # 待っている間に長い会話を compact しない (schemastore のスキーマにはまだ無いキー)
     idleCompaction = false;
+    # バッファ (約 33K) を引いた実効の発火位置が 500K になるようにする (agy と統一)
+    autoCompactWindow = 533000;
     hooks = {
       # herdr の中では、行動、編集、サブエージェントを herdr-app の data/ に書き出す (外では何もしない)
       PostToolUse = [
@@ -109,6 +113,8 @@ in
       config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/statusline.sh";
     ".claude/hooks/herdr-record.mjs".source =
       config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/hooks/herdr-record.mjs";
+    # Claude Code はこのフォルダを見張るので、テーマの編集は開いているセッションにも効く
+    ".claude/themes".source = config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/themes";
     # mod は CLAUDE_CODE_PLUGIN_DIRS (上の settings.env) で読み込ませる
     ".claude/mods/agy".source = config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/mods/agy";
   };

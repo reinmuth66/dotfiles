@@ -1,6 +1,7 @@
-// 帯のツリー。今の space のリポジトリ (なければフォルダ) を根に、開いたフォルダを字下げで並べ、
-// git の状態の印と、一番下に今見ているタブのブランチを出す。判断は logic.js、記号と色と寸法は ui.js にある。
-// ブランチの欄から開く、ブランチを選ぶ窓の判断は branches.js、描画は picker.js
+// 帯のファイルブラウザ (yazi 型の単一ディレクトリ表示)。
+// 今の space のリポジトリ (なければフォルダ) を根に、現在のフォルダ直下をフラットに並べ、
+// 一番下にブランチ状態と git ファイル状態の専用行、その下にブランチ名を出す。判断は logic.js、
+// 記号と色と寸法は ui.js、ブランチを選ぶ窓の判断は branches.js、描画は picker.js
 import * as fs from "fs/promises";
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
@@ -20,9 +21,24 @@ import {
   theme,
   watchFolder,
 } from "herdr";
-import { GLYPH, METRICS, PALETTE, REMOTE_LABEL, cells, isRemoteAddress, isRemoteSpace } from "./ui.js";
+import { GLYPH, GLYPH_INK, METRICS, PALETTE, REMOTE_LABEL, cells, isRemoteAddress, isRemoteSpace } from "./ui.js";
 import { RETRY_MS, repoRoot } from "./data.js";
-import { GIT_STYLE, counts, entryState, fileIcon, flatten, parentIndex, parseStatus, treeRoot } from "./logic.js";
+import {
+  GIT_STYLE,
+  branchView,
+  breadcrumbs,
+  counts,
+  detectGitOperation,
+  dirName,
+  entryIcon,
+  entryState,
+  listEntries,
+  parentDir,
+  parseBranchHeader,
+  parseStatus,
+  resolveCursor,
+  treeRoot,
+} from "./logic.js";
 import { REFS_ARGS, failureReason, filterBranches, parseRefs, switchPlan } from "./branches.js";
 import { renderPicker } from "./picker.js";
 
@@ -32,6 +48,28 @@ const PER_FOLDER = 500; // 同梱の files と同じ
 const GIT_TIMEOUT = 5000;
 const SWITCH_TIMEOUT = 15000;
 const HOME_POLL = 10000;
+const SELECT_DEBOUNCE_MS = 35;
+const STEP_JUMP = 5;
+const PAGE_JUMP = 10;
+const MAX_BREADCRUMBS = 3;
+
+// ステータスバーと行右端の git 記号の描画領域 (16px 時、Moralerspace Neon HW の実寸)。
+// x はグリフ左側の空き、w は描画幅。これに合わせて箱を作るとマークと数字・状態同士の間隔が全記号で均一になる
+const STATUS_GLYPH_BOX = {
+  [GLYPH.diffModified]: { w: 14, x: 0 },
+  [GLYPH.diffAdded]: { w: 14, x: 0 },
+  [GLYPH.diffRemoved]: { w: 14, x: 0 },
+  [GLYPH.diffIgnored]: { w: 14, x: 0 },
+  "?": { w: 7, x: 0.5 },
+  [GLYPH.cloudOff]: { w: 16, x: 0 },
+  [GLYPH.arrowUp]: { w: 10, x: 3.25 },
+  [GLYPH.arrowDown]: { w: 10, x: 3.25 },
+  [GLYPH.stack]: { w: 13, x: 0 },
+};
+const STATUS_MARK_GAP = 3; // マークと数字の間 (px)
+const STATUS_ITEM_GAP = 10; // 状態同士の間 (px)
+const FOOTER_ROW = 20; // フッター内の 1 行の高さ (git 状態とブランチ名の縦の間隔を詰める)
+const FOOTER_PAD_Y = 5; // フッター上下の余白 (区切り線とウィンドウ下端にゆとりを持たせる)
 
 function load(key, fallback) {
   try {
@@ -62,7 +100,7 @@ function currentSpace() {
 }
 
 // 今見ているタブの枠。focused() の枠、なければそのタブの最初の端末の枠。
-// ツリーの根とブランチの欄は、どちらもこの枠の場所で決める
+// 根とブランチの欄は、どちらもこの枠の場所で決める
 function currentPane() {
   const f = focused();
   if (!f) return null;
@@ -87,21 +125,78 @@ async function readFolder(path) {
   return out;
 }
 
+async function readSmallFile(path) {
+  try {
+    return (await fs.readFile(path, "utf8")).trim();
+  } catch {
+    return null;
+  }
+}
+
+// .git (worktree 対応で --git-dir) の状態ファイルから、rebase / merge などの作業の途中を読む
+async function readGitOperation(root, opts) {
+  const r = await exec("git", ["rev-parse", "--path-format=absolute", "--git-dir"], opts).catch(() => null);
+  const gitDir = r?.code === 0 ? r.stdout.trim() : null;
+  if (!gitDir) return null;
+  const names = await fs.readdir(gitDir).catch(() => null);
+  if (!names) return null;
+  const entries = new Set(names);
+  let rebaseMerge = null;
+  if (entries.has("rebase-merge")) {
+    const [msgnum, end] = await Promise.all([
+      readSmallFile(`${gitDir}/rebase-merge/msgnum`),
+      readSmallFile(`${gitDir}/rebase-merge/end`),
+    ]);
+    rebaseMerge = { msgnum, end };
+  }
+  let rebaseApply = null;
+  if (entries.has("rebase-apply")) {
+    const applyNames = new Set(await fs.readdir(`${gitDir}/rebase-apply`).catch(() => []));
+    const [next, last] = await Promise.all([
+      readSmallFile(`${gitDir}/rebase-apply/next`),
+      readSmallFile(`${gitDir}/rebase-apply/last`),
+    ]);
+    rebaseApply = {
+      next,
+      last,
+      rebasing: applyNames.has("rebasing"),
+      applying: applyNames.has("applying"),
+    };
+  }
+  return detectGitOperation({
+    rebaseMerge,
+    rebaseApply,
+    mergeHead: entries.has("MERGE_HEAD"),
+    cherryPickHead: entries.has("CHERRY_PICK_HEAD"),
+    revertHead: entries.has("REVERT_HEAD"),
+    bisectLog: entries.has("BISECT_LOG"),
+  });
+}
+
 async function readGit(root) {
   const opts = { cwd: root, timeout: GIT_TIMEOUT };
   // .git の下に何も書かない (索引の鍵、fsmonitor)。書くと見張りがまた読み直す
-  const status = await exec(
-    "git",
-    ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"],
-    opts,
-  );
+  const [status, listed, branchRes, operation] = await Promise.all([
+    exec(
+      "git",
+      ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"],
+      opts,
+    ),
+    exec("git", ["ls-files", "-o", "-i", "--exclude-standard", "--directory", "-z"], opts).catch(() => null),
+    exec(
+      "git",
+      ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "--branch", "--show-stash", "-z", "--no-renames", "--untracked-files=no"],
+      opts,
+    ).catch(() => null),
+    readGitOperation(root, opts).catch(() => null),
+  ]);
   if (status.code !== 0) return null;
   const ignored = new Set();
-  const listed = await exec("git", ["ls-files", "-o", "-i", "--exclude-standard", "--directory", "-z"], opts).catch(() => null);
   if (listed?.code === 0) {
     for (const p of listed.stdout.split("\0")) if (p) ignored.add(p.replace(/\/+$/, ""));
   }
-  return { states: parseStatus(status.stdout), ignored };
+  const branchInfo = branchRes?.code === 0 ? { ...parseBranchHeader(branchRes.stdout), operation } : null;
+  return { states: parseStatus(status.stdout), ignored, branchInfo };
 }
 
 export default class Tree extends View {
@@ -112,20 +207,30 @@ export default class Tree extends View {
     this.root = null; // 絶対パス。null: 根がない (別のコンピューター、space がない、まだ決めていない)
     this.remote = false;
     this.isRepo = false;
-    this.rootOpen = true;
-    this.open = new Set();
-    this.children = {}; // フォルダ (根からの相対、根は "") → [{ name, dir }]
+    this.cwd = ""; // 根からの相対パス (ルート直下は "")
+    this.cursorByDir = new Map(); // フォルダ相対パス → 最後にカーソルがあった項目名
+    this.cache = new Map(); // フォルダ相対パス → [{ name, dir }]
+    this.loadingDirs = new Set(); // 読み込み中のフォルダ相対パス
     this.states = {};
     this.ignored = new Set();
-    this.saved = new Map(); // 根 → { open, rootOpen }。space を行き来しても開いたフォルダを覚える
+    this.saved = new Map(); // 根 → { cwd, cursorByDir }。space を行き来しても位置を覚える
     this.context = null; // 根ごとの読み込みと見張り
     this.icons = null;
-    this.rows = [];
-    this.cursor = 0;
-    this.pendingG = false; // gg の 1 つ目の g を押した
+    this.entries = [];
+    this.cursor = -1;
+    this.pendingG = false; // gg / gh の 1 つ目の g を押した
+    this.filterMode = false; // / や f で絞り込み入力中
+    this.filter = "";
     this.picker = null; // ブランチを選ぶ窓。{ root, current, all, query, cursor, message, busy }
+    this.branch = null;
+    this.branchInfo = null;
     this.handle = cx.focus_handle();
     this.scroll = ScrollHandle.new();
+    this.scrollReveal = false; // 次の描画でカーソルの行を最小スクロールで画面に入れる
+    this.wtrDirReady = false;
+    this.selectTimer = null;
+    this.lastSelected = null;
+    this.lastPrefetchKey = null;
     cx.spawn(async (cx) => {
       try {
         const text = await readTextFile(`${appHome()}/data/yazi-icons.json`);
@@ -151,6 +256,7 @@ export default class Tree extends View {
   close() {
     this.stopContext();
     this.poll?.cancel();
+    this.selectTimer?.cancel();
   }
 
   stopContext() {
@@ -158,6 +264,15 @@ export default class Tree extends View {
     this.context.stopped = true;
     this.context.watch?.cancel();
     this.context = null;
+    this.loadingDirs.clear();
+  }
+
+  dirPath(rel) {
+    return rel ? `${this.root}/${rel}` : this.root;
+  }
+
+  absPath(entry) {
+    return `${this.root}/${entry.rel}`;
   }
 
   // space か、今見ている枠の場所が変わったら根を決め直す。git のルートは非同期なので、決まるまでは前の根のまま
@@ -190,18 +305,27 @@ export default class Tree extends View {
   setRoot(root, isRepo, remote, cx) {
     this.remote = remote;
     if (root === this.root && isRepo === this.isRepo) return;
-    if (this.root) this.saved.set(this.root, { open: this.open, rootOpen: this.rootOpen });
+    if (this.root) {
+      this.saved.set(this.root, { cwd: this.cwd, cursorByDir: new Map(this.cursorByDir) });
+    }
     this.stopContext();
     this.picker = null; // 窓は前の根のリポジトリのもの
+    this.filterMode = false;
+    this.filter = "";
+    this.pendingG = false;
     this.root = root;
     this.isRepo = isRepo;
     const saved = root ? this.saved.get(root) : null;
-    this.open = new Set(saved?.open);
-    this.rootOpen = saved?.rootOpen ?? true;
-    this.children = {};
+    this.cwd = saved?.cwd ?? "";
+    this.cursorByDir = new Map(saved?.cursorByDir);
+    this.cache = new Map();
     this.states = {};
     this.ignored = new Set();
-    this.cursor = 0;
+    this.branchInfo = null;
+    this.entries = [];
+    this.cursor = -1;
+    this.lastPrefetchKey = null;
+    this.scrollReveal = true;
     if (!root) return;
     this.context = { root, stopped: false, watch: null, loading: false, again: false };
     this.reload(cx);
@@ -228,7 +352,7 @@ export default class Tree extends View {
     });
   }
 
-  // 開いているフォルダと git を読み直す。読んでいる間に頼まれたら、終わってからもう一度読む
+  // 現在のフォルダと git を読み直す。フォルダが消えていたら存在する親へ戻る
   reload(cx) {
     const context = this.context;
     if (!context || checking()) return;
@@ -241,22 +365,37 @@ export default class Tree extends View {
       try {
         do {
           context.again = false;
-          const children = {};
-          for (const rel of ["", ...this.open]) {
+          let target = this.cwd;
+          let entries = null;
+          while (true) {
             if (context.stopped) return;
             try {
-              children[rel] = await readFolder(rel ? `${context.root}/${rel}` : context.root);
+              entries = await readFolder(target ? `${context.root}/${target}` : context.root);
+              break;
             } catch {
-              if (rel && !context.stopped) this.open.delete(rel); // 消えたフォルダ
+              if (!target) {
+                entries = [];
+                break;
+              }
+              target = parentDir(target);
             }
           }
           const git = this.isRepo ? await readGit(context.root).catch(() => null) : null;
           if (context.stopped) return;
-          // 読んでいる間に開いたフォルダの中身は残す (loadFolder が読んだもの)
-          for (const rel of this.open) if (!(rel in children) && this.children[rel]) children[rel] = this.children[rel];
-          this.children = children;
+          // 読み直し中に別のフォルダへ移っていたら、そのフォルダの結果だけ残す
+          const nextCache = new Map();
+          if (this.cwd === target) {
+            nextCache.set(target, entries);
+          } else {
+            nextCache.set(target, entries);
+            if (this.cache.has(this.cwd)) nextCache.set(this.cwd, this.cache.get(this.cwd));
+          }
+          this.cache = nextCache;
+          this.lastPrefetchKey = null;
+          if (target !== this.cwd && !this.cache.has(this.cwd)) this.cwd = target;
           this.states = git?.states ?? {};
           this.ignored = git?.ignored ?? new Set();
+          this.branchInfo = git?.branchInfo ?? null;
           cx.notify();
         } while (context.again && !context.stopped);
       } finally {
@@ -265,62 +404,151 @@ export default class Tree extends View {
     });
   }
 
-  loadFolder(rel, cx) {
+  // 指定フォルダを読み込んでキャッシュに入れる (移動時と先読みの両方で使う)
+  loadDir(rel, cx, { onReady = null } = {}) {
     const context = this.context;
     if (!context || checking()) return;
+    if (this.loadingDirs.has(rel)) return;
+    this.loadingDirs.add(rel);
     cx.spawn(async (cx) => {
       try {
-        const entries = await readFolder(`${context.root}/${rel}`);
-        if (context.stopped || !this.open.has(rel)) return;
-        this.children = { ...this.children, [rel]: entries };
-        if (context.loading) context.again = true; // 読み直しの途中に開いた: 読み直しにも入れる
+        const entries = await readFolder(rel ? `${context.root}/${rel}` : context.root);
+        if (context.stopped) return;
+        this.cache.set(rel, entries);
+        onReady?.(entries, cx);
+        cx.notify();
       } catch {
-        if (!context.stopped) this.open.delete(rel);
+        // 読めないフォルダは親に留める
+        if (!context.stopped && this.cwd === rel && rel) {
+          this.cwd = parentDir(rel);
+          cx.notify();
+        }
+      } finally {
+        this.loadingDirs.delete(rel);
       }
-      cx.notify();
     });
   }
 
-  toggleFolder(rel, cx) {
-    if (this.open.has(rel)) {
-      for (const f of [...this.open]) if (f === rel || f.startsWith(`${rel}/`)) this.open.delete(f);
+  // カーソルが乗っているフォルダの 1 段下を先読みしておき、l を押した瞬間に遅延なく入れるようにする
+  prefetchHovered(cx) {
+    const entry = this.entries[this.cursor];
+    if (!entry?.dir || !this.context || checking()) return;
+    const key = `${this.root}:${entry.rel}`;
+    if (this.cache.has(entry.rel) || this.lastPrefetchKey === key) return;
+    this.lastPrefetchKey = key;
+    this.loadDir(entry.rel, cx);
+  }
+
+  // 今の表示一覧を再計算し、記憶していた項目名に合わせてカーソルを合わせる
+  syncEntries(fallbackIndex = 0) {
+    const raw = this.cache.get(this.cwd);
+    this.entries = listEntries({
+      entries: raw,
+      cwd: this.cwd,
+      showHidden: this.showHidden,
+      filter: this.filter,
+    });
+    const preferred = this.cursorByDir.get(this.cwd) ?? null;
+    this.cursor = resolveCursor(this.entries, preferred, fallbackIndex);
+  }
+
+  // 指定したフォルダ (ルートからの相対、ルートは "") へ移動する
+  navigateTo(rel, cx, { focusName = null } = {}) {
+    const cur = this.entries[this.cursor];
+    if (cur) this.cursorByDir.set(this.cwd, cur.name);
+    if (focusName != null) this.cursorByDir.set(rel, focusName);
+    this.cwd = rel;
+    this.filterMode = false;
+    this.filter = "";
+    this.pendingG = false;
+    this.scrollReveal = true;
+    if (this.cache.has(rel)) {
+      this.syncEntries(0);
+      this.selectCurrent(cx, { immediate: false });
+      this.prefetchHovered(cx);
+      // 親や既訪問フォルダはキャッシュで即表示しつつ、裏で最新化
+      this.loadDir(rel, cx);
     } else {
-      this.open.add(rel);
-      if (!this.children[rel]) this.loadFolder(rel, cx);
+      this.entries = [];
+      this.cursor = -1;
+      this.loadDir(rel, cx, {
+        onReady: (_entries, cx) => {
+          if (this.cwd !== rel) return;
+          this.syncEntries(0);
+          this.scrollReveal = true;
+          this.selectCurrent(cx, { immediate: false });
+          this.prefetchHovered(cx);
+        },
+      });
     }
   }
 
-  toggleRoot() {
-    this.rootOpen = !this.rootOpen;
-    this.cursor = 0;
+  enterDir(rel, cx) {
+    this.navigateTo(rel, cx);
   }
 
-  absPath(row) {
-    return row.kind === "root" ? this.root : `${this.root}/${row.rel}`;
+  // 親フォルダへ戻る (リポジトリルート "" で止める)。さっき居たフォルダにカーソルを合わせる
+  leaveDir(cx) {
+    if (!this.cwd) return;
+    const child = dirName(this.cwd);
+    const parent = parentDir(this.cwd);
+    this.navigateTo(parent, cx, { focusName: child });
   }
 
-  // 選んだ行を wtr に知らせる。wtr は herdr-wtr と同じく --state でこのファイルを見張り、フォルダなら中の README を出す。
-  // 書きかけを読まれても、wtr は前の表示を保って次の書き込みを待つ。書けなくても tree の操作は止めない
-  select(row) {
-    if (!row || row.kind !== "entry") return;
+  // wtr に表示対象を知らせる。j/k 連打時は軽く間引き、Enter・クリックは即時書く
+  writeSelect(file, { force = false } = {}) {
+    if (!file || checking()) return;
+    const tab = focused()?.tab ?? null;
+    const key = `${tab ?? ""}\0${file}`;
+    if (!force && this.lastSelected === key) return;
+    this.lastSelected = key;
     const dir = `${appHome()}/data/wtr`;
-    const state = JSON.stringify({ tab: focused()?.tab ?? null, file: this.absPath(row) });
-    fs.mkdir(dir, { recursive: true })
-      .then(() => fs.writeFile(`${dir}/state.json`, state))
-      .catch(() => {});
+    const state = JSON.stringify({ tab, file });
+    const write = () => fs.writeFile(`${dir}/state.json`, state).catch(() => {});
+    if (this.wtrDirReady) {
+      write();
+    } else {
+      fs.mkdir(dir, { recursive: true })
+        .then(() => {
+          this.wtrDirReady = true;
+          return write();
+        })
+        .catch(() => {});
+    }
   }
 
-  isIgnored(rel) {
-    if (this.ignored.size === 0) return false;
-    const parts = rel.split("/");
-    for (let i = 1; i <= parts.length; i++) if (this.ignored.has(parts.slice(0, i).join("/"))) return true;
-    return false;
+  selectCurrent(cx, { immediate = false, force = false } = {}) {
+    if (!this.root) return;
+    const entry = this.entries[this.cursor];
+    const file = entry ? this.absPath(entry) : this.dirPath(this.cwd);
+    this.selectTimer?.cancel();
+    this.selectTimer = null;
+    if (immediate || checking()) {
+      this.writeSelect(file, { force });
+      return;
+    }
+    this.selectTimer = cx.timer.after(SELECT_DEBOUNCE_MS, () => {
+      this.selectTimer = null;
+      this.writeSelect(file, { force });
+    });
   }
 
-  // ブランチの欄が出ているときだけ開ける。対象は欄が出している場所 (ツリーの根のリポジトリ)
+  moveTo(index, cx) {
+    if (this.entries.length === 0) return;
+    const next = Math.max(0, Math.min(this.entries.length - 1, index));
+    this.cursor = next;
+    const entry = this.entries[next];
+    if (entry) this.cursorByDir.set(this.cwd, entry.name);
+    this.scrollReveal = true;
+    this.selectCurrent(cx, { immediate: false });
+    this.prefetchHovered(cx);
+  }
+
+  // ブランチの欄が出ているときだけ開ける。対象はツリーの根のリポジトリ (detached HEAD でも開ける)
   openPicker(cx) {
-    if (!this.branch || !this.root || checking()) return;
-    const picker = { root: this.root, current: this.branch, all: [], query: "", cursor: 0, message: null, busy: false };
+    if (!this.isRepo || !this.root || checking()) return;
+    const current = this.branchInfo?.detached ? null : (this.branchInfo?.head ?? this.branch);
+    const picker = { root: this.root, current, all: [], query: "", cursor: 0, message: null, busy: false };
     this.picker = picker;
     cx.spawn(async (cx) => {
       try {
@@ -343,7 +571,6 @@ export default class Tree extends View {
   agentStates() {
     const names = shared("agent-names") ?? {};
     const all = panes();
-    // 別のコンピューターのエージェントは、同じパスでも別のリポジトリ
     return agents()
       .filter((a) => !isRemoteAddress(a.address))
       .map((a) => ({
@@ -361,7 +588,6 @@ export default class Tree extends View {
       branch,
       agents: this.agentStates(),
       root: picker.root,
-      // worktree の space は、このコンピューターのものだけ
       spaces: spaces()
         .filter((s) => !isRemoteSpace(s))
         .map((s) => ({ id: s.id, folder: s.folder })),
@@ -391,13 +617,13 @@ export default class Tree extends View {
     }
   }
 
-  // 窓が開いている間のキー。ツリーの操作には渡さない
+  // ブランチ選択窓が開いている間のキー
   pickerKey(e, cx) {
     const picker = this.picker;
     const m = e.modifiers ?? {};
-    if (m.control || m.alt || m.platform) return; // アプリのキー (SHIFT|CTRL など) は通す
+    if (m.alt || m.platform) return;
     const n = this.pickerRows().length;
-    const typed = e.key_char || null;
+    const typed = !m.control ? e.key_char || null : null;
     if (e.key === "escape") this.picker = null;
     else if (e.key === "enter") this.choose(cx);
     else if (e.key === "backspace") {
@@ -405,13 +631,53 @@ export default class Tree extends View {
         picker.query = [...picker.query].slice(0, -1).join("");
         picker.cursor = 0;
       }
-    } else if (e.key === "down" || (e.key === "j" && !picker.query && typed === "j")) {
+    } else if (e.key === "down" || (m.control && e.key === "n") || (e.key === "j" && !picker.query && typed === "j")) {
       picker.cursor = Math.min(Math.max(0, n - 1), picker.cursor + 1);
-    } else if (e.key === "up" || (e.key === "k" && !picker.query && typed === "k")) {
+    } else if (e.key === "up" || (m.control && e.key === "p") || (e.key === "k" && !picker.query && typed === "k")) {
       picker.cursor = Math.max(0, picker.cursor - 1);
-    } else if (typed) {
+    } else if (m.control) return;
+    else if (typed) {
       picker.query += typed;
       picker.cursor = 0;
+    }
+    cx.stop_propagation();
+    cx.notify();
+  }
+
+  // インクリメンタル絞り込み入力中のキー
+  filterKey(e, cx) {
+    const m = e.modifiers ?? {};
+    if (m.alt || m.platform) return;
+    if (e.key === "escape") {
+      this.filterMode = false;
+      this.filter = "";
+      this.syncEntries(0);
+      this.scrollReveal = true;
+    } else if (e.key === "enter") {
+      this.filterMode = false;
+      this.selectCurrent(cx, { immediate: true });
+    } else if (e.key === "backspace") {
+      if (this.filter) {
+        this.filter = [...this.filter].slice(0, -1).join("");
+        this.syncEntries(0);
+        this.scrollReveal = true;
+        this.selectCurrent(cx, { immediate: false });
+      } else {
+        this.filterMode = false;
+      }
+    } else if (e.key === "down" || (m.control && e.key === "n")) {
+      this.moveTo(this.cursor + 1, cx);
+    } else if (e.key === "up" || (m.control && e.key === "p")) {
+      this.moveTo(this.cursor - 1, cx);
+    } else if (m.control) {
+      return;
+    } else if (e.key_char) {
+      this.filter += e.key_char;
+      this.syncEntries(0);
+      this.scrollReveal = true;
+      this.selectCurrent(cx, { immediate: false });
+    } else {
+      return;
     }
     cx.stop_propagation();
     cx.notify();
@@ -422,190 +688,363 @@ export default class Tree extends View {
       this.pickerKey(e, cx);
       return;
     }
+    if (this.filterMode) {
+      this.filterKey(e, cx);
+      return;
+    }
     const m = e.modifiers ?? {};
-    if (m.control || m.alt || m.platform) return;
-    // yazi と同じ操作: j/k で上下、l で開く (開いたフォルダなら中へ)、h で閉じる (でなければ親へ)、
-    // gg で先頭、G で末尾、. で隠しファイル。
-    // カーソルの位置: 0..rows.length-1 は行 (0 は根)、rows.length はブランチの欄 (あるときだけ)
-    const last = Math.max(0, this.rows.length - 1 + (this.branch ? 1 : 0));
-    const row = this.rows[this.cursor];
-    const moveTo = (i) => {
-      this.cursor = Math.max(0, Math.min(last, i));
-      this.select(this.rows[this.cursor]);
-    };
-    const shiftG = (e.key === "g" && m.shift) || e.key === "G";
+    if (m.alt || m.platform) return;
+    if (m.control) {
+      if (e.key === "d") this.moveTo(this.cursor + PAGE_JUMP, cx);
+      else if (e.key === "u") this.moveTo(this.cursor - PAGE_JUMP, cx);
+      else return;
+      cx.stop_propagation();
+      cx.notify();
+      return;
+    }
+
     const pendingG = this.pendingG;
     this.pendingG = false;
-    if (e.key === "j" || e.key === "down") moveTo(this.cursor + 1);
-    else if (e.key === "k" || e.key === "up") moveTo(this.cursor - 1);
+    if (pendingG) {
+      if (e.key === "g" && !m.shift) {
+        this.moveTo(0, cx);
+        cx.stop_propagation();
+        cx.notify();
+        return;
+      }
+      if (e.key === "h" && !m.shift) {
+        if (this.cwd) this.navigateTo("", cx);
+        cx.stop_propagation();
+        cx.notify();
+        return;
+      }
+    }
+
+    const entry = this.entries[this.cursor];
+    const shiftJ = (e.key === "j" && m.shift) || e.key === "J";
+    const shiftK = (e.key === "k" && m.shift) || e.key === "K";
+    const shiftG = (e.key === "g" && m.shift) || e.key === "G";
+
+    if (shiftJ) this.moveTo(this.cursor + STEP_JUMP, cx);
+    else if (shiftK) this.moveTo(this.cursor - STEP_JUMP, cx);
+    else if (e.key === "j" || e.key === "down") this.moveTo(this.cursor + 1, cx);
+    else if (e.key === "k" || e.key === "up") this.moveTo(this.cursor - 1, cx);
+    else if (e.key === "pagedown") this.moveTo(this.cursor + PAGE_JUMP, cx);
+    else if (e.key === "pageup") this.moveTo(this.cursor - PAGE_JUMP, cx);
     else if (e.key === "l" || e.key === "right" || e.key === "enter") {
-      if (!row) {
-        if (e.key === "enter") this.openPicker(cx); // ブランチの欄
-      } else if (row.kind === "root") {
-        if (!this.rootOpen) this.toggleRoot();
-        else if (this.rows.length > 1) moveTo(1);
-      } else if (row.dir) {
-        if (!row.open) this.toggleFolder(row.rel, cx);
-        else if (this.rows[this.cursor + 1]?.depth > row.depth) moveTo(this.cursor + 1);
-      } else this.select(row);
+      if (entry?.dir) this.enterDir(entry.rel, cx);
+      else if (entry) this.selectCurrent(cx, { immediate: true, force: true });
     } else if (e.key === "h" || e.key === "left") {
-      if (row?.kind === "root") {
-        if (this.rootOpen) this.toggleRoot();
-      } else if (row?.dir && row.open) this.toggleFolder(row.rel, cx);
-      else if (row) moveTo(parentIndex(this.rows, this.cursor) ?? 0);
-    } else if (shiftG) moveTo(this.rows.length - 1);
-    else if (e.key === "g" && !m.shift) {
-      if (pendingG) moveTo(0);
-      else this.pendingG = true;
-    } else if (e.key === "b" && !m.shift) {
-      this.openPicker(cx);
+      this.leaveDir(cx);
+    } else if (shiftG) {
+      this.moveTo(this.entries.length - 1, cx);
+    } else if (e.key === "g" && !m.shift) {
+      this.pendingG = true;
+    } else if ((e.key === "/" || e.key === "f") && !m.shift) {
+      this.filterMode = true;
     } else if (e.key === ".") {
       this.showHidden = !this.showHidden;
       save("showHidden", this.showHidden);
-    } else if (e.key === "escape") run("pane.go", { direction: "right" });
-    else return;
-    if (this.cursor < this.rows.length) this.scroll.scroll_to_item(this.cursor);
+      this.syncEntries(Math.max(0, this.cursor));
+      this.scrollReveal = true;
+      this.selectCurrent(cx, { immediate: false });
+    } else if (e.key === "b" && !m.shift) {
+      this.openPicker(cx);
+    } else if (e.key === "y" && !m.shift) {
+      const target = entry ? this.absPath(entry) : this.dirPath(this.cwd);
+      if (target) cx.write_to_clipboard(target);
+    } else if (e.key === "r" && !m.shift) {
+      this.reload(cx);
+    } else if (e.key === "escape") {
+      if (this.filter) {
+        this.filter = "";
+        this.syncEntries(0);
+        this.scrollReveal = true;
+      } else {
+        run("pane.go", { direction: "right" });
+      }
+    } else {
+      return;
+    }
     cx.stop_propagation();
     cx.notify();
   }
 
+  // 左の記号枠 (slotCells)。見た目の幅 (GLYPH_INK、未知のアイコンは中央値) の箱に入れて中央寄せし、
+  // workspace の space / tab / agent と描画中心 (padLeft + slot/2) を揃える
+  slotGlyph(text, color, size = METRICS.glyphSize) {
+    const w = GLYPH_INK[text] ?? METRICS.defaultGlyphInk;
+    return div()
+      .flex_none()
+      .w(cells(METRICS.slotCells))
+      .h_full()
+      .flex()
+      .items_center()
+      .justify_center()
+      .child(div().flex_none().w(w).text_size(size).text_color(color).child(text));
+  }
+
+  // ステータスバー用の記号。実寸 (STATUS_GLYPH_BOX) の箱に左余白を打ち消して入れ、
+  // 全記号でマークと数字の間隔・状態同士の間隔・左右端を揃える
+  statusGlyph(text, color) {
+    const box = STATUS_GLYPH_BOX[text] ?? { w: METRICS.glyphSize, x: 0 };
+    return div()
+      .flex_none()
+      .relative()
+      .w(box.w)
+      .h_full()
+      .child(
+        div()
+          .absolute()
+          .top_0()
+          .bottom_0()
+          .left(-box.x)
+          .flex()
+          .items_center()
+          .text_size(METRICS.glyphSize)
+          .text_color(color)
+          .child(text),
+      );
+  }
+
+  // 行の右端の git 印。固定幅 (glyphSize) の中央に実寸の記号を置き、下のステータスバーの右端と揃える
   glyph(text, color) {
     return div()
       .flex_none()
       .w(METRICS.glyphSize)
+      .h_full()
       .flex()
+      .items_center()
       .justify_center()
-      .text_size(METRICS.glyphSize)
-      .text_color(color)
-      .child(text);
+      .child(this.statusGlyph(text, color));
   }
 
-  cursorBg(el, i, focused) {
-    return el.when(focused && i === this.cursor, (x) => x.bg(PALETTE.surface0));
+  // 根の行: 帯全体の左基準線 (padLeft) に揃える。クリックでルートに戻る
+  renderHeader() {
+    return h_flex()
+      .id("tree-root")
+      .flex_none()
+      .w_full()
+      .h(METRICS.treeRow)
+      .pl(METRICS.padLeft)
+      .pr(PAD_RIGHT)
+      .items_center()
+      .when(Boolean(this.cwd), (el) => el.cursor_pointer())
+      .on_click((_e, cx) => {
+        this.handle.focus();
+        if (this.cwd) this.navigateTo("", cx);
+        cx.notify();
+      })
+      .child(this.slotGlyph(GLYPH.rootClosed, PALETTE.peach, METRICS.rootGlyphSize))
+      .child(div().flex_none().w(cells(METRICS.gapCells)))
+      .child(div().flex_1().min_w(0).truncate().font_weight(700).text_color(PALETTE.text).child(baseName(this.root)));
   }
 
-  // 根の行: 帯の全体の基準線 (padLeft) と記号の列 (glyphCol)、右に git の数
-  renderRoot(row, focused) {
-    const marks = this.isRepo
-      ? counts(this.states).map(({ state, n }) =>
-          h_flex()
-            .flex_none()
-            .gap(4.5)
-            .items_center()
-            .child(this.glyph(GIT_STYLE[state].glyph, GIT_STYLE[state].color))
-            .child(div().text_color(PALETTE.subtext0).child(String(n))),
-        )
-      : [];
-    return this.cursorBg(
-      h_flex()
-        .id("tree-root")
-        .flex_none()
-        .w_full()
-        .h(METRICS.row)
-        .pl(METRICS.padLeft)
-        .pr(PAD_RIGHT)
-        .items_center()
-        .on_click((_e, cx) => {
-          this.cursor = 0;
-          this.toggleRoot();
-          cx.notify();
-        }),
-      0,
-      focused,
-    )
+  // 階層に潜っているときだけ出すパンくず。各親セグメントのクリックでそこへ戻れる
+  renderBreadcrumbs() {
+    const all = breadcrumbs(this.cwd);
+    if (all.length === 0) return null;
+    const clipped = all.length > MAX_BREADCRUMBS;
+    const shown = clipped ? all.slice(-MAX_BREADCRUMBS) : all;
+    const hiddenParent = clipped ? all[all.length - MAX_BREADCRUMBS - 1] : null;
+    const parts = [];
+    if (hiddenParent) {
+      parts.push(
+        div()
+          .id("crumb-ellipsis")
+          .flex_none()
+          .cursor_pointer()
+          .text_color(PALETTE.subtext0)
+          .hover((s) => s.text_color(PALETTE.text))
+          .on_click((_e, cx) => {
+            this.handle.focus();
+            this.navigateTo(hiddenParent.rel, cx);
+            cx.notify();
+          })
+          .child("…"),
+      );
+      parts.push(div().flex_none().px(3).text_color(PALETTE.overlay0).child("/"));
+    }
+    shown.forEach((seg, i) => {
+      const isLast = i === shown.length - 1;
+      if (i > 0) parts.push(div().flex_none().px(3).text_color(PALETTE.overlay0).child("/"));
+      parts.push(
+        div()
+          .id(`crumb-${seg.rel}`)
+          .when(isLast, (el) => el.flex_1().min_w(0).truncate().font_weight(600).text_color(PALETTE.sky))
+          .when(!isLast, (el) =>
+            el
+              .flex_none()
+              .cursor_pointer()
+              .text_color(PALETTE.subtext0)
+              .hover((s) => s.text_color(PALETTE.text))
+              .on_click((_e, cx) => {
+                this.handle.focus();
+                this.navigateTo(seg.rel, cx);
+                cx.notify();
+              }),
+          )
+          .child(seg.label),
+      );
+    });
+    return h_flex()
+      .flex_none()
+      .w_full()
+      .h(METRICS.treeRow)
+      .pl(METRICS.padLeft + cells(METRICS.slotCells + METRICS.gapCells))
+      .pr(PAD_RIGHT)
+      .items_center()
+      .overflow_hidden()
+      .text_size(METRICS.fontSize - 1)
+      .children(parts);
+  }
+
+  // / または f の絞り込みバー
+  renderFilterBar() {
+    if (!this.filterMode && !this.filter) return null;
+    const total = listEntries({ entries: this.cache.get(this.cwd), cwd: this.cwd, showHidden: this.showHidden }).length;
+    return h_flex()
+      .flex_none()
+      .w_full()
+      .h(METRICS.treeRow)
+      .pl(METRICS.padLeft)
+      .pr(PAD_RIGHT)
+      .items_center()
+      .bg(PALETTE.surface0)
+      .border_b(1)
+      .border_color(theme().border)
       .child(
         div()
-          .flex_none()
-          .w(METRICS.glyphCol)
-          .text_size(METRICS.glyphSize)
-          .text_color(PALETTE.peach)
-          .child(this.rootOpen ? GLYPH.rootOpen : GLYPH.rootClosed),
+          .flex_1()
+          .min_w(0)
+          .truncate()
+          .text_color(this.filterMode ? PALETTE.yellow : PALETTE.subtext0)
+          .child(`/ ${this.filter}${this.filterMode ? "▏" : ""}`),
       )
-      .child(div().flex_1().min_w(0).truncate().font_weight(700).text_color(PALETTE.text).child(row.name))
-      .child(h_flex().flex_none().gap(cells(0.5)).items_center().children(marks));
+      .child(div().flex_none().pl(6).text_color(PALETTE.overlay2).child(`${this.entries.length}/${total}`));
   }
 
-  // [padLeft][depth+1 × 字下げ][記号の枠][間][名前][右端の git の印]
-  renderEntry(row, i, focused) {
-    const icon = row.dir
-      ? { text: row.open ? GLYPH.folderOpen : GLYPH.folder, fg: PALETTE.blue }
-      : fileIcon(row.name, this.icons);
-    const state = entryState(this.states, row);
+  // フラットな 1 行: [アイコン][間][名前][右端の git の印]
+  // シングルクリックで選択 (wtr 表示)、フォルダのダブルクリックで中へ入る
+  renderEntry(entry, i, isFocused) {
+    const selected = i === this.cursor;
+    const active = selected && isFocused;
+    const icon = entryIcon(entry, this.icons, active);
+    const state = this.isRepo ? entryState(this.states, this.ignored, entry) : null;
     const style = state ? GIT_STYLE[state] : null;
-    const faded = row.name.startsWith(".") || this.isIgnored(row.rel);
-    return this.cursorBg(
-      h_flex()
-        .id(`tree-${row.rel}`)
-        .flex_none()
-        .w_full()
-        .h(METRICS.treeRow)
-        .pl(METRICS.padLeft + (row.depth + 1) * cells(METRICS.indentCells))
-        .pr(PAD_RIGHT)
-        .items_center()
-        .on_click((_e, cx) => {
-          this.cursor = i;
-          if (row.dir) this.toggleFolder(row.rel, cx);
-          else this.select(row);
-          cx.notify();
-        }),
-      i,
-      focused,
-    )
-      .child(
-        div()
-          .flex_none()
-          .w(cells(METRICS.slotCells))
-          .h_full()
-          .flex()
-          .items_center()
-          .justify_center()
-          .text_size(METRICS.glyphSize)
-          .text_color(icon.fg)
-          .child(icon.text),
-      )
+    const isIgnored = state === "ignored";
+    const nameColor = isIgnored ? PALETTE.overlay0 : entry.dir ? PALETTE.blue : PALETTE.text;
+    const iconColor = isIgnored ? PALETTE.overlay0 : icon.fg;
+    return h_flex()
+      .id(`entry-${entry.rel}`)
+      .flex_none()
+      .w_full()
+      .h(METRICS.treeRow)
+      .pl(METRICS.padLeft)
+      .pr(PAD_RIGHT)
+      .items_center()
+      .when(active, (el) => el.bg(PALETTE.surface0))
+      .when(selected && !isFocused, (el) => el.bg(`${PALETTE.surface0}66`))
+      .drag_paths([this.absPath(entry)])
+      .on_click((e, cx) => {
+        this.handle.focus();
+        this.cursor = i;
+        this.cursorByDir.set(this.cwd, entry.name);
+        if (e.click_count >= 2 && entry.dir) {
+          this.enterDir(entry.rel, cx);
+        } else {
+          this.selectCurrent(cx, { immediate: true, force: true });
+          this.prefetchHovered(cx);
+        }
+        cx.notify();
+      })
+      .child(this.slotGlyph(icon.text, iconColor))
       .child(div().flex_none().w(cells(METRICS.gapCells)))
       .child(
         div()
           .flex_1()
           .min_w(0)
           .truncate()
-          .text_color(faded ? PALETTE.overlay0 : PALETTE.text)
-          .child(row.name),
+          .when(active, (el) => el.font_weight(600))
+          .text_color(nameColor)
+          .child(entry.name),
       )
       .children(style ? [this.glyph(style.glyph, style.color)] : []);
   }
 
-  // 一番下に固定したブランチの欄。右の空きはブランチの状態 (Issue #97) のため
-  renderBranch(branch, focused) {
-    const i = this.rows.length;
-    return this.cursorBg(
-      h_flex()
-        .id("tree-branch")
-        .flex_none()
-        .w_full()
-        .h(METRICS.row)
-        .pl(METRICS.padLeft)
-        .pr(PAD_RIGHT)
-        .items_center()
-        .border_t(1)
-        .border_color(theme().border)
-        .on_click((_e, cx) => {
-          this.cursor = i;
-          cx.notify();
-        }),
-      i,
-      focused,
-    )
-      .child(
-        div()
-          .flex_none()
-          .w(METRICS.glyphCol)
-          .text_size(METRICS.glyphSize)
-          .text_color(PALETTE.sky)
-          .child(GLYPH.branch),
+  // 一番下に置くブランチ名の行。クリックか b キーでピッカーを開く
+  renderBranch(view) {
+    return h_flex()
+      .id("tree-branch")
+      .flex_none()
+      .w_full()
+      .h(FOOTER_ROW)
+      .pl(METRICS.padLeft)
+      .pr(PAD_RIGHT)
+      .items_center()
+      .cursor_pointer()
+      .on_click((_e, cx) => {
+        this.handle.focus();
+        this.openPicker(cx);
+        cx.notify();
+      })
+      .child(this.slotGlyph(view.glyph, view.color))
+      .child(div().flex_none().w(cells(METRICS.gapCells)))
+      // 通常ブランチは bold fg:mauve (detached 時は peach)
+      .child(div().flex_1().min_w(0).truncate().font_weight(700).text_color(view.color).child(view.label));
+  }
+
+  // ブランチ名の上に置く専用行: 左にブランチ状態 (作業の途中・リモートなし・遅れ・進み・退避)、右に git ファイル状態の集計数。
+  // 表示する状態が何もないときは隠す
+  renderStatusBar(branch) {
+    const branchMarks = [];
+    if (branch?.operation) {
+      branchMarks.push(
+        div().flex_none().font_weight(700).text_color(PALETTE.peach).child(branch.operation),
+      );
+    }
+    for (const b of branch?.badges ?? []) {
+      branchMarks.push(
+        b.text == null
+          ? this.statusGlyph(b.glyph, b.color)
+          : h_flex()
+              .flex_none()
+              .h_full()
+              .gap(STATUS_MARK_GAP)
+              .items_center()
+              .child(this.statusGlyph(b.glyph, b.color))
+              .child(div().text_color(b.color).child(b.text)),
+      );
+    }
+    const fileMarks = this.isRepo
+      ? counts(this.states).map(({ state, n }) =>
+          h_flex()
+            .flex_none()
+            .h_full()
+            .gap(STATUS_MARK_GAP)
+            .items_center()
+            .child(this.statusGlyph(GIT_STYLE[state].glyph, GIT_STYLE[state].color))
+            .child(div().text_color(PALETTE.subtext0).child(String(n))),
+        )
+      : [];
+    if (branchMarks.length === 0 && fileMarks.length === 0) return null;
+    return h_flex()
+      .id("tree-status")
+      .flex_none()
+      .w_full()
+      .h(FOOTER_ROW)
+      .pl(METRICS.padLeft)
+      .pr(PAD_RIGHT)
+      .gap(STATUS_ITEM_GAP)
+      .items_center()
+      .overflow_hidden()
+      .when(branchMarks.length > 0, (el) =>
+        el.child(h_flex().flex_none().h_full().gap(STATUS_ITEM_GAP).items_center().children(branchMarks)),
       )
-      // starship の git_branch と同じ bold fg:sky
-      .child(div().flex_1().min_w(0).truncate().font_weight(700).text_color(PALETTE.sky).child(branch));
+      .child(div().flex_1().min_w(0))
+      .when(fileMarks.length > 0, (el) =>
+        el.child(h_flex().flex_none().h_full().gap(STATUS_ITEM_GAP).items_center().children(fileMarks)),
+      );
   }
 
   render(cx) {
@@ -622,13 +1061,14 @@ export default class Tree extends View {
       .track_focus(this.handle)
       .on_key_down((e, cx) => this.key(e, cx));
     if (this.remote) {
-      this.rows = [];
+      this.entries = [];
+      this.cursor = -1;
       this.branch = null;
       this.picker = null;
       return base.child(
         h_flex()
           .flex_none()
-          .h(METRICS.row)
+          .h(METRICS.treeRow)
           .pl(METRICS.padLeft)
           .items_center()
           .text_color(theme().dim)
@@ -636,21 +1076,47 @@ export default class Tree extends View {
       );
     }
     if (!this.root) {
-      this.rows = [];
+      this.entries = [];
+      this.cursor = -1;
       this.branch = null;
       this.picker = null;
       return base;
     }
-    const entries = this.rootOpen
-      ? flatten({ children: this.children, open: this.open, showHidden: this.showHidden, ignored: this.ignored })
-      : [];
-    this.rows = [{ kind: "root", name: baseName(this.root) }, ...entries.map((r) => ({ kind: "entry", ...r }))];
-    // 根が git のリポジトリで、枠にブランチがあるときだけ出す (ホームのフォルダでは数も欄も出ない)
-    this.branch = this.isRepo ? (pane?.branch ?? null) : null;
-    const max = this.rows.length - 1 + (this.branch ? 1 : 0);
-    this.cursor = Math.max(0, Math.min(this.cursor, max));
-    if (!this.branch) this.picker = null; // 欄が消えたら窓も閉じる
+
+    // 根が git のリポジトリで、ブランチまたは detached HEAD の情報があるときだけ出す
+    const branch = this.isRepo ? branchView(this.branchInfo, pane?.branch ?? null) : null;
+    this.branch = branch && !branch.detached ? branch.label : null;
+    if (!branch) this.picker = null;
+
+    this.syncEntries(Math.max(0, this.cursor));
+    this.prefetchHovered(cx);
+
+    if (this.scrollReveal && this.cursor >= 0) {
+      this.scroll.scroll_to_item(this.cursor);
+      this.scrollReveal = false;
+    }
+
+    const crumbs = this.renderBreadcrumbs();
+    const filterBar = this.renderFilterBar();
+    const loaded = this.cache.has(this.cwd);
+    const listChildren =
+      this.entries.length > 0
+        ? this.entries.map((entry, i) => this.renderEntry(entry, i, isFocused))
+        : [
+            div()
+              .flex_none()
+              .pl(METRICS.padLeft + cells(METRICS.slotCells + METRICS.gapCells))
+              .py(6)
+              .text_color(theme().dim)
+              .child(!loaded ? "Loading…" : this.filter ? "No matches" : "Empty"),
+          ];
+
+    const statusBar = this.renderStatusBar(branch);
+    const footerChildren = [...(statusBar ? [statusBar] : []), ...(branch ? [this.renderBranch(branch)] : [])];
     return base
+      .child(this.renderHeader())
+      .children(crumbs ? [crumbs] : [])
+      .children(filterBar ? [filterBar] : [])
       .child(
         v_flex()
           .id("tree-list")
@@ -658,13 +1124,24 @@ export default class Tree extends View {
           .min_h(0)
           .overflow_y_scroll()
           .track_scroll(this.scroll)
-          .children(this.rows.map((r, i) => (r.kind === "root" ? this.renderRoot(r, isFocused) : this.renderEntry(r, i, isFocused)))),
+          .children(listChildren),
       )
-      .children(this.branch ? [this.renderBranch(this.branch, isFocused)] : [])
+      .when(footerChildren.length > 0, (el) =>
+        el.child(
+          v_flex()
+            .id("tree-footer")
+            .flex_none()
+            .w_full()
+            .py(FOOTER_PAD_Y)
+            .border_t(1)
+            .border_color(theme().border)
+            .children(footerChildren),
+        ),
+      )
       .children(this.picker ? [this.renderPickerWindow()] : []);
   }
 
-  // ブランチの欄のすぐ上に重ねる。幅は帯の幅から左右の余白を引いたもの (left と right で決める)
+  // ブランチ名の行のすぐ上に重ねる。幅は帯の幅から左右の余白を引いたもの (left と right で決める)
   renderPickerWindow() {
     const rows = this.pickerRows();
     this.picker.cursor = Math.max(0, Math.min(this.picker.cursor, rows.length - 1));
@@ -673,7 +1150,7 @@ export default class Tree extends View {
       .absolute()
       .left(METRICS.padLeft)
       .right(METRICS.padLeft)
-      .bottom(METRICS.row)
+      .bottom(FOOTER_ROW + FOOTER_PAD_Y)
       .child(renderPicker({ query, rows, cursor, message, width: null }));
   }
 }

@@ -15,7 +15,13 @@ export const GLYPH = {
   diffModified: "\u{f459}",
   diffAdded: "\u{f457}",
   diffRemoved: "\u{f458}",
+  diffIgnored: "\u{f474}",
   branch: "\u{f418}",
+  cloudOff: "\u{f0164}",
+  arrowUp: "\u{f431}",
+  arrowDown: "\u{f433}",
+  stack: "\u{f51e}",
+  commit: "\u{f417}",
 };
 
 // WezTerm の process_icons から。yazi だけ md_duck
@@ -33,10 +39,25 @@ export const PROCESS_ICONS = {
   yazi: GLYPH.yazi,
 };
 
-// glyphSize で描いた記号の見た目の幅 (px)。記号は送り幅 (8.4px) より広く、左端から右へはみ出して描かれるので、
+export const STATUS = {
+  blocked: { glyph: "\u{f0028}", color: "peach", label: "Waiting" },
+  done: { glyph: "\u{f05e0}", color: "green", label: "Done" },
+  working: { glyph: "\u{f07c3}", color: "blue", label: "Working" },
+  idle: { glyph: "\u{f0376}", color: "overlay0", label: "Idle" },
+};
+export const STATUS_ORDER = ["blocked", "done", "working", "idle"];
+
+// 記号の見た目の幅 (px)。記号は送り幅 (8.4px) より広く、左端から右へはみ出して描かれるので、
 // 送り幅のまま中央に寄せると右にずれる。この幅の箱に入れてから寄せる。フォント (Moralerspace Neon HW) で描いて測った値
+// (space は spaceGlyphSize=18px、rootClosed は rootGlyphSize=19px、その他は glyphSize=16px の実寸)
 export const GLYPH_INK = {
-  [GLYPH.space]: 12,
+  [GLYPH.space]: 13.5,
+  [GLYPH.rootClosed]: 15.8,
+  [GLYPH.folder]: 14.8,
+  [GLYPH.folderOpen]: 16.9,
+  [GLYPH.branch]: 12,
+  [GLYPH.commit]: 16,
+  "\u{f0214}": 10.7,
   [GLYPH.shell]: 13.3,
   [GLYPH.yazi]: 13.3,
   [PROCESS_ICONS.git]: 12.7,
@@ -45,15 +66,11 @@ export const GLYPH_INK = {
   [PROCESS_ICONS.nvim]: 14,
   [PROCESS_ICONS.python]: 12.1,
   [PROCESS_ICONS.ssh]: 14.8,
+  [STATUS.blocked.glyph]: 13.3,
+  [STATUS.done.glyph]: 13.3,
+  [STATUS.working.glyph]: 13.3,
+  [STATUS.idle.glyph]: 13.3,
 };
-
-export const STATUS = {
-  blocked: { glyph: "\u{f0028}", color: "peach", label: "Waiting" },
-  done: { glyph: "\u{f05e0}", color: "green", label: "Done" },
-  working: { glyph: "\u{f07c3}", color: "blue", label: "Working" },
-  idle: { glyph: "\u{f0376}", color: "overlay0", label: "Idle" },
-};
-export const STATUS_ORDER = ["blocked", "done", "working", "idle"];
 
 // Catppuccin Macchiato
 export const PALETTE = {
@@ -76,6 +93,7 @@ export const PALETTE = {
   overlay2: "#939ab7",
   overlay0: "#6e738d",
   surface2: "#5b6078",
+  surface1: "#494d64",
   surface0: "#363a4f",
 };
 
@@ -95,8 +113,11 @@ export const METRICS = {
   fontSize: 13,
   cell: 6.9,
   glyphSize: 16,
+  spaceGlyphSize: 18,
+  rootGlyphSize: 19,
+  defaultGlyphInk: 13.3,
   indentCells: 2,
-  gapCells: 1,
+  gapCells: 0.7,
   slotCells: 2,
   row: 28,
   treeRow: 24,
@@ -112,14 +133,19 @@ export const cells = (n) => n * METRICS.cell;
 
 const CLAUDE_MODEL = /\b(claude|opus|sonnet|haiku)\b/i;
 
+function isAgyProgram(program) {
+  const key = program?.key ?? "";
+  const name = String(program?.name ?? "").toLowerCase();
+  return key === "agy" || key === "antigravity" || name === "agy" || name === "antigravity" || program?.icon === "icons/antigravity.svg";
+}
+
 // エージェントのアイコン。usage と同じ SVG を使う (claude は横長なので一回り大きく、agy で Claude 系のモデルは青)
 export function agentIconSpec(program, model = null) {
   const key = program?.key ?? "";
-  const name = String(program?.name ?? "").toLowerCase();
   if (key === "claude" || program?.icon === "icons/claude.svg") {
     return { src: "icons/claude.svg", tint: false, color: null, size: METRICS.claudeIcon };
   }
-  if (key === "agy" || key === "antigravity" || name === "agy" || name === "antigravity" || program?.icon === "icons/antigravity.svg") {
+  if (isAgyProgram(program)) {
     if (typeof model === "string" && CLAUDE_MODEL.test(model)) {
       return { src: "icons/claude.svg", tint: true, color: PALETTE.blue, size: METRICS.claudeIcon };
     }
@@ -136,9 +162,18 @@ export function mostUrgent(statuses) {
   return null;
 }
 
-export function contextPercent(context) {
+// 自動の要約が走る上限 (agy は AGY_CLI_AUTO_COMPACT_OVERRIDE=500K、Claude Code は autoCompactWindow=533000 で実効 500K)
+const COMPACT_LIMIT = 500_000;
+
+function effectiveLimit(context) {
   if (!context || !(context.size > 0)) return null;
-  return (context.used / context.size) * 100;
+  return Math.min(context.size, COMPACT_LIMIT);
+}
+
+export function contextPercent(context) {
+  const limit = effectiveLimit(context);
+  if (limit == null) return null;
+  return (context.used / limit) * 100;
 }
 
 export function contextColor(pct) {
@@ -147,10 +182,11 @@ export function contextColor(pct) {
   return PALETTE.green;
 }
 
-// 自動の要約 (85%) までに残るトークン数
+// 自動の要約 (上限 500K) までに残るトークン数
 export function tokensToCompact(context) {
-  if (!context || !(context.size > 0)) return null;
-  return Math.max(0, Math.floor(context.size * 0.85) - context.used);
+  const limit = effectiveLimit(context);
+  if (limit == null) return null;
+  return Math.max(0, limit - context.used);
 }
 
 export function formatTokens(n) {

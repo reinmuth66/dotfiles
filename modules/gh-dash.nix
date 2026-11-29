@@ -17,22 +17,14 @@ in
     settings = {
       prSections = [
         {
-          title = "自分の PR";
-          filters = "is:open author:@me";
-        }
-        {
-          title = "レビュー待ち";
-          filters = "is:open review-requested:@me";
+          title = "Open";
+          filters = "is:open";
         }
       ];
       issuesSections = [
         {
-          title = "自分の Issue";
-          filters = "is:open author:@me";
-        }
-        {
-          title = "担当";
-          filters = "is:open assignee:@me";
+          title = "Open";
+          filters = "is:open";
         }
       ];
       # 起動したリポジトリに絞る
@@ -42,10 +34,6 @@ in
         {
           key = "C";
           command = "herdr-issue-task {{.RepoName}} {{.IssueNumber}}";
-        }
-        {
-          key = "N";
-          command = "herdr-app do tab.new '{\"argv\": [\"gh\", \"issue\", \"create\", \"-R\", \"{{.RepoName}}\"]}'";
         }
       ];
       # Catppuccin Macchiato の色。inverted (base) のほかは config/herdr-app/shared/ui.js の PALETTE と同じ値

@@ -1,0 +1,9 @@
+{
+  "name": "Catppuccin Macchiato",
+  "base": "dark-ansi",
+  "overrides": {
+    "text": "ansi:white",
+    "userMessageBackground": "ansi:black",
+    "userMessageBackgroundHover": "ansi:blackBright"
+  }
+}

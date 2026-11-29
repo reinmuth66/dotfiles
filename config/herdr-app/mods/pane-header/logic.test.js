@@ -5,14 +5,19 @@ import { headerFor } from "./logic.js";
 
 const pane = (extra) => ({ pane: "p1", terminal: "t1", cwd: "/Users/x/dotfiles", status: null, program: { key: "shell", name: "zsh", shell: true, agent: false }, ...extra });
 const claude = { key: "claude", name: "Claude Code", shell: false, agent: true };
+const agy = { key: "agy", name: "agy", shell: false, agent: true };
 
 test("エージェントの見出し", () => {
   const h = headerFor({ pane: pane({ status: "working", program: claude }), session: { model: "Opus 5.5", effort: "high", context: { used: 46600, size: 200000 } }, repoRoot: null, home: "/Users/x" });
-  assert.deepEqual([h.kind, h.label, h.effort, h.tokens], ["agent", "Opus 5.5", "high", "123.4K"]);
+  assert.deepEqual([h.kind, h.label, h.effort, h.tokens], ["agent", "Opus 5.5", "high", "153.4K"]);
   assert.equal(h.program, claude);
   assert.equal(h.tokensColor, PALETTE.green);
   assert.equal(h.ringColor, PALETTE.green);
   assert.ok(Math.abs(h.ring - 0.233) < 1e-9);
+});
+test("1M モデルでも 500K を上限に割合と残りトークン数を出す", () => {
+  const h = headerFor({ pane: pane({ status: "working", program: agy }), session: { model: "Gemini 4 Neon", effort: "medium", context: { used: 250000, size: 1048576 } }, repoRoot: null, home: "/Users/x" });
+  assert.deepEqual([h.kind, h.label, h.effort, h.tokens, h.ring, h.ringColor], ["agent", "Gemini 4 Neon", "medium", "250.0K", 0.5, PALETTE.peach]);
 });
 test("セッションのファイルがなければプログラム名と 0% の輪", () => {
   const h = headerFor({ pane: pane({ status: "idle", program: claude }), session: null, repoRoot: null, home: "/Users/x" });

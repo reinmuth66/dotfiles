@@ -76,6 +76,11 @@ in
     run chmod 600 "$SETTINGS_FILE"
   '';
 
+  home.sessionVariables = {
+    # 自動コンパクションの発火閾値を 500K に揃える (Claude Code の autoCompactWindow と同じ実効上限)
+    AGY_CLI_AUTO_COMPACT_OVERRIDE = "500K";
+  };
+
   home.file = {
     ".gemini/antigravity-cli/statusline.sh".source =
       config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/statusline.sh";

@@ -62,13 +62,6 @@ import {
 const FONT = "Moralerspace Neon HW";
 const PAD_RIGHT = 10;
 
-// space の記号の右端から名前までを、tree のフォルダ (閉じた f07b) の記号の右端から名前までに揃える。
-// tree は記号を送り幅 (16px で 8.4px) のまま枠の中央に置き、f07b の描画の右端は 14.77px (フォントから測った値)。
-// space の記号は GLYPH_INK の幅の箱で枠の中央に置く
-const TREE_FOLDER_GAP = cells(METRICS.slotCells + METRICS.gapCells) - ((cells(METRICS.slotCells) - 8.4) / 2 + 14.77);
-const SPACE_GAP = (cells(METRICS.slotCells) + GLYPH_INK[GLYPH.space]) / 2 + TREE_FOLDER_GAP - cells(METRICS.slotCells);
-
-
 function load(key, fallback) {
   try {
     const text = localStorage.getItem(key);
@@ -92,11 +85,20 @@ const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const toMs = (t) => (t == null ? null : t < 1e12 ? t * 1000 : t);
 
 // 状態の印。構造の表示と状態の表示で同じものを使う (印の差し替えはここだけ)
+// 見た目の幅 (GLYPH_INK) の箱に入れて中央に寄せ、枠からの右はみ出しを防ぐ
 function statusGlyph(status) {
   const s = STATUS[status];
   const box = div().flex_none().w(METRICS.glyphSize).h_full().flex().items_center().justify_center();
   if (!s) return box;
-  return box.text_size(METRICS.glyphSize).text_color(PALETTE[s.color]).child(s.glyph);
+  const w = GLYPH_INK[s.glyph];
+  return box.child(
+    div()
+      .flex_none()
+      .when(w != null, (el) => el.w(w))
+      .text_size(METRICS.glyphSize)
+      .text_color(PALETTE[s.color])
+      .child(s.glyph),
+  );
 }
 
 function arcPath(from, to, outer, stroke) {
@@ -372,7 +374,7 @@ export default class Workspace extends View {
     const line = h_flex()
       .flex_none()
       .w_full()
-      .h(METRICS.treeRow)
+      .h(METRICS.row)
       .pl(indent)
       .pr(PAD_RIGHT)
       .items_center()
@@ -420,13 +422,13 @@ export default class Workspace extends View {
       .child(text);
   }
 
-  glyph(text, color) {
+  glyph(text, color, size = METRICS.glyphSize) {
     // 見た目の幅の箱にして中央に寄せ、SVG のアイコンと輪に中心を揃える (GLYPH_INK)
     const w = GLYPH_INK[text];
     return div()
       .flex_none()
       .when(w != null, (el) => el.w(w))
-      .text_size(METRICS.glyphSize)
+      .text_size(size)
       .text_color(color)
       .child(text);
   }
@@ -449,7 +451,7 @@ export default class Workspace extends View {
       div()
         .absolute()
         .left(offset)
-        .top((METRICS.treeRow - METRICS.ring) / 2)
+        .top((METRICS.row - METRICS.ring) / 2)
         .child(ringElement(pct == null ? 0 : Math.min(1, pct / 100), pct == null ? null : contextColor(pct), highlight)),
     );
     slot.push(agentIcon(r.program, session?.model ?? null).flex_none());
@@ -463,9 +465,8 @@ export default class Workspace extends View {
     if (r.kind === "space") {
       return this.row(r, {
         ...base,
-        gap: SPACE_GAP,
-        slot: [this.glyph(GLYPH.space, PALETTE.mauve)],
-        name: [div().truncate().text_color(c.name).child(r.label)],
+        slot: [this.glyph(GLYPH.space, PALETTE.mauve, METRICS.spaceGlyphSize)],
+        name: [div().truncate().font_weight(700).text_color(c.name).child(r.label)],
         onClick: () => run("space.select", { id: r.spaceId }),
       });
     }

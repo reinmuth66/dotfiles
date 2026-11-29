@@ -1,9 +1,9 @@
-// ツリーの判断。git の状態の読み取り、アイコン、行の平坦化、根、開く道具。herdr に依存しない。
+// 単一ディレクトリ型ファイルブラウザ (yazi 準拠) の判断。git 状態、アイコン、並び替え、絞り込み、パス操作。herdr に依存しない。
 import { GLYPH, PALETTE, isRemoteSpace } from "./ui.js";
 
-// 根の行の数の並び
+// ルート行の数の並び (ignored は集計に含めない)
 export const ORDER = ["staged", "added", "modified", "deleted", "untracked", "conflict"];
-// 前ほど強い (git.yazi の CODES と同じ)。フォルダは中で一番強いものを引き継ぐ
+// 前ほど強い (git.yazi の CODES と同じ)。フォルダは配下で最も強いものを引き継ぐ
 export const STRENGTH = ["untracked", "modified", "staged", "added", "deleted", "conflict"];
 
 export const GIT_STYLE = {
@@ -13,11 +13,12 @@ export const GIT_STYLE = {
   deleted: { glyph: GLYPH.diffRemoved, color: PALETTE.red },
   untracked: { glyph: "?", color: PALETTE.overlay2 },
   conflict: { glyph: GLYPH.diffModified, color: PALETTE.peach },
+  ignored: { glyph: GLYPH.diffIgnored, color: PALETTE.overlay0 },
 };
 
 function stateOf(x, y) {
   if (x === "?" && y === "?") return "untracked";
-  if ((x === "U" || y === "U") || (x === "A" && y === "A") || (x === "D" && y === "D")) return "conflict";
+  if (x === "U" || y === "U" || (x === "A" && y === "A") || (x === "D" && y === "D")) return "conflict";
   if (y === "M" || y === "T") return "modified";
   if (y === "D") return "deleted";
   if (y === "A") return "added";
@@ -47,10 +48,22 @@ export function folderState(states, folder) {
   return best;
 }
 
-// 行に出す印。開いたフォルダは中の行が印を出すので、自分では出さない (Issue #152)
-export function entryState(states, row) {
-  if (!row.dir) return states[row.rel] ?? null;
-  return row.open ? null : folderState(states, row.rel);
+// rel 自身、またはその親フォルダが .gitignore 対象か (git.yazi の excluded 伝播と同じ)
+export function isIgnoredPath(ignored, rel) {
+  if (!ignored || ignored.size === 0 || !rel) return false;
+  const parts = rel.split("/");
+  for (let i = 1; i <= parts.length; i++) {
+    if (ignored.has(parts.slice(0, i).join("/"))) return true;
+  }
+  return false;
+}
+
+// 行の右端に出す git の印。変更があればそれを優先し、なければ .gitignore 対象に ignored 印を出す
+export function entryState(states, ignored, entry) {
+  const git = entry.dir ? folderState(states, entry.rel) : (states[entry.rel] ?? null);
+  if (git) return git;
+  if (isIgnoredPath(ignored, entry.rel)) return "ignored";
+  return null;
 }
 
 export function counts(states) {
@@ -64,34 +77,47 @@ const DEFAULT_ICON = { text: "\u{f0214}", fg: PALETTE.text };
 // yazi の表 (files、exts、conds の !dir の順) から、ファイルのアイコンを選ぶ
 export function fileIcon(name, table) {
   if (!table) return DEFAULT_ICON;
-  const byName = table.files?.find((f) => f.name === name);
+  const lower = name.toLowerCase();
+  const byName = table.files?.find((f) => f.name === name) ?? table.files?.find((f) => f.name.toLowerCase() === lower);
   if (byName) return { text: byName.text, fg: byName.fg };
-  const dot = name.lastIndexOf(".");
-  if (dot > 0) {
-    const ext = name.slice(dot + 1).toLowerCase();
-    const byExt = table.exts?.find((e) => e.name.toLowerCase() === ext);
+  const trimmed = name.startsWith(".") ? name.slice(1) : name;
+  const parts = trimmed.split(".");
+  if (parts.length >= 3 && table.exts) {
+    const ext2 = `${parts.at(-2)}.${parts.at(-1)}`.toLowerCase();
+    const byExt2 = table.exts.find((e) => e.name.toLowerCase() === ext2);
+    if (byExt2) return { text: byExt2.text, fg: byExt2.fg };
+  }
+  if (parts.length >= 2 && table.exts) {
+    const ext = parts.at(-1).toLowerCase();
+    const byExt = table.exts.find((e) => e.name.toLowerCase() === ext);
     if (byExt) return { text: byExt.text, fg: byExt.fg };
   }
   const fallback = table.conds?.find((c) => c.if === "!dir");
   return fallback ? { text: fallback.text, fg: fallback.fg } : DEFAULT_ICON;
 }
 
-// フォルダが先、名前順。showHidden が false なら、`.` で始まるものと ignored を出さない
-export function flatten({ children, open, showHidden, ignored }) {
-  const rows = [];
-  const walk = (dirRel, depth) => {
-    const entries = (children[dirRel] ?? [])
-      .filter((e) => showHidden || (!e.name.startsWith(".") && !ignored.has(dirRel ? `${dirRel}/${e.name}` : e.name)))
-      .sort((a, b) => (a.dir === b.dir ? a.name.localeCompare(b.name) : a.dir ? -1 : 1));
-    for (const e of entries) {
-      const rel = dirRel ? `${dirRel}/${e.name}` : e.name;
-      const isOpen = e.dir && open.has(rel);
-      rows.push({ rel, name: e.name, dir: e.dir, depth, open: isOpen });
-      if (isOpen) walk(rel, depth + 1);
-    }
-  };
-  walk("", 0);
-  return rows;
+// フォルダとファイルのアイコン。特別フォルダは yazi の dirs の記号を使い、色は Catppuccin の blue に揃える
+export function entryIcon(entry, table, active = false) {
+  if (!entry.dir) return fileIcon(entry.name, table);
+  const byDir = table?.dirs?.find((d) => d.name === entry.name);
+  if (byDir) return { text: byDir.text, fg: PALETTE.blue };
+  return { text: active ? GLYPH.folderOpen : GLYPH.folder, fg: PALETTE.blue };
+}
+
+const naturalCompare = (a, b) =>
+  a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }) || a.localeCompare(b);
+
+// 現在のフォルダ直下の一覧を並べる。フォルダ先頭 + natural sort。
+// showHidden は dotfiles (`.` 始まり) のみ制御し、.gitignore 対象は yazi 同様に隠さず残す
+export function listEntries({ entries, cwd = "", showHidden = false, filter = "" }) {
+  const words = String(filter ?? "")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  return (entries ?? [])
+    .filter((e) => (showHidden || !e.name.startsWith(".")) && words.every((w) => e.name.toLowerCase().includes(w)))
+    .sort((a, b) => (a.dir === b.dir ? naturalCompare(a.name, b.name) : a.dir ? -1 : 1))
+    .map((e) => ({ name: e.name, dir: e.dir, rel: cwd ? `${cwd}/${e.name}` : e.name }));
 }
 
 // 根は今見ている枠の場所で決める: 枠の cwd の git のルート、space の folder の git のルート、
@@ -101,11 +127,138 @@ export function treeRoot({ space, repoRoot, cwdRepoRoot = null, home }) {
   return cwdRepoRoot ?? repoRoot ?? (space.folder || home);
 }
 
-// 親の行の位置。rows は 0 が根、その後に flatten の行 (depth を持つ)。根の親はない (null)
-export function parentIndex(rows, i) {
-  const row = rows[i];
-  if (!row || row.kind === "root") return null;
-  if (row.depth === 0) return 0;
-  for (let j = i - 1; j > 0; j--) if (rows[j].depth === row.depth - 1) return j;
-  return 0;
+// 親フォルダ (ルート "" なら "" のまま止める)
+export function parentDir(cwd) {
+  if (!cwd) return "";
+  const i = cwd.lastIndexOf("/");
+  return i < 0 ? "" : cwd.slice(0, i);
+}
+
+// 現在のフォルダ名 (親へ戻ったとき、カーソルを合わせる対象)
+export function dirName(cwd) {
+  if (!cwd) return "";
+  const i = cwd.lastIndexOf("/");
+  return i < 0 ? cwd : cwd.slice(i + 1);
+}
+
+// パンくず用のセグメント一覧。"" なら空配列
+export function breadcrumbs(cwd) {
+  if (!cwd) return [];
+  const parts = cwd.split("/").filter(Boolean);
+  return parts.map((label, i) => ({ label, rel: parts.slice(0, i + 1).join("/") }));
+}
+
+// 記憶していた項目名にカーソルを戻す。見つからなければ fallbackIndex を範囲内に収める (空なら -1)
+export function resolveCursor(entries, preferredName = null, fallbackIndex = 0) {
+  if (!entries || entries.length === 0) return -1;
+  if (preferredName != null) {
+    const i = entries.findIndex((e) => e.name === preferredName);
+    if (i >= 0) return i;
+  }
+  return Math.max(0, Math.min(entries.length - 1, fallbackIndex));
+}
+
+// `git status --porcelain=v2 --branch --show-stash -z` のヘッダ行 (# ...) からブランチ情報を読む
+export function parseBranchHeader(output) {
+  let head = null;
+  let oid = null;
+  let detached = false;
+  let upstream = null;
+  let ahead = 0;
+  let behind = 0;
+  let stash = 0;
+  for (const line of String(output ?? "").split(/[\0\n]/)) {
+    if (!line.startsWith("# ")) continue;
+    if (line.startsWith("# branch.oid ")) {
+      const v = line.slice("# branch.oid ".length).trim();
+      oid = v && v !== "(initial)" ? v.slice(0, 7) : null;
+    } else if (line.startsWith("# branch.head ")) {
+      const v = line.slice("# branch.head ".length).trim();
+      if (v === "(detached)") {
+        detached = true;
+        head = null;
+      } else if (v) {
+        detached = false;
+        head = v;
+      }
+    } else if (line.startsWith("# branch.upstream ")) {
+      const v = line.slice("# branch.upstream ".length).trim();
+      upstream = v || null;
+    } else if (line.startsWith("# branch.ab ")) {
+      const m = line.slice("# branch.ab ".length).match(/^\+(\d+)\s+-(\d+)$/);
+      if (m) {
+        ahead = Number(m[1]);
+        behind = Number(m[2]);
+      }
+    } else if (line.startsWith("# stash ")) {
+      const n = Number(line.slice("# stash ".length).trim());
+      if (Number.isFinite(n) && n > 0) stash = n;
+    }
+  }
+  return { head, oid, detached, upstream, ahead, behind, stash };
+}
+
+function positiveInt(v) {
+  const n = Number(String(v ?? "").trim());
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+// .git 配下の状態ファイルから、作業の途中 (REBASE 2/5、MERGE など) の表示文字列を決める
+export function detectGitOperation(files) {
+  if (!files) return null;
+  if (files.rebaseMerge) {
+    const cur = positiveInt(files.rebaseMerge.msgnum);
+    const total = positiveInt(files.rebaseMerge.end);
+    return cur && total ? `REBASE ${cur}/${total}` : "REBASE";
+  }
+  if (files.rebaseApply) {
+    const label = files.rebaseApply.rebasing ? "REBASE" : files.rebaseApply.applying ? "AM" : "AM/REBASE";
+    const cur = positiveInt(files.rebaseApply.next);
+    const total = positiveInt(files.rebaseApply.last);
+    return cur && total ? `${label} ${cur}/${total}` : label;
+  }
+  if (files.mergeHead) return "MERGE";
+  if (files.cherryPickHead) return "CHERRY-PICK";
+  if (files.revertHead) return "REVERT";
+  if (files.bisectLog) return "BISECT";
+  return null;
+}
+
+// 一番下のブランチ欄の表示データを組み立てる (Issue #97)
+export function branchView(info, fallbackBranch = null) {
+  if (!info) {
+    if (!fallbackBranch) return null;
+    return {
+      glyph: GLYPH.branch,
+      color: PALETTE.mauve,
+      label: fallbackBranch,
+      detached: false,
+      operation: null,
+      badges: [],
+    };
+  }
+  const detached = Boolean(info.detached);
+  const label = detached ? info.oid || "HEAD" : info.head || fallbackBranch;
+  if (!label) return null;
+  const badges = [];
+  if (!detached && !info.upstream) {
+    badges.push({ kind: "noUpstream", glyph: GLYPH.cloudOff, color: PALETTE.overlay0, text: null });
+  }
+  if (info.behind > 0) {
+    badges.push({ kind: "behind", glyph: GLYPH.arrowDown, color: PALETTE.blue, text: String(info.behind) });
+  }
+  if (info.ahead > 0) {
+    badges.push({ kind: "ahead", glyph: GLYPH.arrowUp, color: PALETTE.green, text: String(info.ahead) });
+  }
+  if (info.stash > 0) {
+    badges.push({ kind: "stash", glyph: GLYPH.stack, color: PALETTE.mauve, text: String(info.stash) });
+  }
+  return {
+    glyph: detached ? GLYPH.commit : GLYPH.branch,
+    color: detached ? PALETTE.peach : PALETTE.mauve,
+    label,
+    detached,
+    operation: info.operation ?? null,
+    badges,
+  };
 }

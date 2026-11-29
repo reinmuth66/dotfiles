@@ -208,9 +208,23 @@ test("herdr の中 (agy): cycle_mode だけを右端に表示し、default (未�
   assert.match(rAccept.stdout, /\x1b\[38;2;166;218;149m/);
 });
 
-test("herdr の外では今までどおり表示する", () => {
+test("herdr の外では 500K 上限 (未満は size) で割合と残りを表示する", () => {
   const r = run(fixture, undefined);
   assert.match(r.stdout, /Opus 5\.5/);
+  assert.match(r.stdout, /123\.4K/);
+  const r1m = run(
+    {
+      ...fixture,
+      product: "antigravity",
+      context_window: {
+        context_window_size: 1048576,
+        current_usage: { input_tokens: 250000, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
+      },
+    },
+    undefined,
+  );
+  assert.match(r1m.stdout, /50%/);
+  assert.match(r1m.stdout, /250\.0K/);
 });
 
 test("書きかけの一時ファイルを残さない", () => {
