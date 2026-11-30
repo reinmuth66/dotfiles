@@ -253,7 +253,7 @@ test("branchView: リモートと同じ、diverged + stash + 作業途中、リ�
   assert.equal(branchView(null, null), null);
   assert.deepEqual(branchView(null, "main"), {
     glyph: GLYPH.branch,
-    color: PALETTE.mauve,
+    color: PALETTE.teal,
     label: "main",
     detached: false,
     operation: null,
@@ -274,7 +274,7 @@ test("branchView: リモートと同じ、diverged + stash + 作業途中、リ�
     }),
     {
       glyph: GLYPH.branch,
-      color: PALETTE.mauve,
+      color: PALETTE.teal,
       label: "main",
       detached: false,
       operation: null,
@@ -296,7 +296,7 @@ test("branchView: リモートと同じ、diverged + stash + 作業途中、リ�
     }),
     {
       glyph: GLYPH.branch,
-      color: PALETTE.mauve,
+      color: PALETTE.teal,
       label: "feat",
       detached: false,
       operation: "REBASE 2/5",
@@ -322,7 +322,7 @@ test("branchView: リモートと同じ、diverged + stash + 作業途中、リ�
     }),
     {
       glyph: GLYPH.branch,
-      color: PALETTE.mauve,
+      color: PALETTE.teal,
       label: "local-only",
       detached: false,
       operation: null,
@@ -347,7 +347,7 @@ test("branchView: リモートと同じ、diverged + stash + 作業途中、リ�
     }),
     {
       glyph: GLYPH.commit,
-      color: PALETTE.peach,
+      color: PALETTE.teal,
       label: "a1b2c3d",
       detached: true,
       operation: "BISECT",

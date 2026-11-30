@@ -224,13 +224,14 @@ export function detectGitOperation(files) {
   return null;
 }
 
-// 一番下のブランチ欄の表示データを組み立てる (Issue #97)
+// 一番下のブランチ欄の表示データを組み立てる (Issue #97)。
+// 記号の色は、ファイル状態とブランチ状態のどれとも被らない teal にする (Issue #165)
 export function branchView(info, fallbackBranch = null) {
   if (!info) {
     if (!fallbackBranch) return null;
     return {
       glyph: GLYPH.branch,
-      color: PALETTE.mauve,
+      color: PALETTE.teal,
       label: fallbackBranch,
       detached: false,
       operation: null,
@@ -255,7 +256,7 @@ export function branchView(info, fallbackBranch = null) {
   }
   return {
     glyph: detached ? GLYPH.commit : GLYPH.branch,
-    color: detached ? PALETTE.peach : PALETTE.mauve,
+    color: PALETTE.teal,
     label,
     detached,
     operation: info.operation ?? null,

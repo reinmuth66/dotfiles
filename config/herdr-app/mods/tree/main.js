@@ -1011,9 +1011,10 @@ export default class Tree extends View {
         cx.notify();
       })
       .child(this.slotGlyph(view.glyph, view.color))
-      .child(div().flex_none().w(cells(METRICS.gapCells)))
-      // 通常ブランチは bold fg:mauve (detached 時は peach)
-      .child(div().flex_1().min_w(0).truncate().font_weight(700).text_color(view.color).child(view.label));
+      // 記号は枠の中央に寄るので、細い記号ほど名前との間が空く。ファイルの記号 (defaultGlyphInk) と同じ見た目の間隔になるよう詰める
+      .child(div().flex_none().w(cells(METRICS.gapCells) - (METRICS.defaultGlyphInk - (GLYPH_INK[view.glyph] ?? METRICS.defaultGlyphInk)) / 2))
+      // 名前は文字の色。色は記号だけに付ける (Issue #165)
+      .child(div().flex_1().min_w(0).truncate().font_weight(700).text_color(PALETTE.text).child(view.label));
   }
 
   // ブランチ名の上に置く専用行: 左にブランチ状態 (作業の途中・リモートなし・遅れ・進み・退避)、右に git ファイル状態の集計数。
