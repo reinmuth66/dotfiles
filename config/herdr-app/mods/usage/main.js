@@ -1,20 +1,19 @@
-// 利用制限 (5h、7d)。data/limits/{claude-code,agy}.json を見張り、2 つの二重の円で出す。
+// 利用制限 (5h、7d)。data/limits/{claude-code,agy}.json を見張り、2 つの二重の円と、その右の数字で出す。
 // どちらも statusline.sh が書き出す。表示の組み立ては logic.js、色と寸法は ui.js にある
 import { View, div, image, svg, PathBuilder } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { checking, theme } from "herdr";
-import { METRICS, PALETTE, arcSteps, cells } from "./ui.js";
+import { METRICS, PALETTE, arcSteps } from "./ui.js";
 import { watchJsonDir } from "./data.js";
-import { pickAgyPool, windowView } from "./logic.js";
+import { LAYOUT, pickAgyPool, windowView } from "./logic.js";
 
 const FONT = "Moralerspace Neon HW";
-const PAD_RIGHT = 10;
-const RING_OUTER = 48; // 5h (外側の輪) の直径
-const RING_INNER = 34; // 7d (内側の輪) の直径
-const RING_STROKE = 3;
-const ICON_SIZE = 18; // agy のマーク
-const CLAUDE_ICON_SIZE = 22; // Claude Code のキャラ。横長なので一回り大きくする (内側の輪の内径は 28)
-const RING_GAP = 6; // 円と数字の間。円 48 + 間 6 + 数字 15 × 2 = 84 (枠の中の高さ)
+// 横の並びの寸法は logic.js の LAYOUT にある (サイドバーの幅はそこから決める)
+const RING_OUTER = LAYOUT.ring; // 5h (外側の輪) の直径
+const RING_INNER = 26; // 7d (内側の輪) の直径
+const RING_STROKE = 2.5;
+const ICON_SIZE = 13; // agy のマーク
+const CLAUDE_ICON_SIZE = 16; // Claude Code のキャラ。横長なので一回り大きくする (内側の輪の内径は 21)
 
 // from から to まで (0 から 1) の弧を描く
 function arcPath(from, to, outer, stroke) {
@@ -38,7 +37,7 @@ function ringLayer(view, outer) {
   if (view) {
     const used = view.used / 100;
     if (view.elapsed != null) {
-      add(view.elapsed, 1, view.remainingColor);
+      add(view.elapsed, 1, view.remainingArcColor);
       add(0, Math.min(used, view.elapsed), view.barColor);
       if (view.overColor) add(view.elapsed, used, view.overColor);
     } else {
@@ -69,7 +68,7 @@ export default class Usage extends View {
     this.timer?.cancel();
   }
 
-  // 二重の円 (中央にマーク) と、その下の「使用率 残り時間」の 2 行 (上が 5h、下が 7d)
+  // 二重の円 (中央にマーク) と、その右の「使用率 残り時間」の 2 行 (上が 5h、下が 7d)
   ringGroup(windows, icon, now) {
     const w5 = findWindow(windows, "5h");
     const w7 = findWindow(windows, "7d");
@@ -87,25 +86,24 @@ export default class Usage extends View {
       h_flex()
         .h(15)
         .items_center()
-        .gap(cells(1))
-        // 使用率は "100%" の幅、残り時間は "16h42m" の幅を取り、どちらも右寄せにして、行ごとに位置を揃える
+        .gap(LAYOUT.numberGap)
+        // 左に使用率 (3 文字の幅)、右に残り時間 ("4h59m" の幅)。どちらも右寄せにして、行ごとに位置を揃える。
+        // 使用率が主で窓の色 (超過なら超過の色)、残り時間は補足なので無彩色
         .child(
           h_flex()
             .flex_none()
-            .w(cells(4))
+            .w(LAYOUT.percent)
             .justify_end()
-            .text_color(v ? v.barColor : PALETTE.text)
-            .child(v ? `${Math.round(v.used)}%` : ""),
+            .text_color(v ? v.percentColor : PALETTE.text)
+            .child(v?.percentText ?? ""),
         )
-        .child(
-          h_flex()
-            .flex_none()
-            .w(cells(6))
-            .justify_end()
-            .text_color(v ? v.remainingColor : PALETTE.text)
-            .child(v?.remaining ?? ""),
-        );
-    return v_flex().flex_none().items_center().child(ring).child(div().h(RING_GAP)).child(row(v5)).child(row(v7));
+        .child(h_flex().flex_none().w(LAYOUT.remaining).justify_end().text_color(PALETTE.subtext0).child(v?.remaining ?? ""));
+    return h_flex()
+      .flex_none()
+      .items_center()
+      .gap(LAYOUT.ringGap)
+      .child(ring)
+      .child(v_flex().flex_none().child(row(v5)).child(row(v7)));
   }
 
   render() {
@@ -130,10 +128,9 @@ export default class Usage extends View {
       .size_full()
       // サイドバーの地はレイアウトでは塗らず、mod が塗る (shared/ui.js の selectedFill)
       .bg(theme().chrome)
-      .pl(METRICS.padLeft)
-      .pr(PAD_RIGHT)
+      // 左右の余白と 2 組の間を同じ幅に配る。サイドバーの最小の幅で、どれも LAYOUT.space 以上になる
       .items_center()
-      .justify_around()
+      .justify_evenly()
       .overflow_hidden()
       .font_family(FONT)
       .text_size(METRICS.fontSize)

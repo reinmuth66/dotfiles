@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { LAYOUT, usageWidth } from "../mods/usage/logic.js";
 
 const layout = JSON.parse(readFileSync(new URL("./workbench.json", import.meta.url), "utf8"));
 
@@ -26,9 +27,10 @@ test("エージェントの枠に最小の幅がある", () => {
   assert.ok((byId["agent-area"].min ?? 0) >= 320);
 });
 
-// サイドバーを狭めても、usage の 2 つの円と数字が切れない
-test("サイドバーに最小の幅がある", () => {
-  assert.ok((byId.sidebar.min ?? 0) >= 240);
+// サイドバーを狭めても、usage の 2 つの円と数字が切れない。幅は usage の横の並びの寸法から決まる
+test("サイドバーの最小の幅は usage の横の並びが収まる幅", () => {
+  assert.equal(byId.sidebar.border.width, LAYOUT.border);
+  assert.ok((byId.sidebar.min ?? 0) >= Math.ceil(usageWidth()));
 });
 
 test("resize-mode が動かすブロックの id がある", () => {

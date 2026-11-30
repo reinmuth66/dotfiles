@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PALETTE, dim } from "./ui.js";
+import { PALETTE } from "./ui.js";
 import { pickAgyPool, windowView } from "./logic.js";
 
 test("pickAgyPool: Gemini が尽きたら other、リセットを過ぎたら gemini に戻る", () => {
@@ -19,10 +19,18 @@ test("windowView: 超過と色", () => {
   const w = { key: "5h", used_percentage: 95.2, resets_at: 10_000 + 2400, duration: 18000 };
   const v = windowView(w, 10_000);
   assert.equal(v.remaining, "40m");
+  assert.equal(v.percentText, "95%");
+  assert.equal(windowView({ ...w, used_percentage: 4.6 }, 10_000).percentText, "5%");
+  const max = windowView({ ...w, used_percentage: 99.6 }, 10_000); // 3 文字に収める
+  assert.equal(max.percentText, "MAX");
+  assert.equal(max.percentColor, PALETTE.red);
+  assert.equal(windowView({ ...w, used_percentage: 120 }, 10_000).percentText, "MAX");
   assert.ok(Math.abs(v.elapsed - (1 - 2400 / 18000)) < 1e-9);
   assert.equal(v.barColor, PALETTE.sky); // 帯は 90% 以上でも区切りの色
-  assert.equal(v.remainingColor, dim(PALETTE.sky));
+  assert.equal(v.remainingArcColor, `${PALETTE.sky}40`);
   assert.equal(v.overColor, PALETTE.peach); // 95.2 - 86.7 = 8.5 ポイント
+  assert.equal(v.percentColor, PALETTE.peach);
+  assert.equal(windowView({ ...w, used_percentage: 10 }, 10_000).percentColor, PALETTE.sky);
   assert.equal(windowView({ ...w, key: "7d", used_percentage: 50, duration: 604800, resets_at: 10_000 + 3 * 86400 + 4 * 3600 }, 10_000).remaining, "3d04h");
 });
 test("windowView: リセットの時刻を過ぎたら次の窓を推定する", () => {

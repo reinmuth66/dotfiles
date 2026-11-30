@@ -111,7 +111,7 @@ export const TONE = {
   off: { name: PALETTE.subtext0, extra: PALETTE.overlay0 },
 };
 export const tone = (on) => (on ? TONE.on : TONE.off);
-// 色を保ったまま透かして暗くする (#rrggbb → #rrggbbaa)。usage の残り時間と、off のときの意味で色が決まる文字
+// 色を保ったまま透かして暗くする (#rrggbb → #rrggbbaa)。off のときの意味で色が決まる文字
 export const dim = (color) => `${color}99`;
 // 意味で色が決まる文字 (コンテキストの残り) は、off のときだけ dim
 export const toneColor = (color, on) => (on || !color ? color : dim(color));

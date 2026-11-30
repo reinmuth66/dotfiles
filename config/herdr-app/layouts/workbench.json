@@ -40,7 +40,7 @@
           "id": "usage",
           "type": "block",
           "window_drag": true,
-          "size": { "px": 96 },
+          "size": { "px": 56 },
           "content": { "mod": "usage" }
         },
         {
