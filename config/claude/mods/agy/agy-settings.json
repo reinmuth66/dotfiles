@@ -1,5 +1,6 @@
 {
   "agentMode": "auto",
+  "enableTerminalSandbox": false,
   "permissions": {
     "deny": [
       "command(git add)",

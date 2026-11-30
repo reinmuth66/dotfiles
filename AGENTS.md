@@ -16,6 +16,8 @@ nix-darwin + home-manager で macOS (aarch64) の環境を管理する dotfiles 
 
 `nh darwin switch`を行うまで実際の環境には反映されない。ただし、そのコマンドはユーザーが実行する。
 
+node はインストールしていない (入れない)。試験は `nix shell nixpkgs#nodejs -c node --test <ファイル>` で走らせる。
+
 ファイルを編集したら `nix fmt` で整形する (treefmt が `.nix`、`.lua`、シェルスクリプトを整形する)。`nix flake check` が、整形・statix・deadnix・gitleaks を確認する。CI (`check.yaml`) は、それに加えてシステム全体のビルドを確認する。
 
 同じ検査は commit 前にも走る。フックは dev shell に入ると `.git/hooks` に入る (direnv を許可してあれば自動、そうでなければ `nix develop`)。
@@ -69,7 +71,7 @@ GitHub Actions のアクションは commit SHA で固定し、タグをコメ�
   - 外部のプラグインは、タグ固定の `flake = false` input にし、`home.file.".claude/skills/<名前>".source` でフォルダ全体を 1 本のリンクにして置く (個人のプラグインとして読まれ、hooks も効く)。`programs.claude-code.plugins` は中身を 1 つずつリンクするので、Claude Code が hooks を「プラグインの外」と見なして拒む。フックが PATH の `node` や `python3` を呼ぶものは、`pkgs/<名前>/` で絶対パスに書き換える。外すときは、flake input (`nix flake lock` で lock からも消える)、`flake/packages.nix`、`pkgs/<名前>/`、`home.file` の行、`update-<名前>.yaml` を消す
   - `settings.json` は丸ごと置き換えず、activation で jq マージする。Nix に書いたキーが勝ち、`enabledPlugins` や `permissions.allow` など Claude Code が書き込むものは残る。`hooks` だけは Nix の内容で置き換える
   - 自前の mod は `config/claude/mods/<名前>/` に置く。`~/.claude/mods/<名前>` へ `mkOutOfStoreSymlink` で配り、`settings.env.CLAUDE_CODE_PLUGIN_DIRS` に書いて常に読み込ませる (新しい mod は switch が要る)。Claude Code が mod のフォルダに書く `.claude-plugin/types/` は `.gitignore` 済み
-  - `agy` は `agy:worker` サブエージェントを定義し、その要求をモデルに送らず agy (`pkgs/antigravity-cli/`) の headless 実行 (auto mode は `agy-settings.json` の `agentMode` で示す。headless の `--mode auto` は公開のフラグで止められていて警告が出るので付けない。agy の sandbox は `/nix` を読めず Nix のツールを起動できないので、`--dangerously-skip-permissions` で外で走らせる。git の書き込みは `agy-settings.json` の deny (regex は `(`、`+`、`[...]`、`--` を含む式が効かない)、`git-hooks/`、空の `pushInsteadOf` で止め、前後の HEAD、refs、index の比較で気づく。`git reset --hard` のような作業ツリーだけを変える操作と、シェルによる作業ディレクトリの外への書き込みには気づけない) に回す。判断の部分は `hooks/logic.mjs` にあり、`checks.claude-scripts` が試す
+  - `agy` は `agy:worker` サブエージェントを定義し、その要求をモデルに送らず agy (`pkgs/antigravity-cli/`) の headless 実行 (auto mode は `agy-settings.json` の `agentMode` で示す。headless の `--mode auto` は公開のフラグで止められていて警告が出るので付けない。agy の sandbox は `/nix` を読めず Nix のツールを起動できないので、`agy-settings.json` の `enableTerminalSandbox: false` と `--dangerously-skip-permissions` で外で走らせる (sandbox が有効だと、どのコマンドも一度 code 71 で失敗してから走り直す)。git の書き込みは `agy-settings.json` の deny (regex は `(`、`+`、`[...]`、`--` を含む式が効かない)、`git-hooks/`、空の `pushInsteadOf` で止め、前後の HEAD、refs、index の比較で気づく。`git reset --hard` のような作業ツリーだけを変える操作と、シェルによる作業ディレクトリの外への書き込みには気づけない) に回す。判断の部分は `hooks/logic.mjs` にあり、`checks.claude-scripts` が試す
   - `CLAUDE.md`、`statusline.sh`、テーマ (`config/claude/themes/`、`~/.claude/themes/` に置き、`settings.theme` の `custom:<名前>` で選ぶ) は `mkOutOfStoreSymlink` で dotfiles を直接指すので、編集は switch なしで反映される
 - `herdr-app.nix`: herdr アプリの設定と自前の mod (`config/herdr-app/`)
   - mod は自分のフォルダの外を `import` できない。共通の部品は `config/herdr-app/shared/` の正本を、使う mod のフォルダへ `cp` で同じ中身に写す。`shared/shared.test.js` が一致を確かめる

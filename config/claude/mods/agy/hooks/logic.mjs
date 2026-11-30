@@ -99,6 +99,8 @@ export function modelFrom(delegation) {
 
 // agy の sandbox は /nix を読めず、Nix のシェルもツールも起動できない。headless では sandbox の外で走らせる許可を聞けないので、
 // --dangerously-skip-permissions で許す。permissions.deny と git-hooks はそれでも効く (2026-11-25 に確かめた)
+// sandbox を有効のままにすると、どのコマンドも一度 sandbox で code 71 で失敗してから外で走り直すので、
+// agy-settings.json の enableTerminalSandbox: false で最初から外で走らせる (2026-11-30 に確かめた)
 export function buildArgv(prompt, settings, model) {
   return [
     "agy",
