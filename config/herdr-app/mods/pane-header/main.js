@@ -3,8 +3,8 @@
 // 同梱の pane mod を元にした。props: { pane, terminal }。押すとその枠に移る
 import { View, div, image, svg, PathBuilder } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { focused, home, panes, props, run, shared, theme } from "herdr";
-import { GLYPH, GLYPH_INK, METRICS, PALETTE, agentIconSpec, arcSteps, isRemoteAddress, tone, toneColor } from "./ui.js";
+import { home, panes, props, run, shared } from "herdr";
+import { GLYPH, GLYPH_INK, METRICS, PALETTE, TONE, agentIconSpec, arcSteps, isRemoteAddress } from "./ui.js";
 import { repoRootNow, watchJsonDir } from "./data.js";
 import { RESIZE_KEY, headerFor, isAgentPane, isResizeTarget } from "./logic.js";
 
@@ -132,15 +132,15 @@ export default class PaneHeader extends View {
       .text_size(TEXT)
       .text_color(PALETTE.text)
       .on_click(() => run("pane.focus", { pane: p.pane }));
-    // focus している枠だけ濃く (TONE)
-    const on = focused()?.pane === p.pane;
-    // resize-mode が動かしている pane は、地を暖色 (peach) にし、文字を端末の地の色にする。
+    // resize-mode が動かしている pane は、地を暖色 (peach) にし、文字を濃い色 (crust) にする。
+    // theme().background は透けることがあり、peach の上で読みにくい (Issue #171)。
     // キー入力が resize-mode にある間は herdr がフォーカスの枠を描かないので、その代わり
     if (isResizeTarget(shared(RESIZE_KEY), p.pane)) {
-      const ink = theme().background;
+      const ink = PALETTE.crust;
       return this[h.kind === "agent" ? "agent" : "plain"](el.bg(PALETTE.peach), h, { name: ink, extra: ink, tokens: ink, glyph: ink });
     }
-    const c = { ...tone(on), tokens: toneColor(h.tokensColor, on) };
+    // focus の有無で文字を薄くしない (focus は pane の枠の色が示す)
+    const c = { ...TONE.on, tokens: h.tokensColor };
     return h.kind === "agent" ? this.agent(el, h, c) : this.plain(el, h, c);
   }
 }

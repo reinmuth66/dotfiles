@@ -96,6 +96,7 @@ export const PALETTE = {
   surface2: "#5b6078",
   surface1: "#494d64",
   surface0: "#363a4f",
+  crust: "#181926",
 };
 
 // 文字の濃さ。名前 (space、タブ、pane、エージェント) は name、付け足しの情報 (effort、時間、サブエージェント) は extra、
