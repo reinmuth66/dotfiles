@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { LAYOUT, usageWidth } from "../mods/usage/logic.js";
+import { METRICS } from "../shared/ui.js";
+import { ROW } from "../mods/resize-mode/logic.js";
 
 const layout = JSON.parse(readFileSync(new URL("./workbench.json", import.meta.url), "utf8"));
 
@@ -37,6 +39,13 @@ test("resize-mode が動かすブロックの id がある", () => {
   for (const id of ["sidebar", "usage", "workspace", "tree", "agent-area"]) {
     assert.ok(byId[id], `${id} がない`);
   }
+});
+
+// 一覧の高さと下限は 1 行の倍数 (行が途中で切れない)。resize-mode の ROW は ui.js の METRICS.row と同じ値
+test("workspace の高さと下限は 1 行の倍数", () => {
+  assert.equal(ROW, METRICS.row);
+  assert.equal(byId.workspace.size.px % ROW, 0);
+  assert.equal(byId.workspace.min % ROW, 0);
 });
 
 test("枠の見出しは pane-header", () => {

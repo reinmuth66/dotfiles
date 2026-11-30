@@ -20,7 +20,7 @@ function renderRow(b, selected) {
   return h_flex()
     .flex_none()
     .w_full()
-    .h(METRICS.treeRow)
+    .h(METRICS.row)
     .px(METRICS.padLeft)
     .items_center()
     // tree と space の選択行と同じ色
@@ -61,7 +61,7 @@ export function renderPicker({ query, rows, cursor, message, width }) {
     .child(
       h_flex()
         .flex_none()
-        .h(METRICS.treeRow)
+        .h(METRICS.row)
         .px(METRICS.padLeft)
         .items_center()
         .font_weight(700)
@@ -71,7 +71,7 @@ export function renderPicker({ query, rows, cursor, message, width }) {
     .child(
       h_flex()
         .flex_none()
-        .h(METRICS.treeRow)
+        .h(METRICS.row)
         .px(METRICS.padLeft)
         .items_center()
         .child(div().flex_1().min_w(0).truncate().text_color(theme().foreground).child(`> ${query}`)),

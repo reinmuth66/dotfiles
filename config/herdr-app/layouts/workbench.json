@@ -46,8 +46,8 @@
         {
           "id": "workspace",
           "type": "block",
-          "size": { "weight": 1 },
-          "min": 90,
+          "size": { "px": 288 },
+          "min": 96,
           "content": { "mod": "workspace" }
         },
         {

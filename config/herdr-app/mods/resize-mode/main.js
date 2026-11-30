@@ -7,7 +7,7 @@
 
 import { View, div } from "gpui-kit";
 import { checking, focused, layout, nextCommand, run, setShared } from "herdr";
-import { keyToMove, nextSize, nextSidebarMode, resizeState, LIMITS, RESIZE_KEY, STEP } from "./logic.js";
+import { keyToMove, nextSize, nextSidebarMode, resizeState, LIMITS, RESIZE_KEY } from "./logic.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -37,7 +37,7 @@ function resize(spec, delta) {
   const min = Math.max(spec.min, node.min ?? 0);
   const max = Math.min(spec.max, node.max ?? Infinity);
   const current = node.size?.px ?? spec.fallback;
-  run("layout.resize", { id: spec.id, px: nextSize(current, delta, min, max) });
+  run("layout.resize", { id: spec.id, px: nextSize(current, delta, min, max, spec.snap) });
 }
 
 // 帯の出し分け: both は両方、list は一覧 (workspace) だけ、tree はツリーだけ
@@ -136,7 +136,7 @@ export default class ResizeMode extends View {
     }
     // focus はこの mod にあるので、モードに入る前の pane を名指しする
     if (move.target === "pane") {
-      if (this.back?.pane) run("pane.resize", { direction: move.direction, pane: this.back.pane, px: STEP });
+      if (this.back?.pane) run("pane.resize", { direction: move.direction, pane: this.back.pane, px: move.px });
     } else resize(LIMITS[move.target], move.delta);
     cx.stop_propagation();
     cx.notify();

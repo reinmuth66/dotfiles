@@ -1,22 +1,34 @@
 // 大きさを変えるモードの判断。herdr に依存しない (node --test で試す)
 
 // 1 回に動かす量 (px)
-export const STEP = 20;
+// ROW: 帯の一覧とツリーの 1 行。ui.js の METRICS.row と同じ値 (mod は互いを import できない)
+export const ROW = 24;
+// LINE / CELL: 端末の 1 行と 1 文字。Moralerspace Neon HW (ascent 950、descent 250、幅 525 / 1000) を
+// settings.json の font_size 13、terminal_line_height 1 で描いたときの大きさ
+export const LINE = 15.6;
+export const CELL = 6.825;
 
-// 動かすブロックと、下限と上限、レイアウトに px の値がないときの大きさ
+// 動かすブロックと、下限と上限、レイアウトに px の値がないときの大きさ、刻み (snap の px の倍数にそろえる)
 export const LIMITS = {
+  // 帯の幅を変えると、隣の pane の幅も変わるので、端末の 1 文字ずつ動かす (delta が CELL)。
+  // 幅は倍数にそろえない (下限 240 が CELL の倍数でなく、そろえると縮めたときに広がる)
   sidebar: { id: "sidebar", min: 160, max: 480, fallback: 240 },
-  workspace: { id: "workspace", min: 80, max: 1200, fallback: 300 },
+  workspace: { id: "workspace", min: 4 * ROW, max: 50 * ROW, fallback: 12 * ROW, snap: ROW },
 };
 
-// u / a / o / i は、focus していた pane の境目を上 / 下 / 左 / 右へ動かす (pane.resize)。
-// Shift を付けた u / a / o / i は、帯の境目を上 / 下 / 左 / 右へ動かす (u/a: 一覧の高さ、o/i: 帯の幅)
-const PANE_MOVES = { u: "up", a: "down", o: "left", i: "right" };
+// u / a / o / i は、focus していた pane の境目を上 / 下 / 左 / 右へ動かす (pane.resize。縦は 1 行、横は 1 文字)。
+// Shift を付けた u / a / o / i は、帯の境目を上 / 下 / 左 / 右へ動かす (u/a: 一覧の高さを 1 行、o/i: 帯の幅を端末の 1 文字)
+const PANE_MOVES = {
+  u: { direction: "up", px: LINE },
+  a: { direction: "down", px: LINE },
+  o: { direction: "left", px: CELL },
+  i: { direction: "right", px: CELL },
+};
 const SHIFT_MOVES = {
-  u: { target: "workspace", delta: -STEP },
-  a: { target: "workspace", delta: STEP },
-  o: { target: "sidebar", delta: -STEP },
-  i: { target: "sidebar", delta: STEP },
+  u: { target: "workspace", delta: -ROW },
+  a: { target: "workspace", delta: ROW },
+  o: { target: "sidebar", delta: -CELL },
+  i: { target: "sidebar", delta: CELL },
 };
 
 // 押したキーを、境目の動きか、何もせずに止めること ("swallow") に変える。関係ないキーは null。
@@ -27,12 +39,16 @@ export function keyToMove(key, modifiers = {}) {
   if (modifiers.platform && !modifiers.control && !modifiers.alt && !modifiers.shift && k === "r") return null;
   if (modifiers.control || modifiers.alt || modifiers.platform) return "swallow";
   if (modifiers.shift) return Object.hasOwn(SHIFT_MOVES, k) ? { ...SHIFT_MOVES[k] } : null;
-  return Object.hasOwn(PANE_MOVES, k) ? { target: "pane", direction: PANE_MOVES[k] } : null;
+  return Object.hasOwn(PANE_MOVES, k) ? { target: "pane", ...PANE_MOVES[k] } : null;
 }
 
-// 今の大きさに delta を足し、下限と上限で止める
-export function nextSize(current, delta, min, max) {
-  return Math.min(max, Math.max(min, current + delta));
+// 今の大きさに delta を足し、下限と上限で止める。snap があれば、先に今の大きさを snap の倍数にそろえる
+// (下限と上限も snap の倍数の内側に寄せるので、結果は常に snap の倍数)
+export function nextSize(current, delta, min, max, snap) {
+  if (!snap) return Math.min(max, Math.max(min, current + delta));
+  const lo = Math.ceil(min / snap) * snap;
+  const hi = Math.floor(max / snap) * snap;
+  return Math.min(hi, Math.max(lo, Math.round(current / snap) * snap + delta));
 }
 
 // 帯の 3 通り: 両方 -> 一覧だけ -> ツリーだけ -> 両方

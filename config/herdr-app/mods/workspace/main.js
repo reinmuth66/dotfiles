@@ -392,7 +392,9 @@ export default class Workspace extends View {
             div()
               .flex_none()
               .w_full()
-              .pt(2)
+              .h(METRICS.row)
+              .flex()
+              .items_center()
               .pl(nameLeft)
               .pr(PAD_RIGHT)
               .child(div().truncate().text_color(theme().dim).child(second)),
