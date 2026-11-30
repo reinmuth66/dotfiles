@@ -378,16 +378,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1794206096,
-        "narHash": "sha256-fDjXKhh/jAXST0SGoPsGkFDIZtpGF9NxCxGd7H4snBA=",
+        "lastModified": 1795707675,
+        "narHash": "sha256-ffPj4dsU4plRnjCrpuW30wvD4CQoLo8rHrpEwK41S+I=",
         "owner": "ModernRelay",
         "repo": "omnigraph",
-        "rev": "373834b4c1c4b29cf0ddd64bee9565f98c60cc26",
+        "rev": "5b40a68fc0b29c664b8bc63eae31b2757b0f0f23",
         "type": "github"
       },
       "original": {
         "owner": "ModernRelay",
-        "ref": "v0.15.0",
+        "ref": "v0.17.1",
         "repo": "omnigraph",
         "type": "github"
       }
