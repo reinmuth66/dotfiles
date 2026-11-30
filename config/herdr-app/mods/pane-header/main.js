@@ -4,14 +4,18 @@
 import { View, div, image, svg, PathBuilder } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { home, panes, props, run, shared } from "herdr";
-import { GLYPH, GLYPH_INK, METRICS, PALETTE, TONE, agentIconSpec, arcSteps, isRemoteAddress } from "./ui.js";
+import { GLYPH, GLYPH_INK, METRICS, PALETTE, TONE, agentIconSpec, cells, arcSteps, isRemoteAddress } from "./ui.js";
 import { repoRootNow, watchJsonDir } from "./data.js";
 import { RESIZE_KEY, headerFor, isAgentPane, isResizeTarget } from "./logic.js";
 
 const FONT = "Moralerspace Neon HW";
-// 端末と同じ大きさ (settings.json の font_size)。文字の始まり (padLeft + 輪 + gap = 34px) が端末の 4 文字目の位置に
-// 重なるので、同じ大きさにすると下の端末の文字と列が揃う
+// 端末と同じ大きさ (settings.json の font_size)
 const TEXT = 13;
+// 記号の中心の位置を space の行と同じにする (輪の箱は space の記号の枠より広いので、その差の半分だけ左に寄せる)
+const PAD_LEFT = METRICS.padLeft - (METRICS.ring - cells(METRICS.slotCells)) / 2;
+// 記号の箱の端から文字までの間を、space の行 (記号の枠の端から gapCells) と同じにする。
+// 輪は space の記号より広いので、中心からの距離で揃えると輪と文字が詰まって見える
+const GAP = cells(METRICS.gapCells);
 const SEP = " · ";
 
 function arcPath(from, to, outer, stroke) {
@@ -123,8 +127,9 @@ export default class PaneHeader extends View {
     const el = h_flex()
       .id(`pane-header-${p.pane}`)
       .size_full()
-      .px(METRICS.padLeft)
-      .gap(8)
+      .pl(PAD_LEFT)
+      .pr(METRICS.padLeft)
+      .gap(GAP)
       .items_center()
       .border_b(1)
       .border_color(PALETTE.surface2)
