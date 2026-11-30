@@ -21,7 +21,7 @@ import {
   theme,
   watchFolder,
 } from "herdr";
-import { GLYPH, GLYPH_INK, METRICS, PALETTE, REMOTE_LABEL, cells, isRemoteAddress, isRemoteSpace, selectedFill } from "./ui.js";
+import { GLYPH, GLYPH_INK, METRICS, PALETTE, REMOTE_LABEL, cells, isRemoteAddress, isRemoteSpace } from "./ui.js";
 import { RETRY_MS, repoRoot } from "./data.js";
 import {
   GIT_STYLE,
@@ -851,7 +851,6 @@ export default class Tree extends View {
       .pl(METRICS.padLeft)
       .pr(PAD_RIGHT)
       .items_center()
-      .bg(theme().chrome)
       .when(Boolean(this.cwd), (el) => el.cursor_pointer())
       .on_click((_e, cx) => {
         this.handle.focus();
@@ -918,7 +917,6 @@ export default class Tree extends View {
       .pr(PAD_RIGHT)
       .items_center()
       .overflow_hidden()
-      .bg(theme().chrome)
       .text_size(METRICS.fontSize - 1)
       .children(parts);
   }
@@ -934,7 +932,7 @@ export default class Tree extends View {
       .pl(METRICS.padLeft)
       .pr(PAD_RIGHT)
       .items_center()
-      .bg(selectedFill(theme().chrome))
+      .bg(PALETTE.surface0)
       .border_b(1)
       .border_color(PALETTE.surface2)
       .child(
@@ -967,8 +965,8 @@ export default class Tree extends View {
       .pl(METRICS.padLeft)
       .pr(PAD_RIGHT)
       .items_center()
-      // 地は行ごとに塗る。tree の focus は外枠 (藤色) が示すので、選択行は focus の有無で変えない
-      .bg(selected ? selectedFill(theme().chrome) : theme().chrome)
+      // tree の focus は外枠 (藤色) が示すので、選択行は focus の有無で変えない
+      .when(selected, (x) => x.bg(PALETTE.surface0))
       .drag_paths([this.absPath(entry)])
       .on_click((e, cx) => {
         this.handle.focus();
@@ -1084,7 +1082,6 @@ export default class Tree extends View {
       .relative()
       // focus を pane の focus の枠と同じ色で示す。外れても幅を変えないよう、地の色の枠を残す。
       // is_focused() で塗ると、focus が外れても再描画されず 1 回遅れるので、.focus() の style にする。
-      // サイドバーの地は、ここでは塗らず中の部品ごとに塗る (shared/ui.js の selectedFill)
       .border_1()
       .border_color(theme().chrome)
       .focus((el) => el.border_color(PALETTE.lavender))
@@ -1095,7 +1092,7 @@ export default class Tree extends View {
       this.cursor = -1;
       this.branch = null;
       this.picker = null;
-      return base.bg(theme().chrome).child(
+      return base.child(
         h_flex()
           .flex_none()
           .h(METRICS.treeRow)
@@ -1110,7 +1107,7 @@ export default class Tree extends View {
       this.cursor = -1;
       this.branch = null;
       this.picker = null;
-      return base.bg(theme().chrome);
+      return base;
     }
 
     // 根が git のリポジトリで、ブランチまたは detached HEAD の情報があるときだけ出す
@@ -1137,7 +1134,6 @@ export default class Tree extends View {
               .flex_none()
               .pl(METRICS.padLeft + cells(METRICS.slotCells + METRICS.gapCells))
               .py(6)
-              .bg(theme().chrome)
               .text_color(theme().dim)
               .child(!loaded ? "Loading…" : this.filter ? "No matches" : "Empty"),
           ];
@@ -1157,8 +1153,8 @@ export default class Tree extends View {
           .track_scroll(this.scroll)
           .children(listChildren),
       )
-      // 行の下の空きも地で塗る。行が溢れたときは一覧が縮んでスクロールし、これは高さ 0 になる
-      .child(div().flex_1().bg(theme().chrome))
+      // フッターを下端に寄せる空き。行が溢れたときは一覧が縮んでスクロールし、これは高さ 0 になる
+      .child(div().flex_1())
       .when(footerChildren.length > 0, (el) =>
         el.child(
           v_flex()
@@ -1166,7 +1162,6 @@ export default class Tree extends View {
             .flex_none()
             .w_full()
             .py(FOOTER_PAD_Y)
-            .bg(theme().chrome)
             .border_t(1)
             .border_color(PALETTE.surface2)
             .children(footerChildren),

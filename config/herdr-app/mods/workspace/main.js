@@ -30,7 +30,6 @@ import {
   isRemoteAddress,
   isRemoteSpace,
   paneLabel,
-  selectedFill,
   tone,
 } from "./ui.js";
 import { RETRY_MS, repoRootNow, watchJsonDir } from "./data.js";
@@ -401,8 +400,7 @@ export default class Workspace extends View {
       : line;
     return el
       .id(`row-${r.key}`)
-      // サイドバーの地は行ごとに塗る (shared/ui.js の selectedFill)
-      .bg(highlight ? selectedFill(theme().chrome) : theme().chrome)
+      .when(highlight, (x) => x.bg(PALETTE.surface0))
       .on_click((_e, cx) => {
         onClick?.(cx);
         cx.notify();
@@ -581,8 +579,6 @@ export default class Workspace extends View {
           .overflow_y_scroll()
           .track_scroll(this.scroll)
           .children(rows.map((r) => this.renderRow(r, ctx))),
-      )
-      // 行の下の空きも地で塗る。行が溢れたときは一覧が縮んでスクロールし、これは高さ 0 になる
-      .child(div().flex_1().bg(theme().chrome));
+      );
   }
 }

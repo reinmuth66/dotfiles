@@ -98,12 +98,6 @@ export const PALETTE = {
   surface0: "#363a4f",
 };
 
-// サイドバーの選択行の地。herdr は半透明の色を半透明の色の上に重ねると不透明に描くので、サイドバーの地は
-// レイアウトでは塗らず、mod が行ごとに 1 枚だけ塗る。選択行は surface0 を、地 (chrome) と同じ透明度で塗る
-export function selectedFill(chrome) {
-  return `${PALETTE.surface0}${/^#[0-9a-f]{8}$/i.test(chrome) ? chrome.slice(7) : ""}`;
-}
-
 // 文字の濃さ。名前 (space、タブ、pane、エージェント) は name、付け足しの情報 (effort、時間、サブエージェント) は extra、
 // 記号は overlay0。focus している pane とそれを含むタブと space は on、ほかは off
 export const TONE = {
