@@ -1069,7 +1069,28 @@ export default class Tree extends View {
       );
   }
 
+  // focus を pane の focus の枠と同じ色で示す。枠は中身の上に重ねて描き、選択行の地を帯の端まで届かせる
+  // (中身を枠で囲むと、枠の幅だけ選択行の左右に隙間が残る)。
+  // is_focused() で塗ると、focus が外れても再描画されず 1 回遅れるので、.focus() の style にする。
+  // .focus() は focus を持つ要素にしか効かないので、重ねた枠が focus とキー入力を受ける
   render(cx) {
+    return div()
+      .size_full()
+      .relative()
+      .child(this.renderBody(cx))
+      .child(
+        div()
+          .absolute()
+          .inset_0()
+          .border_1()
+          .border_color("#00000000")
+          .focus((el) => el.border_color(PALETTE.lavender))
+          .track_focus(this.handle)
+          .on_key_down((e, cx) => this.key(e, cx)),
+      );
+  }
+
+  renderBody(cx) {
     const pane = currentPane();
     this.updateRoot(pane, cx);
     const isFocused = this.handle.is_focused();
@@ -1079,14 +1100,7 @@ export default class Tree extends View {
       .font_family(FONT)
       .text_size(METRICS.fontSize)
       .text_color(PALETTE.text)
-      .relative()
-      // focus を pane の focus の枠と同じ色で示す。外れても幅を変えないよう、地の色の枠を残す。
-      // is_focused() で塗ると、focus が外れても再描画されず 1 回遅れるので、.focus() の style にする。
-      .border_1()
-      .border_color(theme().chrome)
-      .focus((el) => el.border_color(PALETTE.lavender))
-      .track_focus(this.handle)
-      .on_key_down((e, cx) => this.key(e, cx));
+      .relative();
     if (this.remote) {
       this.entries = [];
       this.cursor = -1;
