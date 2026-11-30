@@ -28,7 +28,7 @@ export const GLYPH = {
 export const PROCESS_ICONS = {
   git: "\u{e702}",
   lazygit: "\u{e702}",
-  gh: "\u{e709}",
+  gh: "\u{e702}",
   "gh-dash": "\u{e702}",
   lua: "\u{e620}",
   nvim: "\u{e62b}",
@@ -61,7 +61,6 @@ export const GLYPH_INK = {
   [GLYPH.shell]: 13.3,
   [GLYPH.yazi]: 13.3,
   [PROCESS_ICONS.git]: 12.7,
-  [PROCESS_ICONS.gh]: 12.1,
   [PROCESS_ICONS.lua]: 14,
   [PROCESS_ICONS.nvim]: 14,
   [PROCESS_ICONS.python]: 12.1,

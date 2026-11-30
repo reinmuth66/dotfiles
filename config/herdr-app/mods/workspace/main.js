@@ -475,7 +475,7 @@ export default class Workspace extends View {
       const label = this.tabLabel(r, ctx.spaceById, ctx.panes, ctx.cx);
       return this.row(r, {
         ...base,
-        slot: [this.glyph(label.icon, PALETTE.overlay0)],
+        slot: [this.glyph(label.icon, PALETTE.sky)],
         name: [div().truncate().text_color(c.name).child(label.text)],
         right: [statusGlyph(r.status)],
         onClick: () => run("tab.select", { id: r.tabId }),

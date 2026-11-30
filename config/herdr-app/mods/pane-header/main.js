@@ -102,7 +102,7 @@ export default class PaneHeader extends View {
               .flex_none()
               .when(ink != null, (g) => g.w(ink))
               .text_size(METRICS.glyphSize)
-              .text_color(c.glyph ?? PALETTE.overlay0)
+              .text_color(c.glyph ?? PALETTE.sky)
               .child(h.icon),
           ),
       )
