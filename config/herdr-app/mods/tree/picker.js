@@ -23,13 +23,15 @@ function renderRow(b, selected) {
     .h(METRICS.treeRow)
     .px(METRICS.padLeft)
     .items_center()
-    .when(selected, (x) => x.bg(theme().selected))
+    // tree と space の選択行と同じ色
+    .when(selected, (x) => x.bg(PALETTE.surface0))
     .child(
       div()
         .flex_none()
         .w(METRICS.glyphCol)
         .text_size(METRICS.glyphSize)
-        .text_color(PALETTE.mauve)
+        // 一番下のブランチ欄の記号と同じ teal (Issue #165)
+        .text_color(PALETTE.teal)
         .child(b.current ? GLYPH.branch : ""),
     )
     .child(
