@@ -20,6 +20,7 @@ import {
   parseBranchHeader,
   detectGitOperation,
   branchView,
+  findWtrPane,
 } from "./logic.js";
 import { GLYPH, PALETTE } from "./ui.js";
 
@@ -354,4 +355,16 @@ test("branchView: リモートと同じ、diverged + stash + 作業途中、リ�
       badges: [{ kind: "stash", glyph: GLYPH.stack, color: PALETTE.mauve, text: "1" }],
     },
   );
+});
+
+test("findWtrPane: 今のタブの wtr を先に、なければ別のタブ。mod と別のコンピューターは除く", () => {
+  const pane = (pane, tab, name, terminal = "t1") => ({ pane, tab, terminal, program: { name } });
+  const other = pane("p1", "tab2", "wtr");
+  const here = pane("p2", "tab1", "wtr");
+  const shell = pane("p3", "tab1", "zsh");
+  const remote = pane("m/p4", "tab1", "wtr");
+  const mod = { pane: "p5", tab: "tab1", terminal: null, mod: "wtr" };
+  assert.equal(findWtrPane([other, shell, here], "tab1"), here);
+  assert.equal(findWtrPane([other, shell, remote, mod], "tab1"), other);
+  assert.equal(findWtrPane([shell, remote, mod], "tab1"), null);
 });

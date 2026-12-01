@@ -1,5 +1,5 @@
 // 単一ディレクトリ型ファイルブラウザ (yazi 準拠) の判断。git 状態、アイコン、並び替え、絞り込み、パス操作。herdr に依存しない。
-import { GLYPH, PALETTE, isRemoteSpace } from "./ui.js";
+import { GLYPH, PALETTE, isRemoteAddress, isRemoteSpace } from "./ui.js";
 
 // ルート行の数の並び (ignored は集計に含めない)
 export const ORDER = ["staged", "added", "modified", "deleted", "untracked", "conflict"];
@@ -263,3 +263,12 @@ export function branchView(info, fallbackBranch = null) {
     badges,
   };
 }
+
+// wtr を動かしている枠。今のタブのものを先に、なければ別のタブのもの。別のコンピューターの枠と mod の枠は除く
+export function findWtrPane(panes, tab) {
+  const all = panes.filter((p) => p.terminal && p.program?.name === "wtr" && !isRemoteAddress(p.pane));
+  return all.find((p) => p.tab === tab) ?? all[0] ?? null;
+}
+
+// wtr で開くキー (hc keys の名前)。Enter は nvim、O は専用のビューア。大文字は shift+ で送る
+export const WTR_OPEN_KEY = { editor: "enter", viewer: "shift+o" };
