@@ -26,9 +26,7 @@ const MAX_LIST_H = 320;
 export default class SpacePicker extends View {
   init(_props, cx) {
     this.text = "";
-    this.input = InputState.new({
-      placeholder: "パス、過去に開いたフォルダ、または 名前: で別のコンピューター…",
-    });
+    this.input = InputState.new();
     this.input.on("change", (_e, cx) => {
       this.text = this.input.value();
       this.at = null;
