@@ -18,7 +18,7 @@ const expected = {
   "cmd-shift-h": "workspace.next-group", "cmd-shift-y": "workspace.prev-group", "cmd-alt-shift-y": "workspace.close-group", "cmd-alt-shift-h": "workspace.open-group",
   "cmd-ctrl-h": "workspace.move-down", "cmd-ctrl-y": "workspace.move-up",
   "cmd-ctrl-shift-h": "workspace.move-group-down", "cmd-ctrl-shift-y": "workspace.move-group-up",
-  "cmd-t": "tab.new", "cmd-w": "tab.close", "cmd-n": "space.new", "f2": "tab.rename", "shift-f2": "space.rename",
+  "cmd-t": "tab.new", "cmd-w": "tab.close", "cmd-n": "mod.open:space-picker", "f2": "tab.rename", "shift-f2": "space.rename",
   "cmd-b": "layout.toggle:sidebar", "cmd-shift-b": "resize-mode.cycle-sidebar", "cmd-alt-b": "tree.toggle", "cmd-u": "workspace.toggle-view",
   "cmd-r": "resize-mode.toggle", "cmd-e": "layout.switch",
   "cmd-p": "mod.open:picker", "cmd-shift-p": "app.palette", "cmd-,": "app.settings", "cmd-/": "app.help",

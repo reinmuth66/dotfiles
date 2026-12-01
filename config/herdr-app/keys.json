@@ -26,7 +26,7 @@
     "cmd-ctrl-shift-y": "workspace.move-group-up",
     "cmd-t": "tab.new",
     "cmd-w": "tab.close",
-    "cmd-n": "space.new",
+    "cmd-n": "mod.open:space-picker",
     "f2": "tab.rename",
     "shift-f2": "space.rename",
     "cmd-b": "layout.toggle:sidebar",

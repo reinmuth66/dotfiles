@@ -29,6 +29,7 @@ let
     "workspace"
     "tree"
     "pane-header"
+    "space-picker"
   ];
 
   # tree の mod が選んだファイルを出す。普通の pane で `herdr-wtr` を起動する
