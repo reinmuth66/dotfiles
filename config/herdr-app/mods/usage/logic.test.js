@@ -32,6 +32,9 @@ test("windowView: 超過と色", () => {
   assert.equal(v.percentColor, PALETTE.peach);
   assert.equal(windowView({ ...w, used_percentage: 10 }, 10_000).percentColor, PALETTE.sky);
   assert.equal(windowView({ ...w, key: "7d", used_percentage: 50, duration: 604800, resets_at: 10_000 + 3 * 86400 + 4 * 3600 }, 10_000).remaining, "3d04h");
+  // 7d は 1 日を切っても日と時の形
+  assert.equal(windowView({ ...w, key: "7d", used_percentage: 50, duration: 604800, resets_at: 10_000 + 23 * 3600 + 59 * 60 }, 10_000).remaining, "0d23h");
+  assert.equal(windowView({ ...w, key: "7d", used_percentage: 50, duration: 604800, resets_at: 10_000 + 40 * 60 }, 10_000).remaining, "0d00h");
 });
 test("windowView: リセットの時刻を過ぎたら次の窓を推定する", () => {
   const w = { key: "5h", used_percentage: 95, resets_at: 100, duration: 18000 };

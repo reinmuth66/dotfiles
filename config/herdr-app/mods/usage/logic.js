@@ -23,13 +23,14 @@ export function pickAgyPool(pools, nowSec) {
   return gemini.some((w) => windowView(w, nowSec).used >= 100) ? "other" : "gemini";
 }
 
-// statusline.sh の format_countdown と同じ形 (3d04h、2h05m、40m)
-function formatCountdown(secs) {
+// statusline.sh の format_countdown と同じ形 (3d04h、2h05m、40m)。
+// 1 日より長い窓 (7d) は、残りが 1 日を切っても日と時の形 (0d23h) で出す
+function formatCountdown(secs, days) {
   const pad = (n) => String(n).padStart(2, "0");
   const d = Math.floor(secs / 86400);
   const h = Math.floor((secs % 86400) / 3600);
   const m = Math.floor((secs % 3600) / 60);
-  if (d > 0) return `${d}d${pad(h)}h`;
+  if (days || d > 0) return `${d}d${pad(h)}h`;
   if (h > 0) return `${h}h${pad(m)}m`;
   return `${m}m`;
 }
@@ -56,7 +57,7 @@ export function windowView(w, nowSec) {
     elapsed,
     over,
     percentText: formatPercent(used),
-    remaining: known ? formatCountdown(Math.floor(resetsAt - nowSec)) : null,
+    remaining: known ? formatCountdown(Math.floor(resetsAt - nowSec), w.duration > 86400) : null,
     barColor, // 帯の使用分の色。90% 以上でも区切りの色のまま
     remainingArcColor: `${barColor}40`, // 輪の残り時間の弧。使用分と見分けるため、下地より一段だけ色付く薄さ (25%)
     overColor,

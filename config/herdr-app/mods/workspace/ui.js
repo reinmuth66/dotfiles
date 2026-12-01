@@ -207,18 +207,34 @@ export function ringPoint(cx, cy, r, fraction) {
   return [cx + r * Math.sin(angle), cy - r * Math.cos(angle)];
 }
 
-// from から to まで (0 から 1) の弧を、1/8 周以下の点列に分ける (gpui の arc_to は半周で半径がずれる)
+// from から to まで (0 から 1) の弧を、1/8 周以下の 3 次ベジェ曲線に分ける
+// (gpui の arc_to は半周で半径がずれ、短い弧で始点と終点の向きが傾く)
 export function arcSteps(from, to, outer, stroke) {
   const a = Math.max(0, from);
   const b = Math.min(1, to);
   if (!(b - a > 0)) return null;
   const r = (outer - stroke) / 2;
   const c = outer / 2;
+  const closed = b - a >= 1;
   const steps = Math.max(1, Math.ceil((b - a) * 8));
+  const stepAngle = ((b - a) * 2 * Math.PI) / steps;
+  const k = (4 / 3) * Math.tan(stepAngle / 4);
   const start = ringPoint(c, c, r, a);
-  const points = [];
-  for (let i = 1; i <= steps; i++) points.push(ringPoint(c, c, r, a + ((b - a) * i) / steps));
-  return { r, start, points };
+  const curves = [];
+  for (let i = 0; i < steps; i++) {
+    const f0 = a + ((b - a) * i) / steps;
+    const f1 = a + ((b - a) * (i + 1)) / steps;
+    const t0 = f0 * 2 * Math.PI;
+    const t1 = f1 * 2 * Math.PI;
+    const p0 = ringPoint(c, c, r, f0);
+    const p1 = ringPoint(c, c, r, f1);
+    curves.push({
+      to: p1,
+      c1: [p0[0] + k * r * Math.cos(t0), p0[1] + k * r * Math.sin(t0)],
+      c2: [p1[0] - k * r * Math.cos(t1), p1[1] - k * r * Math.sin(t1)],
+    });
+  }
+  return { r, start, curves, closed };
 }
 
 const baseName = (path) => path.replace(/\/+$/, "").split("/").pop() || path;

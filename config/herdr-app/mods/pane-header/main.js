@@ -22,7 +22,8 @@ function arcPath(from, to, outer, stroke) {
   const arc = arcSteps(from, to, outer, stroke);
   if (!arc) return null;
   let builder = PathBuilder.stroke(stroke).move_to(...arc.start);
-  for (const pt of arc.points) builder = builder.arc_to(arc.r, arc.r, 0, false, true, ...pt);
+  for (const seg of arc.curves) builder = builder.cubic_bezier_to(...seg.to, ...seg.c1, ...seg.c2);
+  if (arc.closed) builder = builder.close();
   return builder.build();
 }
 

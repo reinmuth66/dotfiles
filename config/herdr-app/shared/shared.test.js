@@ -61,13 +61,15 @@ test("arcSteps", () => {
   assert.equal(arcSteps(0, 0, 22, 2), null);
   const full = arcSteps(0, 1, 22, 2);
   assert.equal(full.r, 10);
-  assert.equal(full.points.length, 8);
+  assert.equal(full.closed, true);
+  assert.equal(full.curves.length, 8);
   assert.deepEqual(full.start, [11, 1]);
-  assert.deepEqual(full.points.at(-1).map(Math.round), [11, 1]);
+  assert.deepEqual(full.curves.at(-1).to.map(Math.round), [11, 1]);
   const half = arcSteps(0, 0.5, 22, 2);
-  assert.equal(half.points.length, 4);
+  assert.equal(half.closed, false);
+  assert.equal(half.curves.length, 4);
   assert.deepEqual(half.start, [11, 1]); // r = (22 - 2) / 2 = 10、中心 (11, 11)
-  assert.deepEqual(half.points.at(-1).map(Math.round), [11, 21]);
+  assert.deepEqual(half.curves.at(-1).to.map(Math.round), [11, 21]);
 });
 test("agentIconSpec", () => {
   assert.deepEqual(agentIconSpec({ key: "claude", icon: "icons/claude.svg" }), {
