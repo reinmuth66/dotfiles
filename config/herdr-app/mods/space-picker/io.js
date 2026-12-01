@@ -1,4 +1,4 @@
-// space-picker の I/O (履歴の読み書き、ghq、フォルダ一覧、存在確認、ホーム取得)。
+// space-picker の I/O (履歴の読み書き、フォルダ一覧、存在確認、ホーム取得)。
 import * as fs from "fs/promises";
 import { appHome, checking, exec, home } from "herdr";
 
@@ -55,24 +55,6 @@ export async function saveHistory(all) {
     await fs.writeFile(historyPath(), `${JSON.stringify(all, null, 2)}\n`);
   } catch {
     // 書き込めなくても space の作成自体は止めない
-  }
-}
-
-/**
- * ghq で管理しているリポジトリのパス一覧を取得する。失敗したら [] を返す。
- * @param {string | null} machine
- * @returns {Promise<string[]>}
- */
-export async function listRepos(machine) {
-  try {
-    const r = await exec("ghq", ["list", "-p"], { on: machine ?? null, timeout: EXEC_TIMEOUT });
-    if (r.code !== 0) return [];
-    return r.stdout
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
-  } catch {
-    return [];
   }
 }
 

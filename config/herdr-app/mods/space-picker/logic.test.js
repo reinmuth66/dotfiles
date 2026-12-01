@@ -74,11 +74,10 @@ test("rankCandidates", () => {
     { path: "/h/a", at: 1 },
     { path: "/h/b", at: 2 },
   ];
-  const repos = ["/h/z", "/h/b", "/h/c"];
-  // 打っていないとき: 履歴の新しい順、残りの ghq は名前順。重なりは 1 つ
-  assert.deepEqual(rankCandidates({ history, repos, query: "" }), ["/h/b", "/h/a", "/h/c", "/h/z"]);
+  // 打っていないとき: 履歴の新しい順
+  assert.deepEqual(rankCandidates({ history, query: "" }), ["/h/b", "/h/a"]);
   // 打ったとき: 合わないものは外す
-  assert.deepEqual(rankCandidates({ history, repos, query: "z" }), ["/h/z"]);
+  assert.deepEqual(rankCandidates({ history, query: "b" }), ["/h/b"]);
   // 点が同じなら最近使ったもの
   assert.deepEqual(
     rankCandidates({
@@ -86,7 +85,6 @@ test("rankCandidates", () => {
         { path: "/h/aa", at: 1 },
         { path: "/h/ab", at: 5 },
       ],
-      repos: [],
       query: "a",
     }).slice(0, 2),
     ["/h/ab", "/h/aa"],

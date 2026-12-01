@@ -124,21 +124,16 @@ export function fuzzyScore(query, text) {
 }
 
 /**
- * 履歴と ghq リポジトリ一覧を重複排除して統合し、クエリに合う候補を順位付けして返す。
- * @param {{ history?: { path: string, at: number }[], repos?: string[], query?: string }} params
+ * 履歴を重複排除し、クエリに合う候補を順位付けして返す。
+ * @param {{ history?: { path: string, at: number }[], query?: string }} params
  * @returns {string[]}
  */
-export function rankCandidates({ history = [], repos = [], query = "" }) {
+export function rankCandidates({ history = [], query = "" }) {
   const atMap = new Map();
   for (const item of history) {
     const prev = atMap.get(item.path);
     if (prev === undefined || item.at > prev) {
       atMap.set(item.path, item.at);
-    }
-  }
-  for (const repo of repos) {
-    if (!atMap.has(repo)) {
-      atMap.set(repo, -1);
     }
   }
 

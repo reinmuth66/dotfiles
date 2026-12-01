@@ -15,7 +15,7 @@ import {
   tildify,
   trimSlash,
 } from "./logic.js";
-import { isDir, listDirs, listRepos, loadHistory, machineHome, saveHistory } from "./io.js";
+import { isDir, listDirs, loadHistory, machineHome, saveHistory } from "./io.js";
 
 const FONT = "Moralerspace Neon HW";
 const ICON_FOLDER = "\u{f07b}";
@@ -25,10 +25,9 @@ const MAX_LIST_H = 320;
 
 export default class SpacePicker extends View {
   init(_props, cx) {
-    this.text = "~/";
+    this.text = "";
     this.input = InputState.new({
-      value: "~/",
-      placeholder: "パス、リポジトリ名、または 名前: で別のコンピューター…",
+      placeholder: "パス、過去に開いたフォルダ、または 名前: で別のコンピューター…",
     });
     this.input.on("change", (_e, cx) => {
       this.text = this.input.value();
@@ -54,7 +53,6 @@ export default class SpacePicker extends View {
     this.activeMachine = null;
     this.machineLoading = false;
     this.machineSeq = 0;
-    this.repos = [];
     this.curHome = home();
     this.browseDir = null;
     this.browseNames = [];
@@ -85,14 +83,6 @@ export default class SpacePicker extends View {
       }
       this.syncForInput(cx);
       cx.notify();
-    });
-
-    cx.spawn(async (cx) => {
-      const repos = await listRepos(null);
-      if (this.activeMachine === null) {
-        this.repos = repos;
-        cx.notify();
-      }
     });
 
     this.historyReady = loadHistory().then(
@@ -179,16 +169,14 @@ export default class SpacePicker extends View {
       const nextMachine = parsed.machine;
       this.activeMachine = nextMachine;
       this.machineLoading = true;
-      this.repos = [];
       this.browseDir = null;
       this.browseNames = [];
       const seq = ++this.machineSeq;
 
       cx.spawn(async (cx) => {
-        const [targetHome, repos] = await Promise.all([machineHome(nextMachine), listRepos(nextMachine)]);
+        const targetHome = await machineHome(nextMachine);
         if (this.machineSeq !== seq) return;
         this.curHome = targetHome;
-        this.repos = repos;
         this.machineLoading = false;
         this.ensureBrowseDirs(cx);
         cx.notify();
@@ -244,7 +232,7 @@ export default class SpacePicker extends View {
     }));
     const key = parsed.machine ?? "";
     const history = Array.isArray(this.history[key]) ? this.history[key] : [];
-    const ranked = rankCandidates({ history, repos: this.repos, query: parsed.rest });
+    const ranked = rankCandidates({ history, query: parsed.rest });
     const pRows = ranked.map((p) => {
       const label = tildify(p, this.curHome);
       return {
