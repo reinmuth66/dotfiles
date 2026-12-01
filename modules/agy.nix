@@ -13,6 +13,8 @@ let
 
   # agy 自身が書き込むキー (model、trustedWorkspaces など) を残すため、Nix で決めるキーだけを書く
   settings = {
+    # sandbox は /nix を読めず、ログインシェル (Nix の zsh) すら起動できないので切る
+    enableTerminalSandbox = false;
     statusLine = {
       type = "command";
       command = "~/.gemini/antigravity-cli/statusline.sh";
