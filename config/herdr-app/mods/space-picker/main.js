@@ -272,7 +272,7 @@ export default class SpacePicker extends View {
     const targetHome = this.curHome;
     const expanded = expandTilde(raw, targetHome);
     if (!raw || !expanded.startsWith("/")) {
-      this.error = "フォルダのパスを入力するか、一覧から選んでください";
+      this.error = "Enter a folder path or pick one from the list";
       cx.notify();
       return;
     }
@@ -289,7 +289,7 @@ export default class SpacePicker extends View {
         ok = false;
       }
       if (!ok) {
-        this.error = `フォルダがありません: ${path}`;
+        this.error = `No such folder: ${path}`;
         this.submitting = false;
         cx.notify();
         return;
@@ -313,7 +313,7 @@ export default class SpacePicker extends View {
         this.close();
       } catch (err) {
         const reason = err instanceof Error ? err.message : String(err);
-        this.error = reason ? `space を作れませんでした: ${reason}` : "space を作れませんでした";
+        this.error = reason ? `Could not open the space: ${reason}` : "Could not open the space";
         this.submitting = false;
         cx.notify();
       }
