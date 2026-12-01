@@ -304,12 +304,11 @@ export default class Tree extends View {
     return `${this.root}/${entry.rel}`;
   }
 
-  // space か、今見ている枠の場所が変わったら根を決め直す。git のルートは非同期なので、決まるまでは前の根のまま
+  // space が変わったら根を決め直す。git のルートは非同期なので、決まるまでは前の根のまま
   updateRoot(pane, cx) {
     const space = currentSpace();
-    const cwd = pane?.cwd || null;
     const remote = isRemoteSpace(space) || (pane != null && isRemoteAddress(pane.pane));
-    const key = space ? JSON.stringify([space.id, space.folder, space.machine, remote, cwd]) : null;
+    const key = space ? JSON.stringify([space.id, space.folder, space.machine, remote]) : null;
     // git が見つからなかった根は、RETRY_MS たったら決め直す (後からの git init を拾う)
     const retry = this.noRepoAt != null && Date.now() - this.noRepoAt >= RETRY_MS;
     if (key === this.spaceKey && !retry) return;
@@ -321,12 +320,11 @@ export default class Tree extends View {
     }
     if (checking()) return;
     cx.spawn(async (cx) => {
-      const cwdTop = cwd ? await repoRoot(cwd) : null;
-      const top = cwdTop ? null : space.folder ? await repoRoot(space.folder) : null;
+      const top = space.folder ? await repoRoot(space.folder) : null;
       if (this.spaceKey !== key) return;
-      if (!(cwdTop ?? top)) this.noRepoAt = Date.now();
-      const root = treeRoot({ space, repoRoot: top, cwdRepoRoot: cwdTop, home: home() });
-      this.setRoot(root, Boolean(cwdTop ?? top), false, cx);
+      if (!top) this.noRepoAt = Date.now();
+      const root = treeRoot({ space, repoRoot: top, home: home() });
+      this.setRoot(root, Boolean(top), false, cx);
       cx.notify();
     });
   }

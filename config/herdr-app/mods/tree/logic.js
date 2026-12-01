@@ -120,11 +120,11 @@ export function listEntries({ entries, cwd = "", showHidden = false, filter = ""
     .map((e) => ({ name: e.name, dir: e.dir, rel: cwd ? `${cwd}/${e.name}` : e.name }));
 }
 
-// 根は今見ている枠の場所で決める: 枠の cwd の git のルート、space の folder の git のルート、
-// space の folder (空ならホーム) の順。別のコンピューターの space と、space がないときは null
-export function treeRoot({ space, repoRoot, cwdRepoRoot = null, home }) {
+// 根は space のフォルダで決める: space の folder の git のルート、space の folder (空ならホーム) の順。
+// 枠の cwd は見ない (cd しても動かない)。別のコンピューターの space と、space がないときは null
+export function treeRoot({ space, repoRoot, home }) {
   if (!space || isRemoteSpace(space)) return null;
-  return cwdRepoRoot ?? repoRoot ?? (space.folder || home);
+  return repoRoot ?? (space.folder || home);
 }
 
 // 親フォルダ (ルート "" なら "" のまま止める)

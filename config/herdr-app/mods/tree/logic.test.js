@@ -163,9 +163,6 @@ test("treeRoot", () => {
   assert.equal(treeRoot({ space: { machine: null, folder: "/r/y" }, repoRoot: null, home: "/h" }), "/r/y");
   assert.equal(treeRoot({ space: { machine: "laptop", folder: "/r/x" }, repoRoot: null, home: "/h" }), null);
   assert.equal(treeRoot({ space: null, repoRoot: null, home: "/h" }), null);
-  assert.equal(treeRoot({ space: { machine: null, folder: "/r/x" }, repoRoot: "/r/x", cwdRepoRoot: "/r/z", home: "/h" }), "/r/z");
-  assert.equal(treeRoot({ space: { machine: null, folder: "" }, repoRoot: null, cwdRepoRoot: "/r/z", home: "/h" }), "/r/z");
-  assert.equal(treeRoot({ space: { machine: "laptop", folder: "/r/x" }, repoRoot: null, cwdRepoRoot: "/r/z", home: "/h" }), null);
 });
 
 test("parentDir, dirName, breadcrumbs", () => {
