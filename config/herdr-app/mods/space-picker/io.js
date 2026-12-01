@@ -16,20 +16,31 @@ function compareName(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+function errorCode(err) {
+  return err && typeof err === "object" && "code" in err ? err.code : undefined;
+}
+
 /**
  * コンピューターごとの履歴を読み込む。キーはコンピューター名 (このコンピューターは "")。
- * ファイルが無い、または壊れているときは {} を返す。
+ * ファイルが無いとき (ENOENT) だけ {} を返し、それ以外の失敗は例外を投げる。
  * @returns {Promise<Record<string, { path: string, at: number }[]>>}
  */
 export async function loadHistory() {
+  let text;
   try {
-    const text = await fs.readFile(historyPath(), "utf8");
-    const parsed = JSON.parse(text);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    return parsed;
-  } catch {
-    return {};
+    text = await fs.readFile(historyPath(), "utf8");
+  } catch (err) {
+    if (errorCode(err) === "ENOENT") return {};
+    if (errorCode(err) === undefined && !(await fs.exists(historyPath()).catch(() => true))) {
+      return {};
+    }
+    throw err;
   }
+  const parsed = JSON.parse(text);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("invalid history.json");
+  }
+  return parsed;
 }
 
 /**
@@ -76,12 +87,24 @@ export async function listDirs(dir, machine) {
   try {
     if (!machine) {
       const entries = await fs.readdir(dir, { withFileTypes: true });
-      return entries
-        .filter((e) => e.isDirectory())
-        .map((e) => e.name)
-        .sort(compareName);
+      const base = dir.replace(/\/+$/, "");
+      const names = await Promise.all(
+        entries.map(async (e) => {
+          if (e.isDirectory()) return e.name;
+          if (typeof e.isSymbolicLink === "function" && e.isSymbolicLink()) {
+            try {
+              await fs.readdir(`${base}/${e.name}`);
+              return e.name;
+            } catch {
+              return null;
+            }
+          }
+          return null;
+        }),
+      );
+      return names.filter(Boolean).sort(compareName);
     }
-    const r = await exec("find", [dir, "-mindepth", "1", "-maxdepth", "1", "-type", "d"], {
+    const r = await exec("find", ["-L", dir, "-mindepth", "1", "-maxdepth", "1", "-type", "d"], {
       on: machine,
       timeout: EXEC_TIMEOUT,
     });
@@ -100,7 +123,8 @@ export async function listDirs(dir, machine) {
 
 /**
  * 指定パスがディレクトリとして存在するか確認する。
- * gpui-shell の fs/promises には stat が無いため、このコンピューターでは readdir で判定する。
+ * gpui-shell の fs/promises には stat が無いため、このコンピューターでは readdir で判定し、
+ * ENOENT / ENOTDIR のときだけ false を返す (EPERM / EACCES などは true とみなす)。
  * @param {string} path
  * @param {string | null} machine
  * @returns {Promise<boolean>}
@@ -114,8 +138,14 @@ export async function isDir(path, machine) {
     }
     const r = await exec("test", ["-d", path], { on: machine, timeout: EXEC_TIMEOUT });
     return r.code === 0;
-  } catch {
-    return false;
+  } catch (err) {
+    if (machine) return false;
+    const code = errorCode(err);
+    if (code !== undefined) return code !== "ENOENT" && code !== "ENOTDIR";
+    if (!(await fs.exists(path).catch(() => true))) return false;
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes("ENOTDIR") || /not a directory/i.test(msg)) return false;
+    return true;
   }
 }
 

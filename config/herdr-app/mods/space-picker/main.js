@@ -49,6 +49,7 @@ export default class SpacePicker extends View {
 
     this.machines = [];
     this.history = {};
+    this.canSaveHistory = true;
     this.historyReady = Promise.resolve();
     this.activeMachine = null;
     this.machineLoading = false;
@@ -94,9 +95,15 @@ export default class SpacePicker extends View {
       }
     });
 
-    this.historyReady = loadHistory().then((loaded) => {
-      this.history = loaded;
-    });
+    this.historyReady = loadHistory().then(
+      (loaded) => {
+        this.history = loaded;
+      },
+      () => {
+        this.history = {};
+        this.canSaveHistory = false;
+      },
+    );
 
     cx.spawn(async (cx) => {
       await this.historyReady;
@@ -159,7 +166,9 @@ export default class SpacePicker extends View {
 
     if (changed) {
       this.history = { ...this.history, [key]: list };
-      await saveHistory(this.history);
+      if (this.canSaveHistory) {
+        await saveHistory(this.history);
+      }
     }
   }
 
@@ -273,28 +282,34 @@ export default class SpacePicker extends View {
     if (this.submitting || this.machineLoading) return;
     const parsed = parseInput(this.text, this.machines);
     const raw = parsed.rest.trim();
-    if (!raw) {
-      this.error = "フォルダがありません: ";
+    const machine = parsed.machine;
+    const targetHome = this.curHome;
+    const expanded = expandTilde(raw, targetHome);
+    if (!raw || !expanded.startsWith("/")) {
+      this.error = "フォルダのパスを入力するか、一覧から選んでください";
       cx.notify();
       return;
     }
 
-    const machine = parsed.machine;
-    const targetHome = this.curHome;
-    const path = trimSlash(expandTilde(raw, targetHome));
+    const path = trimSlash(expanded);
     this.submitting = true;
     this.error = null;
 
     cx.spawn(async (cx) => {
+      let ok = false;
       try {
-        const ok = await isDir(path, machine);
-        if (!ok) {
-          this.error = `フォルダがありません: ${path}`;
-          this.submitting = false;
-          cx.notify();
-          return;
-        }
+        ok = await isDir(path, machine);
+      } catch {
+        ok = false;
+      }
+      if (!ok) {
+        this.error = `フォルダがありません: ${path}`;
+        this.submitting = false;
+        cx.notify();
+        return;
+      }
 
+      try {
         const existingId = findSpace(spaces(), path, machine, targetHome);
         if (existingId) {
           run("space.select", { id: existingId });
@@ -303,13 +318,16 @@ export default class SpacePicker extends View {
         }
 
         await this.historyReady;
-        const key = machine ?? "";
-        const prev = Array.isArray(this.history[key]) ? this.history[key] : [];
-        this.history = { ...this.history, [key]: addHistory(prev, path, Date.now()) };
-        await saveHistory(this.history);
+        if (this.canSaveHistory) {
+          const key = machine ?? "";
+          const prev = Array.isArray(this.history[key]) ? this.history[key] : [];
+          this.history = { ...this.history, [key]: addHistory(prev, path, Date.now()) };
+          await saveHistory(this.history);
+        }
         this.close();
-      } catch {
-        this.error = `フォルダがありません: ${path}`;
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : String(err);
+        this.error = reason ? `space を作れませんでした: ${reason}` : "space を作れませんでした";
         this.submitting = false;
         cx.notify();
       }
