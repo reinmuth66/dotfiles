@@ -264,11 +264,27 @@ export function branchView(info, fallbackBranch = null) {
   };
 }
 
-// wtr を動かしている枠。今のタブのものを先に、なければ別のタブのもの。別のコンピューターの枠と mod の枠は除く
-export function findWtrPane(panes, tab) {
-  const all = panes.filter((p) => p.terminal && p.program?.name === "wtr" && !isRemoteAddress(p.pane));
+// program の名前が name の端末の枠。今のタブのものを先に、なければ別のタブのもの。別のコンピューターの枠と mod の枠は除く
+function findProgramPane(panes, tab, name) {
+  const all = panes.filter((p) => p.terminal && p.program?.name === name && !isRemoteAddress(p.pane));
   return all.find((p) => p.tab === tab) ?? all[0] ?? null;
 }
 
-// wtr で開くキー (hc keys の名前)。Enter は nvim、O は専用のビューア。大文字は shift+ で送る
-export const WTR_OPEN_KEY = { editor: "enter", viewer: "shift+o" };
+// wtr を動かしている枠
+export function findWtrPane(panes, tab) {
+  return findProgramPane(panes, tab, "wtr");
+}
+
+// terminal-browser を動かしている枠
+export function findBrowserPane(panes, tab) {
+  return findProgramPane(panes, tab, "terminal-browser");
+}
+
+// wtr の status.json の open のうち、tree が出した依頼 (id が pendingId) の段階。
+// started (同じ端末でツールを始めた)、ended (終わった)、browsed (ブラウザーに開かせた) だけを返し、
+// external (macOS の open に渡した)、failed (wtr が自分で知らせる)、別の依頼のものは null
+export function wtrOpenPhase(status, pendingId) {
+  const open = status?.open;
+  if (pendingId == null || open?.id !== pendingId) return null;
+  return ["started", "ended", "browsed"].includes(open.phase) ? open.phase : null;
+}

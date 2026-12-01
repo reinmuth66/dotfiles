@@ -22,7 +22,7 @@ import {
   watchFolder,
 } from "herdr";
 import { GLYPH, GLYPH_INK, METRICS, PALETTE, REMOTE_LABEL, cells, isRemoteAddress, isRemoteSpace } from "./ui.js";
-import { RETRY_MS, repoRoot } from "./data.js";
+import { RETRY_MS, repoRoot, watchJsonDir } from "./data.js";
 import {
   GIT_STYLE,
   branchView,
@@ -38,8 +38,9 @@ import {
   parseStatus,
   resolveCursor,
   treeRoot,
-  WTR_OPEN_KEY,
+  findBrowserPane,
   findWtrPane,
+  wtrOpenPhase,
 } from "./logic.js";
 import { REFS_ARGS, failureReason, filterBranches, parseRefs, switchPlan } from "./branches.js";
 import { renderPicker } from "./picker.js";
@@ -52,11 +53,6 @@ const SWITCH_TIMEOUT = 15000;
 const HOME_POLL = 10000;
 const FOCUS_POLL = 100;
 const SELECT_DEBOUNCE_MS = 35;
-// state.json を書いてから wtr が読み替えるまで待つ時間 (wtr の見張りの間引き 50ms と読み込み)。
-// 待たずにキーを送ると、wtr が前のファイルを開く
-const WTR_SETTLE_MS = 300;
-const WTR_START_MS = 3000; // キーを送ってから、開いたもの (nvim など) が始まるのを待つ上限
-const WTR_WATCH_MS = 200; // 開いたものが終わったかを見る間隔
 const STEP_JUMP = 5;
 const PAGE_JUMP = 10;
 const MAX_BREADCRUMBS = 3;
@@ -131,13 +127,6 @@ async function readFolder(path) {
     if (out.length >= PER_FOLDER) break;
   }
   return out;
-}
-
-// pid の子プロセスの pid の一覧。子がなければ []、調べられなければ null
-async function childPids(pid) {
-  const r = await exec("pgrep", ["-P", String(pid)]).catch(() => null);
-  if (r == null || r.code > 1) return null;
-  return r.stdout.split("\n").filter(Boolean);
 }
 
 async function readSmallFile(path) {
@@ -245,8 +234,8 @@ export default class Tree extends View {
     this.wtrDirReady = false;
     this.selectTimer = null;
     this.lastSelected = null;
-    this.lastWriteAt = 0; // state.json を最後に書いた時刻 (ms)
-    this.openToken = null; // wtr で開いたものの終わりを見張っている印。新しく開くと差し替わる
+    // wtr に出した開く依頼。{ id, pane: wtr の枠, tab }。status.json の段階を見て focus を動かす
+    this.openRequest = null;
     this.lastPrefetchKey = null;
     cx.spawn(async (cx) => {
       try {
@@ -258,6 +247,7 @@ export default class Tree extends View {
       cx.notify();
     });
     if (checking()) return;
+    this.wtrWatch = watchJsonDir(cx, "wtr", (files) => this.onWtrStatus(files.status, cx));
     this.poll = cx.timer.every(HOME_POLL, (cx) => {
       if (this.root && isHome(this.root)) this.reload(cx);
     });
@@ -292,6 +282,7 @@ export default class Tree extends View {
 
   close() {
     this.stopContext();
+    this.wtrWatch?.cancel();
     this.poll?.cancel();
     this.focusPoll?.cancel();
     this.selectTimer?.cancel();
@@ -533,16 +524,16 @@ export default class Tree extends View {
     this.navigateTo(parent, cx, { focusName: child });
   }
 
-  // wtr に表示対象を知らせる。j/k 連打時は軽く間引き、Enter・クリックは即時書く
-  writeSelect(file, { force = false } = {}) {
+  // wtr に表示対象を知らせる。j/k 連打時は軽く間引き、Enter・クリックは即時書く。
+  // open ({ how, id }) を付けると、wtr はそのファイルを読み込んでから開く
+  writeSelect(file, { force = false, open = null } = {}) {
     if (!file || checking()) return;
     const tab = focused()?.tab ?? null;
     const key = `${tab ?? ""}\0${file}`;
-    if (!force && this.lastSelected === key) return;
+    if (!force && !open && this.lastSelected === key) return;
     this.lastSelected = key;
-    this.lastWriteAt = Date.now();
     const dir = `${appHome()}/data/wtr`;
-    const state = JSON.stringify({ tab, file });
+    const state = JSON.stringify(open ? { tab, file, open } : { tab, file });
     const write = () => fs.writeFile(`${dir}/state.json`, state).catch(() => {});
     if (this.wtrDirReady) {
       write();
@@ -572,70 +563,45 @@ export default class Tree extends View {
     });
   }
 
-  // カーソルのファイルを wtr の中で開き (Enter は nvim、O は専用のビューア)、wtr の枠へ focus を移す。
-  // wtr が表示を読み替えてからキーを送る。wtr の枠がなければ表示だけ知らせる
+  // カーソルのファイルを wtr の中で開く (Enter は nvim、O は専用のビューア。テキスト以外は wtr が macOS の open に渡す)。
+  // 開く依頼を state.json に書き、wtr が書く status.json の段階で focus を動かす (onWtrStatus)。
+  // wtr の枠がなければ表示だけ知らせる (依頼は書かない。あとで起動した wtr は、起動時の依頼を実行しない)
   openInWtr(how, cx) {
     const entry = this.entries[this.cursor];
     if (!entry || entry.dir || !this.root) return;
-    this.selectCurrent(cx, { immediate: true });
-    if (checking()) return;
-    const target = findWtrPane(panes(), focused()?.tab ?? null);
-    if (!target) return;
-    const wait = Math.max(0, this.lastWriteAt + WTR_SETTLE_MS - Date.now());
-    const token = {};
-    this.openToken = token;
-    cx.spawn(async (cx) => {
-      if (wait > 0) await cx.sleep(wait);
-      const wtrPid = await this.wtrPid(target.terminal);
-      const before = wtrPid ? await childPids(wtrPid) : null;
-      await exec("hc", ["keys", target.terminal, WTR_OPEN_KEY[how]]).catch(() => null);
-      run("pane.focus", { pane: target.pane });
-      if (before) await this.returnAfterOpen(target.pane, wtrPid, before, token, cx);
-    });
+    const tab = focused()?.tab ?? null;
+    const target = checking() ? null : findWtrPane(panes(), tab);
+    if (!target) {
+      this.selectCurrent(cx, { immediate: true });
+      return;
+    }
+    this.selectTimer?.cancel();
+    this.selectTimer = null;
+    // id は tree を開き直しても前より大きくなるよう時刻から作る (wtr は同じ id を二度実行しない)
+    const id = Math.max(Date.now(), (this.openRequest?.id ?? 0) + 1);
+    this.openRequest = { id, pane: target.pane, tab };
+    this.writeSelect(this.absPath(entry), { open: { how, id } });
   }
 
-  // wtr の端末で動く wtr の pid。端末の最初のプロセスが wtr (herdr-wtr を直に起動) か、シェルの子の wtr。
-  // hc get の foreground は wtr の起動のあともシェルを指すことがあるので使わない
-  async wtrPid(terminal) {
-    const r = await exec("hc", ["get", terminal, "--json"]).catch(() => null);
-    if (r?.code !== 0) return null;
-    let root = null;
-    try {
-      root = JSON.parse(r.stdout).pid ?? null;
-    } catch {
-      return null;
+  // wtr の status.json が変わった。出した依頼について、同じ端末でツール (nvim など) を始めたら wtr の枠へ、
+  // 終わったときに focus がまだ wtr の枠にあれば tree へ、ブラウザーに開かせたらブラウザーの枠へ focus を移す
+  onWtrStatus(status, cx) {
+    const req = this.openRequest;
+    const phase = wtrOpenPhase(status, req?.id ?? null);
+    if (!phase) return;
+    if (phase === "started") {
+      run("pane.focus", { pane: req.pane });
+      return;
     }
-    if (root == null) return null;
-    const all = await exec("pgrep", ["-x", "wtr"]).catch(() => null);
-    if (all?.stdout.split("\n").includes(String(root))) return String(root);
-    const kids = await exec("pgrep", ["-x", "-P", String(root), "wtr"]).catch(() => null);
-    return kids?.stdout.split("\n").find(Boolean) ?? null;
-  }
-
-  // wtr が開いたもの (nvim など) が終わったら tree へ focus を戻す。wtr は開いたものを自分と同じプロセスグループの
-  // 子として起動するので、端末の前面のプロセスは wtr のまま変わらない。そこで wtr の子を見て、キーを送る前に
-  // なかった子が現れるのを待ち (始まらなければやめる)、それが消えたときに focus がまだ wtr の枠にあれば戻す。
-  // 次に開いたら前の見張りはやめる
-  async returnAfterOpen(pane, wtrPid, before, token, cx) {
-    const startBy = Date.now() + WTR_START_MS;
-    let child = null;
-    while (child == null) {
-      if (this.openToken !== token || Date.now() > startBy) return;
-      await cx.sleep(WTR_WATCH_MS);
-      const now = await childPids(wtrPid);
-      if (now == null) return;
-      child = now.find((pid) => !before.includes(pid)) ?? null;
+    this.openRequest = null;
+    if (phase === "ended") {
+      if (focused()?.pane !== req.pane) return;
+      this.handle.focus();
+      cx.notify();
+    } else if (phase === "browsed") {
+      const browser = findBrowserPane(panes(), req.tab);
+      if (browser) run("pane.focus", { pane: browser.pane });
     }
-    for (;;) {
-      if (this.openToken !== token) return;
-      await cx.sleep(WTR_WATCH_MS);
-      const now = await childPids(wtrPid);
-      if (now == null || !now.includes(child)) break;
-    }
-    if (this.openToken !== token || focused()?.pane !== pane) return;
-    this.openToken = null;
-    this.handle.focus();
-    cx.notify();
   }
 
   moveTo(index, cx) {

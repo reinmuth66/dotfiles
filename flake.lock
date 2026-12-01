@@ -552,11 +552,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795665200,
-        "narHash": "sha256-CJrspjVUGlcKk9NIYr7mnMFvAuiP3KbuAkpaOLmHaOI=",
+        "lastModified": 1796087957,
+        "narHash": "sha256-RxpgLz4YLWEr8zTz1A3BZqrosKPBGTCf7iSJy7ChdXI=",
         "owner": "reinmuth66",
         "repo": "wtr",
-        "rev": "39800e2bef4e1e92c6912bc9eb26222ddb6a1c03",
+        "rev": "fa8f8e85aa3f67c9d33b0fab1157cd075ed65206",
         "type": "github"
       },
       "original": {

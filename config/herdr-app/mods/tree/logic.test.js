@@ -21,6 +21,8 @@ import {
   detectGitOperation,
   branchView,
   findWtrPane,
+  findBrowserPane,
+  wtrOpenPhase,
 } from "./logic.js";
 import { GLYPH, PALETTE } from "./ui.js";
 
@@ -367,4 +369,25 @@ test("findWtrPane: 今のタブの wtr を先に、なければ別のタブ。mo
   assert.equal(findWtrPane([other, shell, here], "tab1"), here);
   assert.equal(findWtrPane([other, shell, remote, mod], "tab1"), other);
   assert.equal(findWtrPane([shell, remote, mod], "tab1"), null);
+});
+
+test("findBrowserPane: terminal-browser の枠を、今のタブのものから探す", () => {
+  const pane = (pane, tab, name) => ({ pane, tab, terminal: "t1", program: { name } });
+  const other = pane("p1", "tab2", "terminal-browser");
+  const here = pane("p2", "tab1", "terminal-browser");
+  assert.equal(findBrowserPane([other, here, pane("p3", "tab1", "wtr")], "tab1"), here);
+  assert.equal(findBrowserPane([other], "tab1"), other);
+  assert.equal(findBrowserPane([pane("p3", "tab1", "wtr")], "tab1"), null);
+});
+
+test("wtrOpenPhase: 出した依頼の started、ended、browsed だけを返す", () => {
+  const st = (id, phase) => ({ open: { id, phase } });
+  assert.equal(wtrOpenPhase(st(5, "started"), 5), "started");
+  assert.equal(wtrOpenPhase(st(5, "ended"), 5), "ended");
+  assert.equal(wtrOpenPhase(st(5, "browsed"), 5), "browsed");
+  assert.equal(wtrOpenPhase(st(5, "external"), 5), null);
+  assert.equal(wtrOpenPhase(st(5, "failed"), 5), null);
+  assert.equal(wtrOpenPhase(st(4, "started"), 5), null);
+  assert.equal(wtrOpenPhase(st(null, "started"), null), null);
+  assert.equal(wtrOpenPhase(undefined, 5), null);
 });
