@@ -132,9 +132,13 @@ test("addHistory と pruneHistory", () => {
 
 test("findSpace は末尾の / と ~ をそろえ、コンピューターも比べる", () => {
   const spaces = [
+    { id: "h", folder: "", machine: null },
     { id: "s1", folder: "/Users/x/dotfiles", machine: null },
     { id: "s2", folder: "/Users/x/dotfiles", machine: "srv" },
   ];
+  assert.equal(findSpace(spaces, "~/", null, "/Users/x"), "h");
+  assert.equal(findSpace(spaces, "/Users/x", null, "/Users/x"), "h");
+  assert.equal(findSpace(spaces, "~/", "srv", "/Users/x"), null);
   assert.equal(findSpace(spaces, "~/dotfiles/", null, "/Users/x"), "s1");
   assert.equal(findSpace(spaces, "/Users/x/dotfiles", "srv", "/Users/x"), "s2");
   assert.equal(findSpace(spaces, "/Users/x/other", null, "/Users/x"), null);

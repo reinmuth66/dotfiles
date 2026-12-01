@@ -262,8 +262,9 @@ export function findSpace(spaces, path, machine, home) {
   const targetMachine = machine ?? null;
 
   for (const s of spaces) {
-    if (!s.folder) continue;
-    const spacePath = trimSlash(expandTilde(s.folder, home));
+    const raw = s.folder || home;
+    if (!raw) continue;
+    const spacePath = trimSlash(expandTilde(raw, home));
     if (spacePath === targetPath && (s.machine ?? null) === targetMachine) {
       return s.id;
     }

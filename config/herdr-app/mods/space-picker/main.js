@@ -49,6 +49,7 @@ export default class SpacePicker extends View {
 
     this.machines = [];
     this.history = {};
+    this.historyReady = Promise.resolve();
     this.activeMachine = null;
     this.machineLoading = false;
     this.machineSeq = 0;
@@ -93,10 +94,12 @@ export default class SpacePicker extends View {
       }
     });
 
+    this.historyReady = loadHistory().then((loaded) => {
+      this.history = loaded;
+    });
+
     cx.spawn(async (cx) => {
-      const loaded = await loadHistory();
-      // 読み込み中に別コンピューター側で更新されていた分は残す
-      this.history = { ...loaded, ...this.history };
+      await this.historyReady;
       cx.notify();
       await this.syncMachineHistory(null, home());
       cx.notify();
@@ -105,12 +108,11 @@ export default class SpacePicker extends View {
 
   // 今開いている space のフォルダを履歴に足し、このコンピューターでは存在確認で整理して保存する
   async syncMachineHistory(machine, targetHome) {
+    await this.historyReady;
     const key = machine ?? "";
     const before = Array.isArray(this.history[key]) ? this.history[key] : [];
-    let list = [...before];
-    const seen = new Set(list.map((item) => trimSlash(item.path)));
-    const now = Date.now();
-    let changed = false;
+    const seen = new Set(before.map((item) => trimSlash(item.path)));
+    const added = [];
 
     for (const s of spaces()) {
       if ((s.machine ?? null) !== machine) continue;
@@ -118,16 +120,37 @@ export default class SpacePicker extends View {
       if (!raw) continue;
       const path = trimSlash(expandTilde(raw, targetHome));
       if (!seen.has(path)) {
-        list = addHistory(list, path, now);
+        added.push(path);
         seen.add(path);
+      }
+    }
+
+    const missing = new Set();
+    if (machine === null) {
+      const toCheck = [...before.map((item) => item.path), ...added];
+      if (toCheck.length > 0) {
+        const checks = await Promise.all(toCheck.map(async (p) => [p, await isDir(p, null)]));
+        for (const [p, ok] of checks) {
+          if (!ok) missing.add(p);
+        }
+      }
+    }
+
+    let list = Array.isArray(this.history[key]) ? [...this.history[key]] : [];
+    const latestSeen = new Set(list.map((item) => trimSlash(item.path)));
+    const now = Date.now();
+    let changed = false;
+
+    for (const path of added) {
+      if (!latestSeen.has(path)) {
+        list = addHistory(list, path, now);
+        latestSeen.add(path);
         changed = true;
       }
     }
 
-    if (machine === null && list.length > 0) {
-      const checks = await Promise.all(list.map(async (item) => [item.path, await isDir(item.path, null)]));
-      const existsMap = new Map(checks);
-      const pruned = pruneHistory(list, (p) => existsMap.get(p) === true);
+    if (missing.size > 0) {
+      const pruned = pruneHistory(list, (p) => !missing.has(p));
       if (pruned.length !== list.length) {
         list = pruned;
         changed = true;
@@ -279,6 +302,7 @@ export default class SpacePicker extends View {
           run("space.new", { folder: path, machine: machine ?? "" });
         }
 
+        await this.historyReady;
         const key = machine ?? "";
         const prev = Array.isArray(this.history[key]) ? this.history[key] : [];
         this.history = { ...this.history, [key]: addHistory(prev, path, Date.now()) };
