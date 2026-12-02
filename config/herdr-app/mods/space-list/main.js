@@ -3,7 +3,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { checking, exec, focused, home, nextCommand, panes, run, spaces } from "herdr";
-import { GLYPH, GLYPH_INK, METRICS, PALETTE, cells, isRemoteAddress, isRemoteSpace, paneLabel, tone } from "./ui.js";
+import { GLYPH, GLYPH_INK, METRICS, PALETTE, cells, glyphSizeOf, isRemoteAddress, isRemoteSpace, paneLabel, tone } from "./ui.js";
 import { RETRY_MS, repoRootNow } from "./data.js";
 import { buildRows, highlightKey, isFocusRow, moveTarget, nestSpaces, stepSpace, stepTab } from "./logic.js";
 
@@ -162,7 +162,7 @@ export default class Spaces extends View {
     if (r.kind === "space") {
       return this.row(r, {
         highlight,
-        slot: [this.glyph(GLYPH.space, PALETTE.mauve, METRICS.spaceGlyphSize)],
+        slot: [this.glyph(GLYPH.space, PALETTE.peach, METRICS.spaceGlyphSize)],
         name: [div().truncate().font_weight(700).text_color(c.name).child(r.label)],
         onClick: () => run("space.select", { id: r.spaceId }),
       });
@@ -171,7 +171,7 @@ export default class Spaces extends View {
     const label = this.tabLabel(r, ctx.spaceById, ctx.panes, ctx.cx);
     return this.row(r, {
       highlight,
-      slot: [this.glyph(label.icon, PALETTE.sky)],
+      slot: [this.glyph(label.icon, PALETTE.blue, glyphSizeOf(label.icon))],
       name: [div().truncate().text_color(c.name).child(label.text)],
       onClick: () => run("tab.select", { id: r.tabId }),
     });

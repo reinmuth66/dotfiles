@@ -21,7 +21,8 @@ import {
 } from "./ui.js";
 
 test("GLYPH と STATUS の番号は glyphnames.json の値", () => {
-  assert.equal(GLYPH.space.codePointAt(0), 0xf120e);
+  assert.equal(GLYPH.space.codePointAt(0), 0xf0a73);
+  assert.equal(GLYPH.shell.codePointAt(0), 0xe795);
   assert.equal(GLYPH.rootOpen.codePointAt(0), 0xf0dcf);
   assert.equal(GLYPH.diffIgnored.codePointAt(0), 0xf474);
   assert.equal(GLYPH.cloudOff.codePointAt(0), 0xf0164);

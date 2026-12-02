@@ -4,7 +4,7 @@
 import { View, div, image, svg, PathBuilder } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { home, panes, props, run, shared } from "herdr";
-import { GLYPH, GLYPH_INK, METRICS, PALETTE, TONE, agentIconSpec, cells, arcSteps, isRemoteAddress } from "./ui.js";
+import { GLYPH, GLYPH_INK, METRICS, PALETTE, TONE, agentIconSpec, cells, arcSteps, glyphSizeOf, isRemoteAddress } from "./ui.js";
 import { repoRootNow, watchJsonDir } from "./data.js";
 import { RESIZE_KEY, headerFor, isAgentPane, isResizeTarget } from "./logic.js";
 
@@ -107,8 +107,8 @@ export default class PaneHeader extends View {
             div()
               .flex_none()
               .when(ink != null, (g) => g.w(ink))
-              .text_size(METRICS.glyphSize)
-              .text_color(c.glyph ?? PALETTE.sky)
+              .text_size(glyphSizeOf(h.icon))
+              .text_color(c.glyph ?? PALETTE.blue)
               .child(h.icon),
           ),
       )

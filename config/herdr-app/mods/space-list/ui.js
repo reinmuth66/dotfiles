@@ -3,9 +3,9 @@
 // 使う mod のフォルダに cp で写す (shared.test.js が、写しが正本と同じことを確かめる)。
 
 export const GLYPH = {
-  space: "\u{f120e}",
+  space: "\u{f0a73}",
   yazi: "\u{f01e5}",
-  shell: "\u{f018d}",
+  shell: "\u{e795}", // nf-dev-terminal
   chevronRight: "\u{f0142}",
   chevronDown: "\u{f0140}",
   folder: "\u{f07b}",
@@ -49,16 +49,16 @@ export const STATUS_ORDER = ["blocked", "done", "working", "idle"];
 
 // 記号の見た目の幅 (px)。記号は送り幅 (8.4px) より広く、左端から右へはみ出して描かれるので、
 // 送り幅のまま中央に寄せると右にずれる。この幅の箱に入れてから寄せる。フォント (Moralerspace Neon HW) で描いて測った値
-// (space は spaceGlyphSize=18px、rootClosed は rootGlyphSize=19px、その他は glyphSize=16px の実寸)
+// (space は spaceGlyphSize=18px、rootClosed は rootGlyphSize=19px、shell は shellGlyphSize=18.5px、その他は glyphSize=16px の実寸)
 export const GLYPH_INK = {
-  [GLYPH.space]: 13.5,
+  [GLYPH.space]: 13.4,
   [GLYPH.rootClosed]: 15.8,
   [GLYPH.folder]: 14.8,
   [GLYPH.folderOpen]: 16.9,
   [GLYPH.branch]: 12,
   [GLYPH.commit]: 16,
   "\u{f0214}": 10.7,
-  [GLYPH.shell]: 13.3,
+  [GLYPH.shell]: 13.4,
   [GLYPH.yazi]: 13.3,
   [PROCESS_ICONS.git]: 12.7,
   [PROCESS_ICONS.lua]: 14,
@@ -116,6 +116,7 @@ export const METRICS = {
   glyphSize: 16,
   spaceGlyphSize: 18,
   rootGlyphSize: 19,
+  shellGlyphSize: 18.5, // nf-dev-terminal は 16px だと他の記号より一回り小さいので、見た目の大きさ (13.4px 四方) を揃える
   defaultGlyphInk: 13.3,
   indentCells: 2,
   gapCells: 0.7,
@@ -130,6 +131,9 @@ export const METRICS = {
 };
 
 export const cells = (n) => n * METRICS.cell;
+
+// 枠の見出しとタブの行の記号の文字の大きさ
+export const glyphSizeOf = (icon) => (icon === GLYPH.shell ? METRICS.shellGlyphSize : METRICS.glyphSize);
 
 const CLAUDE_MODEL = /\b(claude|opus|sonnet|haiku)\b/i;
 
