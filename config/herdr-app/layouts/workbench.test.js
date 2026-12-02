@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { LAYOUT, usageWidth } from "../mods/usage/logic.js";
 import { METRICS } from "../shared/ui.js";
-import { ROW } from "../mods/resize-mode/logic.js";
+import { LIMITS, ROW } from "../mods/resize-mode/logic.js";
 
 const layout = JSON.parse(readFileSync(new URL("./workbench.json", import.meta.url), "utf8"));
 
@@ -50,6 +50,7 @@ test("agents と tree の px と下限は 1 行の倍数、spaces は weight 1",
     assert.equal(byId[id].size.px % ROW, 0);
     assert.equal(byId[id].min % ROW, 0);
   }
+  assert.equal(byId.tree.size.px, LIMITS.tree.fallback);
 });
 
 test("枠の見出しは pane-header", () => {

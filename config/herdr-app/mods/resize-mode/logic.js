@@ -13,7 +13,7 @@ export const LIMITS = {
   // 帯の幅を変えると、隣の pane の幅も変わるので、端末の 1 文字ずつ動かす (delta が CELL)。
   // 幅は倍数にそろえない (下限 240 が CELL の倍数でなく、そろえると縮めたときに広がる)
   sidebar: { id: "sidebar", min: 160, max: 480, fallback: 240 },
-  tree: { id: "tree", min: 4 * ROW, max: 50 * ROW, fallback: 12 * ROW, snap: ROW },
+  tree: { id: "tree", min: 4 * ROW, max: 50 * ROW, fallback: 14 * ROW, snap: ROW },
 };
 
 // u / a / o / i は、focus していた pane の境目を上 / 下 / 左 / 右へ動かす (pane.resize。縦は 1 行、横は 1 文字)。

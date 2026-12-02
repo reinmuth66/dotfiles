@@ -40,6 +40,7 @@ import {
   treeRoot,
   findBrowserPane,
   findWtrPane,
+  footerLayout,
   wtrOpenPhase,
 } from "./logic.js";
 import { REFS_ARGS, failureReason, filterBranches, parseRefs, switchPlan } from "./branches.js";
@@ -72,8 +73,6 @@ const STATUS_GLYPH_BOX = {
 };
 const STATUS_MARK_GAP = 3; // マークと数字の間 (px)
 const STATUS_ITEM_GAP = 10; // 状態同士の間 (px)
-const FOOTER_ROW = 20; // フッター内の 1 行の高さ (git 状態とブランチ名の縦の間隔を詰める)
-const FOOTER_PAD_Y = 5; // フッター上下の余白 (区切り線とウィンドウ下端にゆとりを持たせる)
 
 function load(key, fallback) {
   try {
@@ -1054,7 +1053,6 @@ export default class Tree extends View {
       .id("tree-branch")
       .flex_none()
       .w_full()
-      .h(FOOTER_ROW)
       .pl(METRICS.padLeft)
       .pr(PAD_RIGHT)
       .items_center()
@@ -1109,7 +1107,6 @@ export default class Tree extends View {
       .id("tree-status")
       .flex_none()
       .w_full()
-      .h(FOOTER_ROW)
       .pl(METRICS.padLeft)
       .pr(PAD_RIGHT)
       .gap(STATUS_ITEM_GAP)
@@ -1207,8 +1204,11 @@ export default class Tree extends View {
               .child(!loaded ? "Loading…" : this.filter ? "No matches" : "Empty"),
           ];
 
-    const statusBar = this.renderStatusBar(branch);
-    const footerChildren = [...(statusBar ? [statusBar] : []), ...(branch ? [this.renderBranch(branch)] : [])];
+    const rawStatus = this.renderStatusBar(branch);
+    const rawBranch = branch ? this.renderBranch(branch) : null;
+    const footerRows = (rawStatus ? 1 : 0) + (rawBranch ? 1 : 0);
+    const footer = footerLayout(footerRows);
+    const footerChildren = [rawStatus, rawBranch].filter(Boolean).map((el) => el.h(footer.rowHeight));
     return base
       .child(this.renderHeader())
       .children(crumbs ? [crumbs] : [])
@@ -1230,17 +1230,18 @@ export default class Tree extends View {
             .id("tree-footer")
             .flex_none()
             .w_full()
-            .py(FOOTER_PAD_Y)
-            .border_t(1)
+            .pt(footer.padTop)
+            .pb(footer.padBottom)
+            .border_t(footer.borderTop)
             .border_color(PALETTE.surface2)
             .children(footerChildren),
         ),
       )
-      .children(this.picker ? [this.renderPickerWindow(footerChildren.length)] : []);
+      .children(this.picker ? [this.renderPickerWindow(footer.height)] : []);
   }
 
   // フッター (git 状態とブランチ名) のすぐ上に重ねる。幅は帯の幅から左右の余白を引いたもの (left と right で決める)
-  renderPickerWindow(footerRows) {
+  renderPickerWindow(footerHeight) {
     const rows = this.pickerRows();
     this.picker.cursor = Math.max(0, Math.min(this.picker.cursor, rows.length - 1));
     const { query, cursor, message } = this.picker;
@@ -1248,8 +1249,8 @@ export default class Tree extends View {
       .absolute()
       .left(METRICS.padLeft)
       .right(METRICS.padLeft)
-      // フッターの高さ (行、上下の余白、上の区切り線 1px) の分だけ上げ、フッターの外に出す
-      .bottom(FOOTER_ROW * footerRows + FOOTER_PAD_Y * 2 + 1)
+      // フッターの高さの分だけ上げ、フッターの外に出す
+      .bottom(footerHeight)
       .child(renderPicker({ query, rows, cursor, message, width: null }));
   }
 }

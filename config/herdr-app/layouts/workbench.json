@@ -60,7 +60,7 @@
         {
           "id": "tree",
           "type": "block",
-          "size": { "px": 288 },
+          "size": { "px": 336 },
           "min": 96,
           "content": { "mod": "tree" }
         }

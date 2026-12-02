@@ -22,9 +22,10 @@ import {
   branchView,
   findWtrPane,
   findBrowserPane,
+  footerLayout,
   wtrOpenPhase,
 } from "./logic.js";
-import { GLYPH, PALETTE } from "./ui.js";
+import { GLYPH, METRICS, PALETTE } from "./ui.js";
 
 test("parseStatus: 空白と日本語のパス", () => {
   const z = [" M docs/設計 書.md", "M  a.nix", "A  new.txt", "?? 画像/x.png", " D gone.lua", "UU c.txt", ""].join("\0");
@@ -387,4 +388,15 @@ test("wtrOpenPhase: 出した依頼の started、ended、browsed だけを返す
   assert.equal(wtrOpenPhase(st(4, "started"), 5), null);
   assert.equal(wtrOpenPhase(st(null, "started"), null), null);
   assert.equal(wtrOpenPhase(undefined, 5), null);
+});
+
+test("footerLayout: 0 / 1 / 2 行の合計高さが METRICS.row の倍数に揃う", () => {
+  assert.deepEqual(footerLayout(0), { height: 0, rowHeight: 0, padTop: 0, padBottom: 0, borderTop: 0 });
+  assert.deepEqual(footerLayout(1), { height: 24, rowHeight: 23, padTop: 0, padBottom: 0, borderTop: 1 });
+  assert.deepEqual(footerLayout(2), { height: 48, rowHeight: 20, padTop: 3, padBottom: 4, borderTop: 1 });
+  for (const rows of [0, 1, 2]) {
+    const f = footerLayout(rows);
+    assert.equal(f.height % METRICS.row, 0);
+    assert.equal(f.borderTop + f.padTop + f.padBottom + f.rowHeight * rows, f.height);
+  }
 });

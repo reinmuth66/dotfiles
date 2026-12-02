@@ -1,5 +1,5 @@
 // 単一ディレクトリ型ファイルブラウザ (yazi 準拠) の判断。git 状態、アイコン、並び替え、絞り込み、パス操作。herdr に依存しない。
-import { GLYPH, PALETTE, isRemoteAddress, isRemoteSpace } from "./ui.js";
+import { GLYPH, METRICS, PALETTE, isRemoteAddress, isRemoteSpace } from "./ui.js";
 
 // ルート行の数の並び (ignored は集計に含めない)
 export const ORDER = ["staged", "added", "modified", "deleted", "untracked", "conflict"];
@@ -287,4 +287,21 @@ export function wtrOpenPhase(status, pendingId) {
   const open = status?.open;
   if (pendingId == null || open?.id !== pendingId) return null;
   return ["started", "ended", "browsed"].includes(open.phase) ? open.phase : null;
+}
+
+// フッター (git 状態 + ブランチ名) の縦寸法 (px)。
+// 0 / 1 / 2 行のいずれでも METRICS.row (24px) の倍数に揃え、一覧の最下行が見切れないようにする。
+// borderTop + padTop + padBottom + rowHeight * rows === height
+export function footerLayout(rows) {
+  if (rows <= 0) return { height: 0, rowHeight: 0, padTop: 0, padBottom: 0, borderTop: 0 };
+  const borderTop = 1;
+  const height = METRICS.row * rows;
+  if (rows === 1) {
+    return { height, rowHeight: height - borderTop, padTop: 0, padBottom: 0, borderTop };
+  }
+  const rowHeight = 20;
+  const pad = height - borderTop - rowHeight * rows;
+  const padTop = Math.floor(pad / 2);
+  const padBottom = pad - padTop;
+  return { height, rowHeight, padTop, padBottom, borderTop };
 }
