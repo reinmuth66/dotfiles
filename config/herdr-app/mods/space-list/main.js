@@ -2,7 +2,7 @@
 // 行の組み立ては logic.js、記号と色と寸法は ui.js にある
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { checking, exec, focused, home, nextCommand, panes, run, spaces } from "herdr";
+import { agents, checking, exec, focused, home, nextCommand, panes, run, spaces } from "herdr";
 import { GLYPH, GLYPH_INK, METRICS, PALETTE, agentIconSpec, cells, glyphSizeOf, isRemoteAddress, isRemoteSpace, paneLabel, tone } from "./ui.js";
 import { RETRY_MS, repoRootNow } from "./data.js";
 import { buildRows, highlightKey, isFocusRow, moveTarget, nestSpaces, stepSpace, stepTab } from "./logic.js";
@@ -32,6 +32,7 @@ export default class Spaces extends View {
     this.activePane = new Map(); // タブ -> 最後に focus された端末の pane (タブの代表に使う)
     this.scroll = ScrollHandle.new();
     this.lastHighlightIndex = -1;
+    this.agentsShown = null; // エージェントの枠を出しているか (null は未設定)
     if (checking()) return;
     cx.spawn(async (cx) => {
       for (;;) {
@@ -188,7 +189,17 @@ export default class Spaces extends View {
     });
   }
 
+  // エージェントがいないときは、エージェントの枠 (agent-list) を隠す。
+  // 隠した mod は描かれず自分では戻せないので、いつも出ているこの枠が受け持つ
+  syncAgentsBlock() {
+    const shown = agents().length > 0;
+    if (checking() || shown === this.agentsShown) return;
+    this.agentsShown = shown;
+    run(shown ? "layout.show" : "layout.hide", { id: "agents" });
+  }
+
   render(cx) {
+    this.syncAgentsBlock();
     const spaceList = spaces();
     this.refreshRepos(spaceList, cx);
     const allPanes = panes();
