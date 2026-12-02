@@ -10,6 +10,7 @@ import {
   gitHooksEnv,
   isAllowedDir,
   isLiveTerminal,
+  shouldClose,
   modelFrom,
   outsideWrites,
   peerArgv,
@@ -114,6 +115,13 @@ test("buildPrompt: 規則を最後に足し、commit の禁止と Status の行�
   assert.match(AGY_RULES, /Status: DONE \| DONE_WITH_CONCERNS \| BLOCKED \| NEEDS_CONTEXT/);
   assert.match(AGY_RULES, /作業ディレクトリの外/);
 });
+test("shouldClose: 依頼が終わった (ok) 生きた子だけ閉じ、timeout や終了した子は閉じない", () => {
+  assert.equal(shouldClose({ status: "ok", terminal: "t-1", childStatus: "idle" }), true);
+  assert.equal(shouldClose({ status: "timeout", terminal: "t-1", childStatus: "blocked" }), false);
+  assert.equal(shouldClose({ status: "error", terminal: "t-1", childStatus: "exit" }), false);
+  assert.equal(shouldClose({ status: "ok", terminal: null }), false);
+});
+
 test("isLiveTerminal: terminal があり childStatus が exit でなければ true", () => {
   assert.equal(isLiveTerminal({ terminal: "t-1", childStatus: "idle" }), true);
   assert.equal(isLiveTerminal({ terminal: "t-1", childStatus: "working" }), true);

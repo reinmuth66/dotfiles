@@ -16,6 +16,7 @@ import {
   makePeerOutput,
   parseAskArgs,
   parseHcJson,
+  peerTabId,
   readResult,
   refuseDepth,
   stateDir,
@@ -162,7 +163,13 @@ export async function runPeer(argv, env, io = defaultIo) {
     const cwd = parsed.cwd || io.cwd();
     const runRes = io.run([
       "hc",
-      ...buildHcRunArgs({ name: childName, cwd, spaceId, argv: childCmd }),
+      ...buildHcRunArgs({
+        name: childName,
+        cwd,
+        spaceId,
+        tabId: peerTabId(parent),
+        argv: childCmd,
+      }),
     ]);
     const runJson = runRes.status === 0 ? parseHcJson(runRes.stdout) : null;
     if (!runJson || typeof runJson.address !== "string" || !runJson.address) {

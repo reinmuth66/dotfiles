@@ -278,14 +278,24 @@ export function extractSpaceId(terminalInfo) {
 }
 
 /**
+ * 親ごとに子端末をまとめる tab の id。herdr は知らない id の tab を新しく作り、同じ id の端末を同じ tab に置く
+ * @param {string} parent 親の端末の address
+ * @returns {string}
+ */
+export function peerTabId(parent) {
+  return `peer-${parent}`;
+}
+
+/**
  * `hc run` に渡す引数配列を組み立てる。
- * @param {{ name: string, cwd: string, spaceId: string | null, argv: string[] }} opts
+ * @param {{ name: string, cwd: string, spaceId: string | null, tabId?: string | null, argv: string[] }} opts
  * @returns {string[]}
  */
-export function buildHcRunArgs({ name, cwd, spaceId, argv }) {
+export function buildHcRunArgs({ name, cwd, spaceId, tabId = null, argv }) {
   const args = ["run", "--bg", "--json", "--no-notify"];
   if (spaceId) {
     args.push("--label", `herdr.space=${spaceId}`);
+    if (tabId) args.push("--label", `herdr.tab=${tabId}`);
   }
   args.push("--name", name, "--cwd", cwd, "--", ...argv);
   return args;

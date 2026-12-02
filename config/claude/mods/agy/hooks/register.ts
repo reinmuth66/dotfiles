@@ -6,6 +6,7 @@ import {
   gitHooksEnv,
   isAllowedDir,
   isLiveTerminal,
+  shouldClose,
   modelFrom,
   outsideWrites,
   parseWorktrees,
@@ -115,7 +116,8 @@ const isAborted = (signal: AbortSignal, err: unknown): boolean =>
 // 依頼ファイルの連番
 let taskSeq = 0
 
-// agentId ごとに起動した子端末の名前。SendMessage の続きの依頼で再利用するため agent.report では消さない
+// agentId ごとに、まだ動いている子端末 (timeout など) の名前。SendMessage の続きの依頼で再利用するため agent.report では消さない。
+// 依頼が終わった子は閉じるので入らない (続きの依頼は新しい子で始まる)
 const terminalOf = new Map<string, string>()
 
 // 委任を peer ask 経由で agy に回し、報告を返す。止められたら子を割り込んで null を返す
@@ -215,6 +217,7 @@ async function runAgy($: EngineInterface, agentId: string, delegation: string, s
 
     let r
     let hasLiveTerminal = false
+    let closeTerminal = false
     if (killedBy) {
       r = { ...failure('killed', `シグナル ${killedBy} で終了`), terminal: targetName ?? null, role }
     } else if (stdout.trim() === '') {
@@ -228,6 +231,7 @@ async function runAgy($: EngineInterface, agentId: string, delegation: string, s
       }
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         hasLiveTerminal = isLiveTerminal(parsed)
+        closeTerminal = shouldClose(parsed)
         // logic.mjs の推論では空の配列が never[] になるので、ここで型を付け直す
         r = {
           ...fromPeer(parsed, home),
@@ -240,7 +244,11 @@ async function runAgy($: EngineInterface, agentId: string, delegation: string, s
         r = { ...failure('invalid-output', stderr.slice(-2000)), terminal: targetName ?? null, role }
       }
     }
-    if (hasLiveTerminal && r.terminal) {
+    // 結果を受け取ったら子端末を閉じる (tab に溜まらないように)。timeout などで動いている子は残し、続きの依頼もそこへ送る
+    if (closeTerminal && r.terminal) {
+      await $.process.run(['hc', 'kill', r.terminal]).catch(() => {})
+      terminalOf.delete(agentId)
+    } else if (hasLiveTerminal && r.terminal) {
       terminalOf.set(agentId, r.terminal)
     } else {
       terminalOf.delete(agentId)
@@ -277,7 +285,7 @@ async function runAgy($: EngineInterface, agentId: string, delegation: string, s
   }
 }
 
-// mod が持つ状態。modeOf と reports は agent が終わったら消す (terminalOf は続きの依頼のために残す)
+// mod が持つ状態。modeOf と reports は agent が終わったら消す (terminalOf は動いている子への続きの依頼のために残す)
 // agy:worker の起動時の親の権限モード。hand-back ツールは auto mode のときだけある
 const modeOf = new Map<string, string | undefined>()
 // 1 回目の step で作った報告。2 回目の step が来ても agy を走らせ直さない

@@ -211,6 +211,11 @@ export function isLiveTerminal(json) {
   return typeof json.terminal === "string" && json.terminal !== "";
 }
 
+// 結果を受け取った子端末を閉じるか。依頼が終わった (status: ok) ときだけ閉じ、timeout などは残す (利用者が見る)
+export function shouldClose(json) {
+  return isLiveTerminal(json) && json.status === "ok";
+}
+
 // peer ask の JSON 出力を agy:worker の結果の形に写す
 export function fromPeer(json, home) {
   const base = {

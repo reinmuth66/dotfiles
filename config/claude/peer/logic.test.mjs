@@ -17,6 +17,7 @@ import {
   extractSpaceId,
   buildHcRunArgs,
   classifyWait,
+  peerTabId,
 } from "./logic.mjs";
 
 test("PEER_ENV: 必要な環境変数名が揃っている", () => {
@@ -191,6 +192,19 @@ test("extractSpaceId: labels の herdr.space を取り出す", () => {
   assert.equal(extractSpaceId({ labels: { "herdr.space": "" } }), null);
   assert.equal(extractSpaceId({ labels: {} }), null);
   assert.equal(extractSpaceId(null), null);
+});
+
+test("buildHcRunArgs: tabId は spaceId があるときだけ herdr.tab を付ける (子を親ごとに 1 つの tab にまとめる)", () => {
+  assert.equal(peerTabId("t16c"), "peer-t16c");
+  assert.deepEqual(
+    buildHcRunArgs({ name: "a", cwd: "/r", spaceId: "sp1", tabId: "peer-t1", argv: ["x"] }).slice(4, 8),
+    ["--label", "herdr.space=sp1", "--label", "herdr.tab=peer-t1"],
+  );
+  assert.ok(
+    !buildHcRunArgs({ name: "a", cwd: "/r", spaceId: null, tabId: "peer-t1", argv: ["x"] }).includes(
+      "herdr.tab=peer-t1",
+    ),
+  );
 });
 
 test("buildHcRunArgs: spaceId があるときだけ --label herdr.space を付ける", () => {
