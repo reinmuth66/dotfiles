@@ -207,23 +207,15 @@ export function ringPoint(cx, cy, r, fraction) {
   return [cx + r * Math.sin(angle), cy - r * Math.cos(angle)];
 }
 
-// from から to まで (0 から 1) の弧を、1/8 周以下の 3 次ベジェ曲線に分ける
+// 中心 (c, c)、半径 r の円の from から to まで (逆向きも可) を、1/8 周以下の 3 次ベジェ曲線に分ける
 // (gpui の arc_to は半周で半径がずれ、短い弧で始点と終点の向きが傾く)
-export function arcSteps(from, to, outer, stroke) {
-  const a = Math.max(0, from);
-  const b = Math.min(1, to);
-  if (!(b - a > 0)) return null;
-  const r = (outer - stroke) / 2;
-  const c = outer / 2;
-  const closed = b - a >= 1;
-  const steps = Math.max(1, Math.ceil((b - a) * 8));
-  const stepAngle = ((b - a) * 2 * Math.PI) / steps;
-  const k = (4 / 3) * Math.tan(stepAngle / 4);
-  const start = ringPoint(c, c, r, a);
+function bezierArc(c, r, from, to) {
+  const steps = Math.max(1, Math.ceil(Math.abs(to - from) * 8));
+  const k = (4 / 3) * Math.tan(((to - from) * 2 * Math.PI) / steps / 4);
   const curves = [];
   for (let i = 0; i < steps; i++) {
-    const f0 = a + ((b - a) * i) / steps;
-    const f1 = a + ((b - a) * (i + 1)) / steps;
+    const f0 = from + ((to - from) * i) / steps;
+    const f1 = from + ((to - from) * (i + 1)) / steps;
     const t0 = f0 * 2 * Math.PI;
     const t1 = f1 * 2 * Math.PI;
     const p0 = ringPoint(c, c, r, f0);
@@ -234,7 +226,22 @@ export function arcSteps(from, to, outer, stroke) {
       c2: [p1[0] - k * r * Math.cos(t1), p1[1] - k * r * Math.sin(t1)],
     });
   }
-  return { r, start, curves, closed };
+  return { start: ringPoint(c, c, r, from), curves };
+}
+
+// 輪の from から to まで (0 から 1)。全周は太さ stroke の線で引く中心線 (closed、r、start、curves)。
+// 一部の弧は、外周を時計回り、内周を逆に回る帯の輪郭 (outer、inner) で、塗りつぶす。
+// 線で引くと、太さより短い弧 (1% など) は端が中心を向かずに斜めになる
+export function arcSteps(from, to, outer, stroke) {
+  const a = Math.max(0, from);
+  const b = Math.min(1, to);
+  if (!(b - a > 0)) return null;
+  const c = outer / 2;
+  if (b - a >= 1) {
+    const r = (outer - stroke) / 2;
+    return { closed: true, r, ...bezierArc(c, r, a, b) };
+  }
+  return { closed: false, outer: bezierArc(c, c, a, b), inner: bezierArc(c, c - stroke, b, a) };
 }
 
 const baseName = (path) => path.replace(/\/+$/, "").split("/").pop() || path;

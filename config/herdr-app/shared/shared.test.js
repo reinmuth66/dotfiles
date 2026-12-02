@@ -65,11 +65,28 @@ test("arcSteps", () => {
   assert.equal(full.curves.length, 8);
   assert.deepEqual(full.start, [11, 1]);
   assert.deepEqual(full.curves.at(-1).to.map(Math.round), [11, 1]);
+  // 一部の弧は、外周 (半径 11) を時計回り、内周 (半径 9) を逆に回る帯の輪郭。中心 (11, 11)
   const half = arcSteps(0, 0.5, 22, 2);
   assert.equal(half.closed, false);
-  assert.equal(half.curves.length, 4);
-  assert.deepEqual(half.start, [11, 1]); // r = (22 - 2) / 2 = 10、中心 (11, 11)
-  assert.deepEqual(half.curves.at(-1).to.map(Math.round), [11, 21]);
+  assert.equal(half.outer.curves.length, 4);
+  assert.deepEqual(half.outer.start, [11, 0]);
+  assert.deepEqual(half.outer.curves.at(-1).to.map(Math.round), [11, 22]);
+  assert.equal(half.inner.curves.length, 4);
+  assert.deepEqual(half.inner.start.map(Math.round), [11, 20]);
+  assert.deepEqual(half.inner.curves.at(-1).to.map(Math.round), [11, 2]);
+  // 内周の制御点も円の上を逆向きに進む (3 時の付近で x が 20 に近い)
+  assert.ok(half.inner.curves[1].to[0] > 19.9);
+});
+test("arcSteps: 線の太さより短い弧も、両端が中心を向く", () => {
+  const tiny = arcSteps(0, 0.01, 36, 2.5);
+  const [ox, oy] = tiny.outer.start;
+  const [ix, iy] = tiny.inner.curves.at(-1).to;
+  assert.ok(Math.abs(ox - 18) < 1e-9 && Math.abs(ix - 18) < 1e-9); // 始端は 12 時の真上で縦にまっすぐ
+  assert.ok(Math.abs(oy - 0) < 1e-9 && Math.abs(iy - 2.5) < 1e-9);
+  const [ex, ey] = tiny.outer.curves.at(-1).to;
+  const [jx, jy] = tiny.inner.start;
+  // 終端の 2 点は中心 (18, 18) から同じ向きにある
+  assert.ok(Math.abs(Math.atan2(ex - 18, 18 - ey) - Math.atan2(jx - 18, 18 - jy)) < 1e-9);
 });
 test("agentIconSpec", () => {
   assert.deepEqual(agentIconSpec({ key: "claude", icon: "icons/claude.svg" }), {

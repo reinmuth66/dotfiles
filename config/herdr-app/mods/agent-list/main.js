@@ -100,10 +100,11 @@ function statusGlyph(status) {
 function arcPath(from, to, outer, stroke) {
   const arc = arcSteps(from, to, outer, stroke);
   if (!arc) return null;
-  let builder = PathBuilder.stroke(stroke).move_to(...arc.start);
-  for (const seg of arc.curves) builder = builder.cubic_bezier_to(...seg.to, ...seg.c1, ...seg.c2);
-  if (arc.closed) builder = builder.close();
-  return builder.build();
+  const curves = (b, list) => list.reduce((acc, s) => acc.cubic_bezier_to(...s.to, ...s.c1, ...s.c2), b);
+  // 全周は線で引き、一部の弧は帯の輪郭を塗る (arcSteps の説明)
+  if (arc.closed) return curves(PathBuilder.stroke(stroke).move_to(...arc.start), arc.curves).close().build();
+  const outerEdge = curves(PathBuilder.fill().move_to(...arc.outer.start), arc.outer.curves);
+  return curves(outerEdge.line_to(...arc.inner.start), arc.inner.curves).close().build();
 }
 
 // コンテキストの使用率の輪。全周に下地を敷き、12 時から時計回りに使用分を重ねる。
