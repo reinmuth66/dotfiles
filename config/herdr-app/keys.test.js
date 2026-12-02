@@ -31,13 +31,18 @@ const digits = Object.fromEntries(
   Array.from({ length: 9 }, (_, i) => [`cmd-${i + 1}`, `tab.select:${i + 1}`]),
 );
 
+// cmd-shift-3/4/5 は macOS のスクリーンショットのキーだが、modules/system-defaults.nix が cmd-shift-F3/F4/F5 に移している
+const shiftDigits = Object.fromEntries(
+  Array.from({ length: 9 }, (_, i) => [`cmd-shift-${i + 1}`, `space.select:${i + 1}`]),
+);
+
 const macOSReserved = [
   "cmd-ctrl-f",
   "cmd-ctrl-q",
   "cmd-ctrl-space",
-  "cmd-shift-3",
-  "cmd-shift-4",
-  "cmd-shift-5",
+  "cmd-shift-f3",
+  "cmd-shift-f4",
+  "cmd-shift-f5",
   "cmd-alt-d",
   "cmd-alt-esc",
   "cmd-space",
@@ -64,8 +69,14 @@ test("cmd-1 から cmd-9 でタブを選ぶ", () => {
   }
 });
 
-test("global は決めた表と cmd-1〜9 だけ", () => {
-  assert.deepEqual(global, { ...expected, ...digits });
+test("cmd-shift-1 から cmd-shift-9 で space を選ぶ", () => {
+  for (let i = 1; i <= 9; i++) {
+    assert.equal(global[`cmd-shift-${i}`], `space.select:${i}`, `cmd-shift-${i}`);
+  }
+});
+
+test("global は決めた表と cmd-1〜9、cmd-shift-1〜9 だけ", () => {
+  assert.deepEqual(global, { ...expected, ...digits, ...shiftDigits });
 });
 
 test("global のキーは cmd を含むか F キー", () => {
