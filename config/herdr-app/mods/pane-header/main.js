@@ -49,8 +49,9 @@ function ringElement(fraction, color, track) {
   return div().relative().flex_none().w(METRICS.ring).h(METRICS.ring).children(layers);
 }
 
-function agentIcon(program, model, color = null) {
-  const spec = agentIconSpec(program, model);
+// タブ (space-list) と同じロゴを出すため、model によるアイコン差し替えはしない
+function agentIcon(program, color = null) {
+  const spec = agentIconSpec(program);
   if (!spec) return div().text_size(METRICS.agentIcon).text_color(color ?? PALETTE.overlay2).child(GLYPH.shell);
   if (color) return svg(spec.src).text_color(color).w(spec.size).h(spec.size);
   if (spec.tint) return svg(spec.src).text_color(spec.color ?? PALETTE.text).w(spec.size).h(spec.size);
@@ -86,7 +87,7 @@ export default class PaneHeader extends View {
       .items_center()
       .justify_center()
       .child(div().absolute().top(0).left(0).child(ringElement(h.ring, c.ring, c.ringTrack)))
-      .child(agentIcon(h.program, h.model, c.glyph).flex_none());
+      .child(agentIcon(h.program, c.glyph).flex_none());
   }
 
   agent(el, h, c) {

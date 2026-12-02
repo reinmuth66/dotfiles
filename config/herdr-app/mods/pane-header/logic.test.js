@@ -38,6 +38,11 @@ test("モデルが空ならプログラムの名前", () => {
 test("シェル以外のプログラムは名前と記号", () => {
   assert.deepEqual(headerFor({ pane: pane({ program: { key: "program", name: "yazi", shell: false, agent: false } }), session: null, repoRoot: null, home: "/Users/x" }), { kind: "plain", icon: GLYPH.yazi, text: "yazi" });
 });
+test("status や program.agent が無くても claude / agy ならエージェント扱い", () => {
+  const h = headerFor({ pane: pane({ status: null, program: { key: "program", name: "agy", shell: false, agent: false } }), session: null, repoRoot: null, home: "/Users/x" });
+  assert.equal(h.kind, "agent");
+  assert.equal(h.label, "agy");
+});
 test("mod の枠は枠の名前", () => {
   assert.deepEqual(headerFor({ pane: { pane: "p2", terminal: null, mod: "preview", title: "preview", status: null }, session: null, repoRoot: null, home: "/Users/x" }), { kind: "plain", icon: GLYPH.shell, text: "preview" });
 });

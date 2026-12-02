@@ -1,8 +1,11 @@
 // 枠の見出しの中身。herdr に依存しない (main.js が herdr から集めた値を渡す)
-import { GLYPH, contextColor, contextPercent, formatTokens, paneLabel, tokensToCompact } from "./ui.js";
+import { GLYPH, agentIconSpec, contextColor, contextPercent, formatTokens, paneLabel, tokensToCompact } from "./ui.js";
 
-// エージェント: 作業状態がある、またはプログラムがエージェント
-export const isAgentPane = (pane) => pane.status != null || Boolean(pane.program?.agent);
+const AGENT_LOGOS = new Set(["icons/claude.svg", "icons/antigravity.svg"]);
+
+// エージェント: 作業状態がある、プログラムがエージェント、または tab (space-list) と同じく claude / agy のロゴに該当する
+export const isAgentPane = (pane) =>
+  pane.status != null || Boolean(pane.program?.agent) || AGENT_LOGOS.has(agentIconSpec(pane.program)?.src);
 
 // エージェントは、輪で囲んだアイコン、model (無ければプログラム名)、effort、要約までの残り。それ以外は paneLabel。
 // 別のコンピューターの枠では、main.js が session と repoRoot に null を渡す
