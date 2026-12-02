@@ -1,4 +1,4 @@
-{ ... }:
+{ config, ... }:
 
 {
   # sudo をパスワード入力の代わりに Touch ID で認証できるようにする
@@ -96,6 +96,68 @@
   # スクリーンショット: ファイルとして ~/Pictures/screenshot に保存
   system.defaults.screencapture.location = "~/Pictures/screenshot";
   system.defaults.screencapture.target = "file";
+
+  # macOS のキーボードショートカット (システム設定 > キーボード > キーボードショートカット)。
+  # AppleSymbolicHotKeys は丸ごと置き換わり、書かない番号は macOS の既定に戻る。既定から変えるものだけを書く。
+  # システム設定で変えても、次の switch でここの内容に戻る。
+  # parameters は (文字コード、無ければ 65535, キーコード, 修飾 shift=131072 ctrl=262144 opt=524288 cmd=1048576 の和)
+  system.defaults.CustomUserPreferences."com.apple.symbolichotkeys".AppleSymbolicHotKeys =
+    let
+      hotkey = enabled: parameters: {
+        inherit enabled;
+        value = {
+          inherit parameters;
+          type = "standard";
+        };
+      };
+    in
+    {
+      # スクリーンショットを cmd-shift-3/4/5 から cmd-shift-F3/F4/F5 に移す (cmd-shift-数字 は herdr の space の選択に使う)。
+      # 28: 画面全体をファイルに保存、30: 選択範囲をファイルに保存、184: スクリーンショットの操作パネル
+      "28" = hotkey true [
+        65535
+        99
+        1179648
+      ];
+      "30" = hotkey true [
+        65535
+        118
+        1179648
+      ];
+      "184" = hotkey true [
+        65535
+        96
+        1179648
+      ];
+      # Spotlight を開く (cmd-space) と Finder の検索 (cmd-opt-space): off。cmd-space は Raycast が使う
+      "64" = hotkey false [
+        65535
+        49
+        1048576
+      ];
+      "65" = hotkey false [
+        65535
+        49
+        1572864
+      ];
+      # ctrl-shift-space: 手で設定してあった値をそのまま書き起こしたもの
+      "156" = hotkey true [
+        65535
+        49
+        393216
+      ];
+    };
+
+  # Raycast を開くキー: cmd-space (Command-<キーコード>)
+  system.defaults.CustomUserPreferences."com.raycast.macos".raycastGlobalHotkey = "Command-49";
+
+  # nix-darwin は defaults を書くだけなので、ショートカットの変更はログインし直すまで効かない。
+  # activateSettings で、その場で読み直させる
+  system.activationScripts.postActivation.text = ''
+    /bin/launchctl asuser "$(/usr/bin/id -u -- ${config.system.primaryUser})" \
+      /usr/bin/sudo --user=${config.system.primaryUser} -- \
+      /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
+  '';
 
   # メニューバーの時計の日付: スペースに余裕があるときだけ表示
   system.defaults.menuExtraClock.ShowDate = 0;
