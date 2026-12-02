@@ -90,10 +90,8 @@ format_countdown() {
   local m=$(((secs % 3600) / 60))
   if [ $d -gt 0 ]; then
     printf "%dd%02dh" $d $h
-  elif [ $h -gt 0 ]; then
-    printf "%dh%02dm" $h $m
   else
-    printf "%dm" $m
+    printf "%dh%02dm" $h $m
   fi
 }
 

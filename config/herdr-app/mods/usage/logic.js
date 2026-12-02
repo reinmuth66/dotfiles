@@ -23,7 +23,7 @@ export function pickAgyPool(pools, nowSec) {
   return gemini.some((w) => windowView(w, nowSec).used >= 100) ? "other" : "gemini";
 }
 
-// statusline.sh の format_countdown と同じ形 (3d04h、2h05m、40m)。
+// statusline.sh の format_countdown と同じ形 (3d04h、2h05m、0h40m)。
 // 1 日より長い窓 (7d) は、残りが 1 日を切っても日と時の形 (0d23h) で出す
 function formatCountdown(secs, days) {
   const pad = (n) => String(n).padStart(2, "0");
@@ -31,8 +31,7 @@ function formatCountdown(secs, days) {
   const h = Math.floor((secs % 86400) / 3600);
   const m = Math.floor((secs % 3600) / 60);
   if (days || d > 0) return `${d}d${pad(h)}h`;
-  if (h > 0) return `${h}h${pad(m)}m`;
-  return `${m}m`;
+  return `${h}h${pad(m)}m`;
 }
 
 // 使用率を 3 文字に収める (5%、42%、100% 以上は MAX)
@@ -42,13 +41,20 @@ const formatPercent = (used) => (isMax(used) ? "MAX" : `${Math.round(used)}%`);
 const BASE_COLOR ={ "5h": "sky", "7d": "mauve" };
 
 // 1 本の帯の値。used は使用率 (%)、elapsed と over は 0 から 1 の割合。
-// リセットの時刻を過ぎていたら、statusline が書き直すまで次の窓 (使用率 0) を推定して出す
+// 5h の窓は次に使ったときに始まる。リセットの時刻がない (リセット後にまだ使っていない) か過ぎていたら、
+// 使用率 0、経過 0、残りは窓の長さ全部 (5h00m) で出す。agy は使っていない間も過ぎた時刻を送ってくる。
+// ほかの窓 (7d) は決まった周期でリセットされるので、時刻を過ぎていたら、statusline が書き直すまで次の窓 (使用率 0) を推定して出す
 export function windowView(w, nowSec) {
-  const known = w.resets_at != null && w.duration > 0;
+  const hasDuration = w.duration > 0;
+  const known = hasDuration && w.resets_at != null;
   const passed = known && nowSec >= w.resets_at;
-  const resetsAt = passed ? w.resets_at + w.duration * (Math.floor((nowSec - w.resets_at) / w.duration) + 1) : w.resets_at;
-  const used = passed ? 0 : Number(w.used_percentage) || 0;
-  const elapsed = known ? Math.min(1, Math.max(0, 1 - (resetsAt - nowSec) / w.duration)) : null;
+  const waiting = w.key === "5h" && hasDuration && (!known || passed);
+  let left = null;
+  if (waiting) left = w.duration;
+  else if (passed) left = w.resets_at + w.duration * (Math.floor((nowSec - w.resets_at) / w.duration) + 1) - nowSec;
+  else if (known) left = Math.floor(w.resets_at - nowSec);
+  const used = waiting || passed ? 0 : Number(w.used_percentage) || 0;
+  const elapsed = left == null ? null : Math.min(1, Math.max(0, 1 - left / w.duration));
   const over = elapsed == null ? 0 : Math.max(0, used / 100 - elapsed);
   const barColor = PALETTE[BASE_COLOR[w.key] ?? "sky"];
   const overColor = over > 0 ? (over < 0.1 ? PALETTE.peach : PALETTE.red) : null;
@@ -57,7 +63,7 @@ export function windowView(w, nowSec) {
     elapsed,
     over,
     percentText: formatPercent(used),
-    remaining: known ? formatCountdown(Math.floor(resetsAt - nowSec), w.duration > 86400) : null,
+    remaining: left == null ? null : formatCountdown(left, w.duration > 86400),
     barColor, // 帯の使用分の色。90% 以上でも区切りの色のまま
     remainingArcColor: `${barColor}40`, // 輪の残り時間の弧。使用分と見分けるため、下地より一段だけ色付く薄さ (25%)
     overColor,
