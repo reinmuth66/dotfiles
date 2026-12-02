@@ -63,7 +63,8 @@ export default class SpacePicker extends View {
     this.loadInitial(cx);
   }
 
-  close() {
+  // close() は herdr が copy を閉じるときに呼ぶ名前なので使わない
+  dismiss() {
     closeOverlay(props().overlay);
   }
 
@@ -296,13 +297,6 @@ export default class SpacePicker extends View {
       }
 
       try {
-        const existingId = findSpace(spaces(), path, machine, targetHome);
-        if (existingId) {
-          run("space.select", { id: existingId });
-        } else {
-          run("space.new", { folder: path, machine: machine ?? "" });
-        }
-
         await this.historyReady;
         if (this.canSaveHistory) {
           const key = machine ?? "";
@@ -310,7 +304,16 @@ export default class SpacePicker extends View {
           this.history = { ...this.history, [key]: addHistory(prev, path, Date.now()) };
           await saveHistory(this.history);
         }
-        this.close();
+
+        // 窓を閉じてから space を開く。開いた直後にほかの mod (tree など) が走らせる exec が、
+        // 窓を閉じる瞬間に重なると herdr に捨てられ、成功も失敗も時間切れも返さない (herdr-app 0.1.18)
+        const existingId = findSpace(spaces(), path, machine, targetHome);
+        this.dismiss();
+        if (existingId) {
+          run("space.select", { id: existingId });
+        } else {
+          run("space.new", { folder: path, machine: machine ?? "" });
+        }
       } catch (err) {
         const reason = err instanceof Error ? err.message : String(err);
         this.error = reason ? `Could not open the space: ${reason}` : "Could not open the space";
@@ -382,7 +385,7 @@ export default class SpacePicker extends View {
       .on_key_down((e, cx) => {
         const k = e.key;
         if (k === "escape") {
-          this.close();
+          this.dismiss();
           cx.stop_propagation();
           return;
         }
@@ -410,7 +413,7 @@ export default class SpacePicker extends View {
               .text_color(t.dim)
               .cursor_pointer()
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
-              .on_click(() => this.close())
+              .on_click(() => this.dismiss())
               .child("Esc"),
           ),
       )
