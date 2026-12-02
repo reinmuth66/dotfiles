@@ -1,0 +1,313 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { runPeer } from "./peer.mjs";
+
+function makeMockIo(handlers = {}) {
+  const files = new Map(Object.entries(handlers.files ?? {}));
+  const calls = [];
+  let nowMs = handlers.startMs ?? 1_000_000;
+
+  return {
+    files,
+    calls,
+    io: {
+      run(argv, opts) {
+        calls.push({ argv, opts });
+        if (handlers.onRun) return handlers.onRun(argv, { files, calls, advance: (ms) => { nowMs += ms; } });
+        return { status: 0, stdout: "{}", stderr: "", error: null };
+      },
+      mkdir() {},
+      readFile(path) {
+        return files.has(path) ? files.get(path) : null;
+      },
+      writeFile(path, text) {
+        files.set(path, text);
+      },
+      removeFile(path) {
+        files.delete(path);
+      },
+      now() {
+        return nowMs;
+      },
+      async sleep(ms) {
+        nowMs += ms;
+        if (handlers.onSleep) handlers.onSleep(ms, { files, nowMs });
+      },
+      randomId() {
+        return "abc123";
+      },
+      cwd() {
+        return "/work";
+      },
+      homedir() {
+        return "/Users/u";
+      },
+    },
+  };
+}
+
+test("peer ask: 深さ 1 の子端末からは depth で拒否する", async () => {
+  const { io, calls } = makeMockIo();
+  const res = await runPeer(
+    ["ask", "agy", "--task-file", "/t/a.md"],
+    { HC_TERMINAL_ID: "t1", PEER_DEPTH: "1", HOME: "/Users/u" },
+    io,
+  );
+  assert.equal(res.status, "depth");
+  assert.equal(calls.length, 0);
+});
+
+test("peer ask: HC_TERMINAL_ID が無ければ no-herdr", async () => {
+  const { io, calls } = makeMockIo();
+  const res = await runPeer(
+    ["ask", "agy", "--task-file", "/t/a.md"],
+    { HOME: "/Users/u" },
+    io,
+  );
+  assert.equal(res.status, "no-herdr");
+  assert.equal(calls.length, 0);
+});
+
+test("peer ask: 新規子起動で herdr.space を引き継ぎ、PEER_NAME を渡し、idle を飛ばして結果を返す", async () => {
+  let waitCount = 0;
+  const resultPath = "/Users/u/.config/herdr-app/data/peer/agy-abc123/result.json";
+  const pendingPath = "/Users/u/.config/herdr-app/data/peer/agy-abc123/pending";
+
+  const { io, calls, files } = makeMockIo({
+    onRun(argv) {
+      if (argv[0] === "hc" && argv[1] === "get" && argv[2] === "t1") {
+        return {
+          status: 0,
+          stdout: JSON.stringify({ address: "t1", labels: { "herdr.space": "sp99" } }),
+          stderr: "",
+          error: null,
+        };
+      }
+      if (argv[0] === "hc" && argv[1] === "run") {
+        return {
+          status: 0,
+          stdout: JSON.stringify({ address: "t5", name: "agy-abc123", turn: 0 }),
+          stderr: "",
+          error: null,
+        };
+      }
+      if (argv[0] === "hc" && argv[1] === "wait") {
+        waitCount += 1;
+        if (waitCount === 1) {
+          // 起動直後の依頼前の idle (turn: 0)
+          return {
+            status: 0,
+            stdout: JSON.stringify({ ended: true, reason: "status", status: "idle", turn: 0 }),
+            stderr: "",
+            error: null,
+          };
+        }
+        return {
+          status: 0,
+          stdout: JSON.stringify({ ended: true, reason: "status", status: "done", turn: 1 }),
+          stderr: "",
+          error: null,
+        };
+      }
+      throw new Error(`unexpected command: ${argv.join(" ")}`);
+    },
+    onSleep(_ms, ctx) {
+      // Stop フックが少し遅れて result.json を書くのを再現
+      if (waitCount >= 2 && !ctx.files.has(resultPath)) {
+        ctx.files.set(
+          resultPath,
+          JSON.stringify({
+            status: "ok",
+            text: "Status: DONE",
+            reason: "NO_TOOL_CALL",
+            conversationId: "c1",
+            transcriptPath: "/logs/t.jsonl",
+          }),
+        );
+        ctx.files.delete(pendingPath);
+      }
+    },
+  });
+
+  const res = await runPeer(
+    ["ask", "agy", "--task-file", "/t/a.md", "--model", "gemini-4-neon-medium", "--cwd", "/repo"],
+    { HC_TERMINAL_ID: "t1", HOME: "/Users/u", PEER_ROLE: "review" },
+    io,
+  );
+
+  assert.equal(res.status, "ok");
+  assert.equal(res.terminal, "t5");
+  assert.equal(res.name, "agy-abc123");
+  assert.equal(res.text, "Status: DONE");
+  assert.equal(res.conversationId, "c1");
+  assert.equal(res.transcriptPath, "/logs/t.jsonl");
+  assert.equal(res.childStatus, "done");
+  assert.equal(waitCount, 2);
+
+  // hc run の引数に --label herdr.space=sp99 と PEER_NAME=agy-abc123 が入っている
+  const runCall = calls.find((c) => c.argv[0] === "hc" && c.argv[1] === "run");
+  assert.ok(runCall);
+  assert.ok(runCall.argv.includes("herdr.space=sp99"));
+  assert.ok(runCall.argv.includes("PEER_NAME=agy-abc123"));
+  assert.ok(runCall.argv.includes("PEER_ROLE=review"));
+  assert.ok(runCall.argv.includes("PEER_DEPTH=1"));
+  assert.equal(files.has(pendingPath), false);
+});
+
+test("peer ask: 親の herdr.space が取れなければ terminal.keep で tab に出す", async () => {
+  const resultPath = "/Users/u/.config/herdr-app/data/peer/c1/result.json";
+  const { io, calls } = makeMockIo({
+    onRun(argv, ctx) {
+      if (argv[0] === "hc" && argv[1] === "get") {
+        return { status: 0, stdout: JSON.stringify({ address: "t1", labels: {} }), stderr: "", error: null };
+      }
+      if (argv[0] === "hc" && argv[1] === "run") {
+        return { status: 0, stdout: JSON.stringify({ address: "t9", name: "c1", turn: 0 }), stderr: "", error: null };
+      }
+      if (argv[0] === "herdr-app") {
+        return { status: 0, stdout: "", stderr: "", error: null };
+      }
+      if (argv[0] === "hc" && argv[1] === "wait") {
+        ctx.files.set(resultPath, JSON.stringify({ status: "ok", text: "ok" }));
+        return { status: 0, stdout: JSON.stringify({ ended: true, reason: "status", status: "done", turn: 1 }), stderr: "", error: null };
+      }
+      throw new Error(`unexpected: ${argv.join(" ")}`);
+    },
+  });
+
+  const res = await runPeer(
+    ["ask", "claude", "--task-file", "/t/a.md", "--name", "c1"],
+    { HC_TERMINAL_ID: "t1", HOME: "/Users/u" },
+    io,
+  );
+  assert.equal(res.status, "ok");
+  const keepCall = calls.find((c) => c.argv[0] === "herdr-app");
+  assert.deepEqual(keepCall?.argv, [
+    "herdr-app",
+    "do",
+    "terminal.keep",
+    JSON.stringify({ terminal: "t9", place: "tab" }),
+  ]);
+});
+
+test("peer ask: 続きの依頼は自分の子でなければ not-child", async () => {
+  const { io } = makeMockIo({
+    onRun(argv) {
+      if (argv[0] === "hc" && argv[1] === "get" && argv[2] === "t9") {
+        return {
+          status: 0,
+          stdout: JSON.stringify({ address: "t9", name: "other", parent: "t2", turn: 1 }),
+          stderr: "",
+          error: null,
+        };
+      }
+      throw new Error(`unexpected: ${argv.join(" ")}`);
+    },
+  });
+
+  const res = await runPeer(
+    ["ask", "t9", "--task-file", "/t/next.md"],
+    { HC_TERMINAL_ID: "t1", HOME: "/Users/u" },
+    io,
+  );
+  assert.equal(res.status, "not-child");
+  assert.equal(res.terminal, "t9");
+});
+
+test("peer ask: 続きの依頼は古い result.json を消してから hc send し、新しい結果だけを読む", async () => {
+  const resultPath = "/Users/u/.config/herdr-app/data/peer/agy-1/result.json";
+  const pendingPath = "/Users/u/.config/herdr-app/data/peer/agy-1/pending";
+  let resultExistedAtSend = null;
+
+  const { io } = makeMockIo({
+    files: {
+      [resultPath]: JSON.stringify({ status: "ok", text: "OLD RESULT" }),
+    },
+    onRun(argv, ctx) {
+      if (argv[0] === "hc" && argv[1] === "get" && argv[2] === "agy-1") {
+        return {
+          status: 0,
+          stdout: JSON.stringify({ address: "t5", name: "agy-1", parent: "t1", turn: 2 }),
+          stderr: "",
+          error: null,
+        };
+      }
+      if (argv[0] === "hc" && argv[1] === "send") {
+        resultExistedAtSend = ctx.files.has(resultPath);
+        assert.equal(ctx.files.has(pendingPath), true);
+        return { status: 0, stdout: "", stderr: "", error: null };
+      }
+      if (argv[0] === "hc" && argv[1] === "wait") {
+        ctx.files.set(resultPath, JSON.stringify({ status: "ok", text: "NEW RESULT" }));
+        return {
+          status: 0,
+          stdout: JSON.stringify({ ended: true, reason: "status", status: "done", turn: 3 }),
+          stderr: "",
+          error: null,
+        };
+      }
+      throw new Error(`unexpected: ${argv.join(" ")}`);
+    },
+  });
+
+  const res = await runPeer(
+    ["ask", "agy-1", "--task-file", "/t/next.md"],
+    { HC_TERMINAL_ID: "t1", HOME: "/Users/u" },
+    io,
+  );
+  assert.equal(resultExistedAtSend, false);
+  assert.equal(res.status, "ok");
+  assert.equal(res.text, "NEW RESULT");
+});
+
+test("peer ask: 子が blocked で止まったら pending を消して timeout と childStatus: blocked を返す", async () => {
+  const pendingPath = "/Users/u/.config/herdr-app/data/peer/agy-abc123/pending";
+  const { io, files } = makeMockIo({
+    onRun(argv) {
+      if (argv[0] === "hc" && argv[1] === "get") {
+        return { status: 0, stdout: JSON.stringify({ address: "t1", labels: { "herdr.space": "sp1" } }), stderr: "", error: null };
+      }
+      if (argv[0] === "hc" && argv[1] === "run") {
+        return { status: 0, stdout: JSON.stringify({ address: "t5", name: "agy-abc123", turn: 0 }), stderr: "", error: null };
+      }
+      if (argv[0] === "hc" && argv[1] === "wait") {
+        return { status: 0, stdout: JSON.stringify({ ended: true, reason: "status", status: "blocked", turn: 0 }), stderr: "", error: null };
+      }
+      throw new Error(`unexpected: ${argv.join(" ")}`);
+    },
+  });
+
+  const res = await runPeer(
+    ["ask", "agy", "--task-file", "/t/a.md"],
+    { HC_TERMINAL_ID: "t1", HOME: "/Users/u" },
+    io,
+  );
+  assert.equal(res.status, "timeout");
+  assert.equal(res.childStatus, "blocked");
+  assert.equal(res.terminal, "t5");
+  assert.equal(files.has(pendingPath), false);
+});
+
+test("peer ask: hc run が失敗したら spawn-failed で pending を掃除する", async () => {
+  const pendingPath = "/Users/u/.config/herdr-app/data/peer/agy-abc123/pending";
+  const { io, files } = makeMockIo({
+    onRun(argv) {
+      if (argv[0] === "hc" && argv[1] === "get") {
+        return { status: 0, stdout: JSON.stringify({ address: "t1", labels: {} }), stderr: "", error: null };
+      }
+      if (argv[0] === "hc" && argv[1] === "run") {
+        return { status: 1, stdout: "", stderr: "name already exists", error: null };
+      }
+      throw new Error(`unexpected: ${argv.join(" ")}`);
+    },
+  });
+
+  const res = await runPeer(
+    ["ask", "agy", "--task-file", "/t/a.md"],
+    { HC_TERMINAL_ID: "t1", HOME: "/Users/u" },
+    io,
+  );
+  assert.equal(res.status, "spawn-failed");
+  assert.match(res.reason, /name already exists/);
+  assert.equal(files.has(pendingPath), false);
+});

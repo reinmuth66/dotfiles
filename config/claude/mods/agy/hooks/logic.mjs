@@ -28,7 +28,7 @@ const COMMON_RULES = [
   "",
   "---",
   "次の規則を必ず守ること。",
-  "- git の書き込み (add、commit、push、reset、checkout、switch、restore、rebase、merge、stash、clean、branch、tag、worktree) と gh は使わない。指示に commit するとあっても、commit は指揮役が行う。読むだけの git (status、diff、log) は使ってよい。git には -C や -c を付けない (拒否の規則に当たる)。",
+  "- git の書き込み (add、commit、push、reset、checkout、switch、restore、rebase、merge、stash、clean、branch、tag、worktree) と gh は使わない。指示に commit するとあっても、commit は頼んだ側が行う。読むだけの git (status、diff、log) は使ってよい。",
   "- 作業ディレクトリの外にファイルを書かない。",
 ];
 
@@ -97,23 +97,19 @@ export function modelFrom(delegation) {
   return { model: v };
 }
 
-// agy の sandbox は /nix を読めず、Nix のシェルもツールも起動できない。headless では sandbox の外で走らせる許可を聞けないので、
-// --dangerously-skip-permissions で許す。permissions.deny と git-hooks はそれでも効く (2026-11-25 に確かめた)
-// sandbox を有効のままにすると、どのコマンドも一度 sandbox で code 71 で失敗してから外で走り直すので、
-// agy-settings.json の enableTerminalSandbox: false で最初から外で走らせる (2026-11-30 に確かめた)
-export function buildArgv(prompt, settings, model) {
+// peer ask に渡す引数配列を組み立てる。新しい依頼は target: "agy"、SendMessage の続きは前の端末の名前。
+export function peerArgv({ taskFile, model, cwd, timeout = 1800, name, target = "agy" }) {
   return [
-    "agy",
-    "--output-format",
-    "json",
-    "--model",
-    model,
-    "--settings",
-    settings,
-    "--dangerously-skip-permissions",
-    "--print-timeout",
-    "25m",
-    `--print=${prompt}`,
+    "peer",
+    "ask",
+    target,
+    "--task-file",
+    taskFile,
+    ...(cwd ? ["--cwd", cwd] : []),
+    "--timeout",
+    String(timeout),
+    ...(model ? ["--model", model] : []),
+    ...(name ? ["--name", name] : []),
   ];
 }
 
@@ -126,30 +122,6 @@ export function gitHooksEnv(hooksDir) {
     GIT_CONFIG_KEY_1: "url.agy-push-blocked:.pushInsteadOf",
     GIT_CONFIG_VALUE_1: "",
   };
-}
-
-export function parseDenied(json, stderr) {
-  const out = [];
-  const add = (s) => {
-    if (!out.includes(s)) out.push(s);
-  };
-  if (json && typeof json === "object") {
-    if (typeof json.response === "string") {
-      const re = /Permission denied for command\(([\s\S]*?)\)\. Matches user-configured deny rule\./g;
-      for (const m of json.response.matchAll(re)) add(m[1]);
-    }
-    if (Array.isArray(json.denied_actions)) {
-      for (const a of json.denied_actions) {
-        if (a && typeof a === "object") add(`${a.action}: ${a.display_name}`);
-      }
-    }
-  }
-  const hasDeniedActions = json && typeof json === "object" && Array.isArray(json.denied_actions) && json.denied_actions.length > 0;
-  if (!hasDeniedActions && typeof stderr === "string") {
-    const line = stderr.split("\n").find((l) => l.includes("jetski: no output produced"));
-    if (line) add(`stderr の知らせ: ${line.trim()}`);
-  }
-  return out;
 }
 
 export function refsSnapshot(head, forEachRef) {
@@ -232,47 +204,68 @@ export function transcriptPath(home, conversationId) {
   return `${home}/.gemini/antigravity-cli/brain/${conversationId}/.system_generated/logs/transcript.jsonl`;
 }
 
-export function parseResult(stdout, stderr, code, signal) {
-  const base = { digest: "", conversationId: null, tokens: null, denied: [], refsChanged: [], outsideWrites: [], treeChanged: [], role: "implement", detail: "" };
-  if (signal) return { ...base, status: "killed", detail: `シグナル ${signal} で終了` };
-  if (!stdout || stdout.trim() === "") {
-    return { ...base, status: "empty", detail: (stderr ?? "").slice(-2000) };
+// peer ask の出力に再利用できる生きている子端末があるか。子が終了 (exit) していれば false
+export function isLiveTerminal(json) {
+  if (!json || typeof json !== "object" || Array.isArray(json)) return false;
+  if (json.childStatus === "exit") return false;
+  return typeof json.terminal === "string" && json.terminal !== "";
+}
+
+// peer ask の JSON 出力を agy:worker の結果の形に写す
+export function fromPeer(json, home) {
+  const base = {
+    digest: "",
+    terminal: null,
+    conversationId: null,
+    transcriptPath: null,
+    refsChanged: [],
+    outsideWrites: [],
+    treeChanged: [],
+    role: "implement",
+    detail: "",
+  };
+  if (!json || typeof json !== "object" || Array.isArray(json)) {
+    return { ...base, status: "invalid-output", detail: "peer の出力が不正" };
   }
-  let json;
-  try {
-    json = JSON.parse(stdout);
-  } catch {
-    return { ...base, status: "invalid-output", detail: (stderr ?? "").slice(-2000) };
-  }
-  if (!json || typeof json !== "object") {
-    return { ...base, status: "invalid-output", detail: (stderr ?? "").slice(-2000) };
-  }
-  const usage = json.usage;
+  const digest = typeof json.text === "string" ? json.text : "";
+  const reason = typeof json.reason === "string" ? json.reason : "";
+  const conversationId = typeof json.conversationId === "string" && json.conversationId ? json.conversationId : null;
+  const terminal = (typeof json.name === "string" && json.name) || (typeof json.terminal === "string" && json.terminal) || null;
+  const transcript =
+    (typeof json.transcriptPath === "string" && json.transcriptPath) ||
+    (conversationId && home ? transcriptPath(home, conversationId) : null);
+
   const r = {
     ...base,
-    digest: typeof json.response === "string" ? json.response : "",
-    conversationId: typeof json.conversation_id === "string" ? json.conversation_id : null,
-    tokens: usage && typeof usage === "object" ? { input: usage.input_tokens ?? 0, output: usage.output_tokens ?? 0 } : null,
-    denied: parseDenied(json, stderr ?? ""),
+    digest,
+    terminal,
+    conversationId,
+    transcriptPath: transcript,
   };
-  const error = typeof json.error === "string" ? json.error : "";
+
+  if (/quota reached/i.test(reason) || (json.status !== "ok" && /quota reached/i.test(digest))) {
+    return { ...r, status: "quota", detail: reason || digest };
+  }
+  if (/authentication/i.test(reason) || (json.status !== "ok" && /authentication/i.test(digest))) {
+    return { ...r, status: "auth", detail: reason || digest };
+  }
+
   switch (json.status) {
-    case "SUCCESS":
+    case "ok":
       return { ...r, status: "ok" };
-    case "CANCELED":
-    case "INTERRUPTED":
-      return { ...r, status: "canceled", detail: error };
-    case "ERROR":
-    case "INVALID": {
-      if (json.status === "ERROR" && /authentication/i.test(error)) return { ...r, status: "auth", detail: error };
-      // 利用枠が尽きたときも exit 3 で終わるので、時間切れより先に見る
-      if (/quota reached/i.test(error)) return { ...r, status: "quota", detail: error };
-      const timedOut =
-        json.finished_reason === "print_timeout" || /print timeout/i.test(error) || /"reason":"print_timeout"/.test(stderr ?? "") || code === 3;
-      return { ...r, status: timedOut && json.status === "ERROR" ? "timeout" : "error", detail: error };
-    }
+    case "canceled":
+      return { ...r, status: "canceled", detail: reason };
+    case "timeout":
+      return { ...r, status: "timeout", detail: reason };
+    case "no-herdr":
+      return { ...r, status: "no-herdr", detail: reason };
+    case "depth":
+    case "not-child":
+    case "spawn-failed":
+    case "error":
+      return { ...r, status: "error", detail: reason };
     default:
-      return { ...r, status: "error", detail: error || `不明な status: ${String(json.status)}` };
+      return { ...r, status: "error", detail: reason || `不明な status: ${String(json.status)}` };
   }
 }
 
@@ -285,12 +278,13 @@ export function formatReturn(r, home) {
   }
   const warn = [];
   if (r.status !== "ok") {
-    if (r.status !== "outside" && r.status !== "bad-model" && r.status !== "bad-role") {
+    if (r.status !== "outside" && r.status !== "bad-model" && r.status !== "bad-role" && r.status !== "no-herdr") {
       warn.push("ファイルが途中まで変わっている可能性がある。git status を確かめる");
     }
     if (r.detail) warn.push(r.detail);
+    if (r.status === "no-herdr") warn.push("herdr の外では agy:worker を使えない。Claude の実装役に戻す");
     if (r.status === "quota") warn.push("agy の利用枠が尽きた。このあとのタスクも Claude の実装役に回す");
-    if (r.status === "auth") warn.push("agy を対話で起動してログインし直す (headless の実行はブラウザを開いて 60 秒待つ)");
+    if (r.status === "auth") warn.push("agy を対話で起動してログインし直す");
   }
   if (r.refsChanged.length > 0) {
     warn.push("警告: agy が git の ref か index を変えた。指示に反する。git log、git reflog、git diff --cached を確かめ、戻すかを利用者に聞く");
@@ -302,12 +296,12 @@ export function formatReturn(r, home) {
     warn.push("警告: 確認役の agy が作業ツリーのファイルを変えた。読むだけの指示に反する。git status と git diff を確かめ、戻すかを利用者に聞く");
   }
   const join = (a) => (a.length > 0 ? a.join(" / ") : "-");
+  const transcript = r.transcriptPath ?? (r.conversationId ? transcriptPath(home, r.conversationId) : null);
   const meta = [
     `status: ${r.status}`,
+    `terminal: ${r.terminal ?? "-"}`,
     `conversation: ${r.conversationId ?? "-"}`,
-    `transcript: ${r.conversationId ? transcriptPath(home, r.conversationId) : "-"}`,
-    `gemini_tokens: ${r.tokens ? `${r.tokens.input} / ${r.tokens.output}` : "-"}`,
-    `denied: ${join(r.denied)}`,
+    `transcript: ${transcript ?? "-"}`,
     `refs_changed: ${join(r.refsChanged)}`,
     `outside_writes: ${join(r.outsideWrites)}`,
     ...(r.role === "review"

@@ -36,6 +36,13 @@ let
     # バッファ (約 33K) を引いた実効の発火位置が 500K になるようにする (agy と統一)
     autoCompactWindow = 533000;
     hooks = {
+      # 子端末の git 書き込みなどを止める (単独起動時は何もしない)
+      PreToolUse = [
+        {
+          matcher = "Bash|Write|Edit|MultiEdit|NotebookEdit";
+          hooks = [ peerGuardHook ];
+        }
+      ];
       # herdr の中では、行動、編集、サブエージェントを herdr-app の data/ に書き出す (外では何もしない)
       PostToolUse = [
         {
@@ -43,6 +50,8 @@ let
           hooks = [ herdrRecordHook ];
         }
       ];
+      # peer の子端末として動いているとき、turn の終わりを親に返す
+      Stop = [ { hooks = [ peerStopHook ]; } ];
       SubagentStart = [ { hooks = [ herdrRecordHook ]; } ];
       SubagentStop = [ { hooks = [ herdrRecordHook ]; } ];
       SessionStart = [
@@ -62,6 +71,14 @@ let
   herdrRecordHook = {
     type = "command";
     command = "${pkgs.nodejs}/bin/node ${claudeDir}/hooks/herdr-record.mjs";
+  };
+  peerStopHook = {
+    type = "command";
+    command = "${pkgs.nodejs}/bin/node ${claudeDir}/peer/stop.mjs";
+  };
+  peerGuardHook = {
+    type = "command";
+    command = "${pkgs.nodejs}/bin/node ${claudeDir}/peer/guard.mjs";
   };
   settingsFile = (pkgs.formats.json { }).generate "claude-settings.json" settings;
 in
@@ -104,6 +121,12 @@ in
     fi
   '';
 
+  home.packages = [
+    (pkgs.writeShellScriptBin "peer" ''
+      exec ${pkgs.nodejs}/bin/node "$HOME/.claude/peer/peer.mjs" "$@"
+    '')
+  ];
+
   # dotfiles の実体を直接指すので、編集すれば switch しなくても反映される
   home.file = {
     # Claude 専用の部分。共通の部分 (config/agents/AGENTS.md) は先頭の @ で読み込む
@@ -113,6 +136,7 @@ in
       config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/statusline.sh";
     ".claude/hooks/herdr-record.mjs".source =
       config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/hooks/herdr-record.mjs";
+    ".claude/peer".source = config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/peer";
     # Claude Code はこのフォルダを見張るので、テーマの編集は開いているセッションにも効く
     ".claude/themes".source = config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/themes";
     # mod は CLAUDE_CODE_PLUGIN_DIRS (上の settings.env) で読み込ませる

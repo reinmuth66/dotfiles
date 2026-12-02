@@ -1,20 +1,19 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   AGY_RULES,
   REVIEW_RULES,
   DEFAULT_MODEL,
-  buildArgv,
   buildPrompt,
   formatReturn,
+  fromPeer,
   gitHooksEnv,
   isAllowedDir,
+  isLiveTerminal,
   modelFrom,
   outsideWrites,
-  parseDenied,
+  peerArgv,
   resolvePath,
-  parseResult,
   parseWorktrees,
   refsChanged,
   refsSnapshot,
@@ -25,8 +24,6 @@ import {
   treeSnapshot,
   workDirFrom,
 } from "./logic.mjs";
-
-const fx = (name) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
 
 test("workDirFrom: 指示の行を取り、なければ cwd", () => {
   assert.equal(workDirFrom("計画: x\n作業ディレクトリ: /r/wt  \n", "/r"), "/r/wt");
@@ -61,22 +58,19 @@ test("modelFrom: 指示の行を取り、なければ hydrogen の medium、不�
   assert.ok("error" in modelFrom("モデル: x; rm -rf /"));
   assert.ok("error" in modelFrom("モデル: Gemini 4"));
 });
-test("buildArgv: auto でモデルを明示し、プロンプトは --print= の 1 つの引数", () => {
-  const argv = buildArgv("a --output-format b", "/s.json", "gemini-4-hydrogen-high");
-  assert.equal(argv.at(-1), "--print=a --output-format b");
-  assert.deepEqual(argv.slice(0, 10), [
-    "agy",
-    "--output-format",
-    "json",
-    "--model",
-    "gemini-4-hydrogen-high",
-    "--settings",
-    "/s.json",
-    "--dangerously-skip-permissions",
-    "--print-timeout",
-    "25m",
-  ]);
-  assert.ok(!argv.includes("--mode"));
+test("peerArgv: 新しい依頼は agy へ、続きは前の端末の名前へ渡す", () => {
+  assert.deepEqual(
+    peerArgv({ taskFile: "/tmp/t.md", model: "gemini-4-hydrogen-high", cwd: "/r", timeout: 1800, target: "agy" }),
+    ["peer", "ask", "agy", "--task-file", "/tmp/t.md", "--cwd", "/r", "--timeout", "1800", "--model", "gemini-4-hydrogen-high"],
+  );
+  assert.deepEqual(
+    peerArgv({ taskFile: "/tmp/t.md", model: "gemini-4-hydrogen-medium", cwd: "/r", timeout: 1800, name: "agy-abc", target: "agy" }),
+    ["peer", "ask", "agy", "--task-file", "/tmp/t.md", "--cwd", "/r", "--timeout", "1800", "--model", "gemini-4-hydrogen-medium", "--name", "agy-abc"],
+  );
+  assert.deepEqual(
+    peerArgv({ taskFile: "/tmp/t2.md", cwd: "/r", timeout: 1800, target: "agy-abc" }),
+    ["peer", "ask", "agy-abc", "--task-file", "/tmp/t2.md", "--cwd", "/r", "--timeout", "1800"],
+  );
 });
 test("gitHooksEnv: core.hooksPath と push 無効化を環境で向ける", () => {
   assert.deepEqual(gitHooksEnv("/m/git-hooks"), {
@@ -102,8 +96,8 @@ test("refsChanged: 増えた、消えた、変わった ref と INDEX (利用者
 test("outsideWrites: transcript の書き込みのうち作業ディレクトリの外", () => {
   const line = (name, args) => JSON.stringify({ step_index: 1, tool_calls: [{ name, args }] });
   const t = [
-    line("write_file", { Path: JSON.stringify("/r/a.txt"), Content: "\"x\"" }),
-    line("write_file", { Path: JSON.stringify("/tmp/outside.txt"), Content: "\"x\"" }),
+    line("write_file", { Path: JSON.stringify("/r/a.txt"), Content: '"x"' }),
+    line("write_file", { Path: JSON.stringify("/tmp/outside.txt"), Content: '"x"' }),
     line("read_file", { Path: JSON.stringify("/etc/hosts") }),
     line("replace_file_content", { TargetFile: "/r-evil/b" }),
     "not json",
@@ -115,66 +109,115 @@ test("outsideWrites: transcript の書き込みのうち作業ディレクトリ
 test("buildPrompt: 規則を最後に足し、commit の禁止と Status の行を含む (Review Focus 2)", () => {
   const p = buildPrompt("やること");
   assert.ok(p.startsWith("やること") && p.endsWith(AGY_RULES));
-  assert.match(AGY_RULES, /commit/);
+  assert.match(AGY_RULES, /commit は頼んだ側が行う/);
+  assert.doesNotMatch(AGY_RULES, /git には -C や -c/);
   assert.match(AGY_RULES, /Status: DONE \| DONE_WITH_CONCERNS \| BLOCKED \| NEEDS_CONTEXT/);
   assert.match(AGY_RULES, /作業ディレクトリの外/);
 });
-test("parseDenied: deny に当たったものと、聞けずに拒まれたもの (Review Focus 3)", () => {
-  const d = parseDenied(JSON.parse(fx("denied.json")), fx("denied.stderr"));
-  assert.ok(d.includes("git add hello.txt"));
-  assert.ok(d.some((c) => c.startsWith("git commit")));
-  assert.equal(new Set(d).size, d.length);
-  const s = parseDenied(JSON.parse(fx("soft-denied.json")), fx("soft-denied.stderr"));
-  assert.ok(s.includes("command: Bash"));
-  assert.ok(parseDenied(null, "jetski: no output produced — x").some((c) => c.startsWith("stderr の知らせ: jetski")));
-  assert.deepEqual(parseDenied({ response: "ok", denied_actions: [] }, ""), []);
-  assert.deepEqual(parseDenied(null, ""), []);
-  const multi = parseDenied({ response: 'Permission denied for command(git commit -m "a\n\nb"). Matches user-configured deny rule.\nPermission denied for command(git push). Matches user-configured deny rule.' }, "");
-  assert.deepEqual(multi, ['git commit -m "a\n\nb"', "git push"]);
+test("isLiveTerminal: terminal があり childStatus が exit でなければ true", () => {
+  assert.equal(isLiveTerminal({ terminal: "t-1", childStatus: "idle" }), true);
+  assert.equal(isLiveTerminal({ terminal: "t-1", childStatus: "working" }), true);
+  assert.equal(isLiveTerminal({ terminal: "t-1", childStatus: null }), true);
+  assert.equal(isLiveTerminal({ terminal: "t-1", childStatus: "exit" }), false);
+  assert.equal(isLiveTerminal({ terminal: "", childStatus: "idle" }), false);
+  assert.equal(isLiveTerminal({ terminal: null, childStatus: "idle" }), false);
+  assert.equal(isLiveTerminal(null), false);
 });
-test("parseResult: fixtures の各種類", () => {
-  const ok = parseResult(fx("ok.json"), fx("ok.stderr"), 0, null);
+test("fromPeer: peer の各 status を写す", () => {
+  const ok = fromPeer(
+    {
+      status: "ok",
+      terminal: "t-1",
+      name: "agy-abc",
+      text: "Status: DONE\n完了した",
+      reason: "NO_TOOL_CALL",
+      conversationId: "c1",
+      transcriptPath: "/h/.gemini/antigravity-cli/brain/c1/.system_generated/logs/transcript_full.jsonl",
+      childStatus: "idle",
+    },
+    "/h",
+  );
   assert.equal(ok.status, "ok");
-  assert.equal(ok.digest, JSON.parse(fx("ok.json")).response);
-  assert.equal(ok.conversationId, "5b1aa3b1-6c0c-4faa-a479-35529faa3d8c");
-  assert.deepEqual(ok.tokens, { input: 42934, output: 3983 });
+  assert.equal(ok.digest, "Status: DONE\n完了した");
+  assert.equal(ok.terminal, "agy-abc");
+  assert.equal(ok.conversationId, "c1");
+  assert.equal(ok.transcriptPath, "/h/.gemini/antigravity-cli/brain/c1/.system_generated/logs/transcript_full.jsonl");
+  assert.equal(ok.detail, "");
   assert.deepEqual(ok.refsChanged, []);
   assert.deepEqual(ok.outsideWrites, []);
-  assert.deepEqual(ok.denied, []);
-  const den = parseResult(fx("denied.json"), fx("denied.stderr"), 0, null);
-  assert.equal(den.status, "ok");
-  assert.ok(den.denied.length > 0);
-  const soft = parseResult(fx("soft-denied.json"), fx("soft-denied.stderr"), 0, null);
-  assert.equal(soft.status, "ok");
-  assert.ok(soft.denied.length > 0);
-  assert.equal(parseResult(fx("auth.json"), "", 1, null).status, "auth");
-  const to = parseResult(fx("timeout.json"), fx("timeout.stderr"), 3, null);
+  assert.deepEqual(ok.treeChanged, []);
+
+  assert.equal(fromPeer({ status: "canceled", name: "agy-1", reason: "USER_CANCELED" }, "/h").status, "canceled");
+  const to = fromPeer({ status: "timeout", name: "agy-1", reason: "待ち時間の上限を超えた" }, "/h");
   assert.equal(to.status, "timeout");
-  assert.equal(to.conversationId, "f73768ca-d6b9-4083-95f9-45a21ddf0d28");
+  assert.equal(to.detail, "待ち時間の上限を超えた");
+
+  const nh = fromPeer({ status: "no-herdr", reason: "HC_TERMINAL_ID が無い" }, "/h");
+  assert.equal(nh.status, "no-herdr");
+  assert.equal(nh.detail, "HC_TERMINAL_ID が無い");
+
+  for (const st of ["depth", "not-child", "spawn-failed", "error"]) {
+    const r = fromPeer({ status: st, reason: `${st} の理由` }, "/h");
+    assert.equal(r.status, "error");
+    assert.equal(r.detail, `${st} の理由`);
+  }
 });
-test("parseResult: 利用枠が尽きたら exit 3 でも timeout でなく quota", () => {
-  const out = JSON.stringify({ status: "ERROR", error: "Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 160h21m23s." });
-  const r = parseResult(out, "", 3, null);
-  assert.equal(r.status, "quota");
-  assert.match(r.detail, /Resets in/);
-  assert.match(formatReturn(r, "/h"), /利用枠が尽きた/);
+test("fromPeer: quota reached と authentication を判定する", () => {
+  const q1 = fromPeer({ status: "error", reason: "Individual quota reached. Resets in 10h." }, "/h");
+  assert.equal(q1.status, "quota");
+  assert.match(q1.detail, /Resets in/);
+  assert.match(formatReturn(q1, "/h"), /利用枠が尽きた/);
+
+  const q2 = fromPeer({ status: "error", text: "Individual quota reached." }, "/h");
+  assert.equal(q2.status, "quota");
+
+  // 正常な応答本文に quota reached の語が含まれても quota に誤判定しない
+  const qOk = fromPeer({ status: "ok", text: "quota reached の判定を追加した" }, "/h");
+  assert.equal(qOk.status, "ok");
+
+  const a1 = fromPeer({ status: "error", reason: "authentication failed" }, "/h");
+  assert.equal(a1.status, "auth");
+  assert.match(a1.detail, /authentication/);
+
+  const a2 = fromPeer({ status: "error", text: "Authentication required" }, "/h");
+  assert.equal(a2.status, "auth");
+
+  // 正常な応答本文に authentication の語が含まれても auth に誤判定しない
+  const normal = fromPeer({ status: "ok", text: "Added authentication middleware" }, "/h");
+  assert.equal(normal.status, "ok");
 });
-test("parseResult: JSON でない、空、シグナル (Review Focus 5)", () => {
-  assert.equal(parseResult("panic: x", "trace", 2, null).status, "invalid-output");
-  assert.match(parseResult("panic: x", "trace", 2, null).detail, /trace/);
-  assert.equal(parseResult("", "", 0, null).status, "empty");
-  assert.equal(parseResult("", "", null, "SIGTERM").status, "killed");
+test("fromPeer: transcriptPath が無ければ home と conversationId から補う、不正な入力は invalid-output", () => {
+  const r = fromPeer({ status: "ok", terminal: "t-1", text: "ok", conversationId: "c1" }, "/h");
+  assert.equal(r.terminal, "t-1");
+  assert.equal(r.transcriptPath, "/h/.gemini/antigravity-cli/brain/c1/.system_generated/logs/transcript.jsonl");
+  assert.equal(fromPeer(null, "/h").status, "invalid-output");
 });
-const R = (o) => ({ status: "ok", digest: "", conversationId: null, tokens: null, denied: [], refsChanged: [], outsideWrites: [], treeChanged: [], role: "implement", detail: "", ...o });
+const R = (o) => ({
+  status: "ok",
+  digest: "",
+  terminal: null,
+  conversationId: null,
+  transcriptPath: null,
+  refsChanged: [],
+  outsideWrites: [],
+  treeChanged: [],
+  role: "implement",
+  detail: "",
+  ...o,
+});
 test("transcriptPath", () => {
   assert.equal(transcriptPath("/h", "c1"), "/h/.gemini/antigravity-cli/brain/c1/.system_generated/logs/transcript.jsonl");
 });
-test("formatReturn: 形と切り詰め", () => {
-  const out = formatReturn(R({ digest: "x".repeat(9000), conversationId: "c1", tokens: { input: 10, output: 2 } }), "/h");
+test("formatReturn: 形と切り詰め、terminal の行を出し gemini_tokens と denied は出さない", () => {
+  const out = formatReturn(R({ digest: "x".repeat(9000), terminal: "agy-abc", conversationId: "c1" }), "/h");
   assert.match(out, /^===DIGEST===\n/);
   assert.match(out, /切り詰めた/);
-  assert.match(out, /status: ok\nconversation: c1\ntranscript: \/h\/\.gemini\/antigravity-cli\/brain\/c1\/\.system_generated\/logs\/transcript\.jsonl\ngemini_tokens: 10 \/ 2\ndenied: -\nrefs_changed: -\noutside_writes: -\nverify: git status と git diff を確かめ、完了条件のテストを走らせ、計画書の commit を行う/);
-  assert.match(formatReturn(R({ digest: "d", conversationId: "c", denied: ["git commit -m x", "npm test"] }), "/h"), /denied: git commit -m x \/ npm test/);
+  assert.match(
+    out,
+    /status: ok\nterminal: agy-abc\nconversation: c1\ntranscript: \/h\/\.gemini\/antigravity-cli\/brain\/c1\/\.system_generated\/logs\/transcript\.jsonl\nrefs_changed: -\noutside_writes: -\nverify: git status と git diff を確かめ、完了条件のテストを走らせ、計画書の commit を行う/,
+  );
+  assert.doesNotMatch(out, /gemini_tokens:/);
+  assert.doesNotMatch(out, /denied:/);
 });
 test("formatReturn: refs や外への書き込みがあれば、META の前に警告を書く (利用者の決定)", () => {
   const out = formatReturn(R({ digest: "d", refsChanged: ["refs/heads/main: a -> b"], outsideWrites: ["/tmp/x"] }), "/h");
@@ -185,7 +228,8 @@ test("formatReturn: refs や外への書き込みがあれば、META の前に�
 });
 test("formatReturn: 失敗では git status を促し、起動前の失敗には付けない (Review Focus 5)", () => {
   const auth = formatReturn(R({ status: "auth" }), "/h");
-  assert.match(auth, /agy を対話で起動してログイン/);
+  assert.match(auth, /agy を対話で起動してログインし直す/);
+  assert.doesNotMatch(auth, /headless/);
   assert.match(auth, /git status/);
   assert.match(formatReturn(R({ status: "spawn-failed", detail: "ENOENT" }), "/h"), /ENOENT/);
   const bad = formatReturn(R({ status: "bad-model", detail: "モデルの指定が不正: x" }), "/h");
@@ -196,6 +240,10 @@ test("formatReturn: 失敗では git status を促し、起動前の失敗には
   assert.match(outside, /status: outside/);
   assert.match(outside, /作業ディレクトリがセッションと worktree の外: \/tmp/);
   assert.doesNotMatch(outside, /ファイルが途中まで変わっている可能性がある/);
+  const noHerdr = formatReturn(R({ status: "no-herdr", detail: "HC_TERMINAL_ID が無い" }), "/h");
+  assert.match(noHerdr, /status: no-herdr/);
+  assert.match(noHerdr, /herdr の外では agy:worker を使えない。Claude の実装役に戻す/);
+  assert.doesNotMatch(noHerdr, /ファイルが途中まで変わっている可能性がある/);
 });
 
 test("roleFrom: 行が無ければ implement、review を読み、不正なら error", () => {
@@ -210,7 +258,7 @@ test("buildPrompt: review では確認役の規則に切り替わり、Status �
   assert.match(REVIEW_RULES, /読むだけ/);
   assert.match(REVIEW_RULES, /テストは走らせ直さない/);
   assert.match(REVIEW_RULES, /verdict/);
-  assert.match(REVIEW_RULES, /commit/);
+  assert.match(REVIEW_RULES, /commit は頼んだ側が行う/);
   assert.doesNotMatch(REVIEW_RULES, /Status: DONE/);
   assert.equal(buildPrompt("見て"), "見て" + AGY_RULES);
 });

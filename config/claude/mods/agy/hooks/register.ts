@@ -1,14 +1,15 @@
 import type { EngineInterface, Register } from 'claude-code'
 import {
-  buildArgv,
   buildPrompt,
   formatReturn,
+  fromPeer,
   gitHooksEnv,
   isAllowedDir,
+  isLiveTerminal,
   modelFrom,
   outsideWrites,
-  parseResult,
   parseWorktrees,
+  peerArgv,
   refsChanged,
   refsSnapshot,
   reportFileFrom,
@@ -20,11 +21,12 @@ import {
 } from './logic.mjs'
 
 // agy:worker サブエージェントを定義し、その要求をモデルに送らずに答える。
-// 委任の文を agy (Antigravity CLI) の headless 実行に回し、その digest を報告として返す。
+// 委任の文を peer ask 経由で herdr の子端末の agy (Antigravity CLI) に回し、その digest を報告として返す。
 
 const AGENT_TYPE = 'agy:worker'
 const HANDBACK = 'SubagentHandback'
 const READ_LIMIT = 4 * 1024 * 1024
+const PEER_TIMEOUT = 1800
 
 const DESCRIPTION =
   'superpowers の実装役 (直しを含む) と、利用者が agy に任せると言った作業にだけ使う。' +
@@ -51,16 +53,16 @@ async function delegationOf($: EngineInterface, agentId: string): Promise<string
 
 const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
-// agy の結果と同じ形で、agy を走らせなかったときの報告を作る
+// peer の結果と同じ形で、起動前や異常終了時の報告を作る
 const failure = (status: string, detail: string) => ({
   status,
   digest: '',
-  conversationId: null,
-  tokens: null,
-  denied: [],
-  refsChanged: [],
-  outsideWrites: [],
-  treeChanged: [],
+  terminal: null as string | null,
+  conversationId: null as string | null,
+  transcriptPath: null as string | null,
+  refsChanged: [] as string[],
+  outsideWrites: [] as string[],
+  treeChanged: [] as string[],
   role: 'implement',
   detail,
 })
@@ -110,14 +112,31 @@ async function readTranscript($: EngineInterface, file: string): Promise<string>
 const isAborted = (signal: AbortSignal, err: unknown): boolean =>
   signal.aborted || (err instanceof Error && (err.name === 'AbortError' || /\baborted\b/.test(err.message)))
 
-// 委任を agy に回し、報告を返す。止められたら null を返す
-async function runAgy($: EngineInterface, delegation: string, signal: AbortSignal): Promise<string | null> {
+// 依頼ファイルの連番
+let taskSeq = 0
+
+// agentId ごとに起動した子端末の名前。SendMessage の続きの依頼で再利用するため agent.report では消さない
+const terminalOf = new Map<string, string>()
+
+// 委任を peer ask 経由で agy に回し、報告を返す。止められたら子を割り込んで null を返す
+async function runAgy($: EngineInterface, agentId: string, delegation: string, signal: AbortSignal): Promise<string | null> {
   let home = ''
+  let targetName: string | undefined
+  const interrupt = async () => {
+    if (targetName) {
+      await $.process.run(['hc', 'interrupt', targetName]).catch(() => {})
+    }
+  }
   try {
     const cwd = await $.session.cwd()
     const cwdReal = await $.process.run(['/bin/realpath', cwd])
     const sessionCwd = cwdReal.exitCode === 0 ? cwdReal.stdout.trim() : cwd
     home = (await $.process.run(['/usr/bin/printenv', 'HOME'])).stdout.trim()
+
+    const hcTerminalId = (await $.process.run(['/usr/bin/printenv', 'HC_TERMINAL_ID'])).stdout.trim()
+    if (!hcTerminalId) {
+      return formatReturn(failure('no-herdr', 'HC_TERMINAL_ID が無い'), home)
+    }
 
     const real = await $.process.run(['/bin/realpath', workDirFrom(delegation, sessionCwd)])
     if (real.exitCode !== 0) {
@@ -139,21 +158,46 @@ async function runAgy($: EngineInterface, delegation: string, signal: AbortSigna
     const role = picked.role ?? 'implement'
     const reportFile = reportFileFrom(delegation, workDir)
 
-    const settings = `${$.plugin.root}/agy-settings.json`
     const hooksDir = `${$.plugin.root}/git-hooks`
     const before = await snapshot($, workDir)
     const treeBefore = role === 'review' ? await treeEntries($, workDir) : ''
 
+    const tmpRaw = (await $.process.run(['/usr/bin/printenv', 'TMPDIR'])).stdout.trim() || '/tmp'
+    const tmpDir = tmpRaw.replace(/\/+$/, '')
+    const seq = ++taskSeq
+    const safeId = agentId.replace(/[^a-zA-Z0-9._-]/g, '_')
+    const taskFile = `${tmpDir}/peer-tasks/${safeId}-${seq}.md`
+    await $.fs.write(taskFile, buildPrompt(delegation, role))
+
+    const existingTerminal = terminalOf.get(agentId)
+    const newName = existingTerminal ? undefined : `agy-${safeId.slice(-6)}-${seq}`
+    targetName = existingTerminal ?? newName
+
+    const env: Record<string, string> = {
+      ...gitHooksEnv(hooksDir),
+      ...(role === 'review' ? { PEER_ROLE: 'review', ...(reportFile ? { PEER_REPORT: reportFile } : {}) } : {}),
+    }
+
     const child = $.process.spawn({
-      argv: buildArgv(buildPrompt(delegation, role), settings, chosen.model ?? ''),
+      argv: peerArgv({
+        taskFile,
+        model: existingTerminal ? undefined : chosen.model,
+        cwd: workDir,
+        timeout: PEER_TIMEOUT,
+        name: newName,
+        target: existingTerminal ?? 'agy',
+      }),
       cwd: workDir,
-      env: gitHooksEnv(hooksDir),
+      env,
     })
     let step
     try {
       step = await child.next()
     } catch (err) {
-      if (isAborted(signal, err)) return null
+      if (isAborted(signal, err)) {
+        await interrupt()
+        return null
+      }
       return formatReturn(failure('spawn-failed', errorText(err)), home)
     }
     let stdout = ''
@@ -163,11 +207,45 @@ async function runAgy($: EngineInterface, delegation: string, signal: AbortSigna
       else stderr += step.value.text
       step = await child.next()
     }
-    if (signal.aborted) return null
-    const { code, signal: killedBy } = step.value
+    if (signal.aborted) {
+      await interrupt()
+      return null
+    }
+    const { signal: killedBy } = step.value
 
-    // logic.mjs の推論では空の配列が never[] になるので、ここで型を付け直す
-    const r = { ...parseResult(stdout, stderr, code, killedBy), refsChanged: [] as string[], outsideWrites: [] as string[], treeChanged: [] as string[], role }
+    let r
+    let hasLiveTerminal = false
+    if (killedBy) {
+      r = { ...failure('killed', `シグナル ${killedBy} で終了`), terminal: targetName ?? null, role }
+    } else if (stdout.trim() === '') {
+      r = { ...failure('empty', stderr.slice(-2000)), terminal: targetName ?? null, role }
+    } else {
+      let parsed: unknown = null
+      try {
+        parsed = JSON.parse(stdout)
+      } catch {
+        parsed = null
+      }
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        hasLiveTerminal = isLiveTerminal(parsed)
+        // logic.mjs の推論では空の配列が never[] になるので、ここで型を付け直す
+        r = {
+          ...fromPeer(parsed, home),
+          refsChanged: [] as string[],
+          outsideWrites: [] as string[],
+          treeChanged: [] as string[],
+          role,
+        }
+      } else {
+        r = { ...failure('invalid-output', stderr.slice(-2000)), terminal: targetName ?? null, role }
+      }
+    }
+    if (hasLiveTerminal && r.terminal) {
+      terminalOf.set(agentId, r.terminal)
+    } else {
+      terminalOf.delete(agentId)
+    }
+
     // 比べられなくても agy の結果は捨てない
     try {
       r.refsChanged = refsChanged(before, await snapshot($, workDir))
@@ -181,21 +259,25 @@ async function runAgy($: EngineInterface, delegation: string, signal: AbortSigna
         r.treeChanged = [`比べられなかった: ${errorText(err)}`]
       }
     }
-    if (r.conversationId) {
+    const tPath = r.transcriptPath ?? (r.conversationId ? transcriptPath(home, r.conversationId) : null)
+    if (tPath) {
       try {
-        r.outsideWrites = outsideWrites(await readTranscript($, transcriptPath(home, r.conversationId)), workDir)
+        r.outsideWrites = outsideWrites(await readTranscript($, tPath), workDir)
       } catch (err) {
         r.outsideWrites = [`transcript を読めなかった: ${errorText(err)}`]
       }
     }
     return formatReturn(r, home)
   } catch (err) {
-    if (isAborted(signal, err)) return null
+    if (isAborted(signal, err)) {
+      await interrupt()
+      return null
+    }
     return formatReturn(failure('spawn-failed', errorText(err)), home)
   }
 }
 
-// mod が持つ状態は agentId ごとのこの 2 つだけ。agent が終わったら消す
+// mod が持つ状態。modeOf と reports は agent が終わったら消す (terminalOf は続きの依頼のために残す)
 // agy:worker の起動時の親の権限モード。hand-back ツールは auto mode のときだけある
 const modeOf = new Map<string, string | undefined>()
 // 1 回目の step で作った報告。2 回目の step が来ても agy を走らせ直さない
@@ -235,7 +317,7 @@ export const register: Register = (on) => {
     let message = reports.get(e.agentId)
     const first = message === undefined
     if (message === undefined) {
-      const report = await runAgy($, await delegationOf($, e.agentId), next.signal)
+      const report = await runAgy($, e.agentId, await delegationOf($, e.agentId), next.signal)
       if (report === null) {
         return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: null, usage: null }
       }

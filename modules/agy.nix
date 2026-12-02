@@ -13,8 +13,18 @@ let
 
   # agy 自身が書き込むキー (model、trustedWorkspaces など) を残すため、Nix で決めるキーだけを書く
   settings = {
-    # sandbox は /nix を読めず、ログインシェル (Nix の zsh) すら起動できないので切る
-    enableTerminalSandbox = false;
+    permissions.allow = [
+      # MCP の確認は hook では消せないため設定で許可する
+      "mcp(*)"
+      # Auto mode は terminal sandbox を必ず使う (enableTerminalSandbox = false は効かない)。
+      # sandbox は既定で /nix と ~/.config を読めず、ログインシェル (Nix の zsh)、git、nix が起動できないので、読み取りだけ許す。
+      # nix daemon の socket は許せないので、nix shell などは一度失敗してから sandbox の外で走り直す
+      "read_file(/nix)"
+      "read_file(/etc/profiles)"
+      "read_file(/run/current-system)"
+      "read_file(${config.home.homeDirectory}/.config/git)"
+      "read_file(${config.home.homeDirectory}/.config/nix)"
+    ];
     statusLine = {
       type = "command";
       command = "~/.gemini/antigravity-cli/statusline.sh";
@@ -27,6 +37,14 @@ let
     type = "command";
     command = "${pkgs.nodejs}/bin/node ${config.home.homeDirectory}/.claude/hooks/herdr-record.mjs";
   };
+  peerStopHook = {
+    type = "command";
+    command = "${pkgs.nodejs}/bin/node ${config.home.homeDirectory}/.claude/peer/stop.mjs";
+  };
+  peerGuardHook = {
+    type = "command";
+    command = "${pkgs.nodejs}/bin/node ${config.home.homeDirectory}/.claude/peer/guard.mjs";
+  };
   hooks = {
     herdr-record = {
       SessionStart = [ herdrRecordHook ];
@@ -34,6 +52,15 @@ let
         {
           matcher = "*";
           hooks = [ herdrRecordHook ];
+        }
+      ];
+    };
+    peer = {
+      Stop = [ peerStopHook ];
+      PreToolUse = [
+        {
+          matcher = "*";
+          hooks = [ peerGuardHook ];
         }
       ];
     };
@@ -65,7 +92,7 @@ in
     run mkdir -p "${agyDir}"
     if [ -f "$SETTINGS_FILE" ]; then
       TEMP_FILE="$(mktemp "${agyDir}/.settings.json.XXXXXX")"
-      if ! ${jq} -s '.[0] * .[1]' "$SETTINGS_FILE" ${settingsFile} > "$TEMP_FILE"; then
+      if ! ${jq} -s '.[0] as $old | .[1] as $new | ($old * $new) | .permissions.allow = ((($old.permissions.allow // []) + ($new.permissions.allow // [])) | unique)' "$SETTINGS_FILE" ${settingsFile} > "$TEMP_FILE"; then
         rm -f "$TEMP_FILE"
         echo "agy settings.json のマージに失敗した" >&2
         exit 1
