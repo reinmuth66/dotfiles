@@ -22,6 +22,12 @@ const ICON_FOLDER = "\u{f07b}";
 const ICON_MACHINE = "\u{f233}";
 const ROW_H = 32;
 const MAX_LIST_H = 320;
+const KEY_CONTEXT = "SpacePicker";
+const ACTION_COMPLETE = "space-picker-complete";
+
+// Tab は on_key_down より先に入力欄や窓の action (次の要素へ focus を移す) に取られ、窓が固まる。
+// この窓の文脈で Tab を自前の action に結び、そちらを先に効かせる。keymap はアプリ全体のものなので 1 回だけ足す
+let tabBound = false;
 
 export default class SpacePicker extends View {
   init(_props, cx) {
@@ -58,6 +64,10 @@ export default class SpacePicker extends View {
 
     if (checking()) return;
 
+    if (!tabBound) {
+      cx.bind_keys([{ keystroke: "tab", action: ACTION_COMPLETE, context: KEY_CONTEXT }]);
+      tabBound = true;
+    }
     cx.timer.after(600, () => this.input.focus());
     this.syncForInput(cx);
     this.loadInitial(cx);
@@ -259,15 +269,26 @@ export default class SpacePicker extends View {
     cx.notify();
   }
 
+  // Tab: 選んだ候補で入力欄を埋める
+  complete(cx) {
+    if (this.at === null) return;
+    this.pickRow(this.rows()[this.at], cx);
+  }
+
+  // Enter: 選んだ候補があればそのフォルダを、無ければ入力欄のフォルダを space で開く。
+  // コンピューターの候補 (`名前:`) はフォルダではないので、入力欄を埋めるだけにする
   submit(cx) {
-    const rows = this.rows();
-    if (this.at !== null && rows[this.at]) {
-      this.pickRow(rows[this.at], cx);
+    const row = this.at !== null ? this.rows()[this.at] : null;
+    if (row?.kind === "machine") {
+      this.pickRow(row, cx);
       return;
     }
+    this.open(row ? row.value : this.text, cx);
+  }
 
+  open(text, cx) {
     if (this.submitting || this.machineLoading) return;
-    const parsed = parseInput(this.text, this.machines);
+    const parsed = parseInput(text, this.machines);
     const raw = parsed.rest.trim();
     const machine = parsed.machine;
     const targetHome = this.curHome;
@@ -374,7 +395,9 @@ export default class SpacePicker extends View {
 
     return v_flex()
       .id("space-picker")
+      .key_context(KEY_CONTEXT)
       .track_focus(this.handle)
+      .on_action(ACTION_COMPLETE, (_e, cx) => this.complete(cx))
       .w_full()
       .min_h(0)
       .p(18)

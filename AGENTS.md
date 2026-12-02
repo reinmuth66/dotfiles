@@ -81,7 +81,7 @@ GitHub Actions のアクションは commit SHA で固定し、タグをコメ�
   - terminal-browser も普通の pane で起動する。herdr の中では `terminal-browser ls` と `action` が引き継いだ Ghostty の変数を見て失敗する (terminal-browser の herdr 用の判定は別の製品向け) ので、`herdr-browser-action` (引数は `terminal-browser action` と同じ) を使う。herdr のターミナルと同じ tty で動く terminal-browser を探すので、herdr の中で 1 つだけ動かす
   - mod の名前は、herdr の同梱の mod (`~/.config/herdr-app/installed.json` にある `agents`、`spaces`、`files`、`tabs` など) と被らないようにする。被ると herdr は同梱の方を残し、自分の mod を `<名前>-edited` に退かす
   - 帯の space の枠 (`space-list` の mod) とエージェントの状態の枠 (`agent-list` の mod) は focus を受けない。移動は global のキーから `space-list.<命令>` (tab と space、並べ替え) と `agent-list.<命令>` (エージェント、見出し、状態ごとに一番古いものへ飛ぶ `jump-<状態>`) で受ける
-  - `space-picker` mod: `cmd-n` で開く、space を作る窓 (`cmd-p` と同じく上に出し、周りを暗くしない)。候補は space の履歴 (`data/space-picker/history.json`、コンピューターごと) だけ。`/` か `~` で始まる入力はフォルダを 1 段ずつたどる。先頭の `名前:` で別のコンピューター。tree の一番上は space のフォルダ (git の中ならリポジトリ) で、枠の cd では動かない
+  - `space-picker` mod: `cmd-n` で開く、space を作る窓 (`cmd-p` と同じく上に出し、周りを暗くしない)。候補は space の履歴 (`data/space-picker/history.json`、コンピューターごと) だけ。`/` か `~` で始まる入力はフォルダを 1 段ずつたどる。先頭の `名前:` で別のコンピューター。Tab は選んだ候補で入力欄を埋め、Enter は選んだ候補 (無ければ入力欄) のフォルダを開く。Tab は窓の文脈 `SpacePicker` で自前の action に結ぶ (`on_key_down` では入力欄や窓の action に先を越される)。tree の一番上は space のフォルダ (git の中ならリポジトリ) で、枠の cd では動かない
   - `keys.json` の global のキーは、`cmd` を含むか F キーにする (AeroSpace は `cmd` を含まないキーだけを使うので被らない)。`keys.test.js` が確かめる
   - mod のフォルダは dotfiles への out-of-store のリンク。中のファイルの編集はレイアウトを読み直せば効く (`layout.switch` で別のレイアウトへ移ってから戻す)。新しい mod や新しくリンクするファイルは switch が要る
 - `gh-dash.nix`: Issue の一覧で `C` が `herdr-issue-task` (Issue を herdr の新しいタブの Claude Code に渡す)。組み込みの `C` (checkout) は上書きしている
