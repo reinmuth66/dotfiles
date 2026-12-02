@@ -11,8 +11,9 @@ import { RESIZE_KEY, headerFor, isAgentPane, isResizeTarget } from "./logic.js";
 const FONT = "Moralerspace Neon HW";
 // 端末と同じ大きさ (settings.json の font_size)
 const TEXT = 13;
-// 記号の中心の位置を space の行と同じにする (輪の箱は space の記号の枠より広いので、その差の半分だけ左に寄せる)
-const PAD_LEFT = METRICS.padLeft - (METRICS.ring - cells(METRICS.slotCells)) / 2;
+// 記号の中心の位置を space の行と同じにする (輪の箱は space の記号の枠より広いので、その差の半分だけ左に寄せる)。
+// 整数 px に丸めて、輪の描画がサブピクセルにずれてガタつかないようにする
+const PAD_LEFT = Math.round(METRICS.padLeft - (METRICS.ring - cells(METRICS.slotCells)) / 2);
 // 記号の箱の端から文字までの間を、space の行 (記号の枠の端から gapCells) と同じにする。
 // 輪は space の記号より広いので、中心からの距離で揃えると輪と文字が詰まって見える
 const GAP = cells(METRICS.gapCells);
@@ -28,21 +29,30 @@ function arcPath(from, to, outer, stroke) {
   return curves(outerEdge.line_to(...arc.inner.start), arc.inner.curves).close().build();
 }
 
-// コンテキストの使用率の輪。全周に下地 (surface0) を敷き、12 時から時計回りに使用分を重ねる (spaces と agents と同じ)
-function ringElement(fraction, color) {
+// コンテキストの使用率の輪。12 時から時計回りに使用分、残りを下地で描く (agent-list と同じ)。
+// 全周に下地を敷いて上から重ねると、stroke と fill の輪郭差で縁がにじむため区間を分ける
+function ringElement(fraction, color, track) {
   const layers = [];
   const add = (from, to, c) => {
     const path = arcPath(from, to, METRICS.ring, METRICS.ringStroke);
     if (path) layers.push(window.paint_path(path, c).absolute().top(0).left(0).size_full());
   };
-  add(0, 1, PALETTE.surface0);
-  if (fraction > 0 && color) add(0, fraction, color);
+  const f = color ? Math.max(0, Math.min(1, fraction)) : 0;
+  if (f <= 0) {
+    add(0, 1, track);
+  } else if (f >= 1) {
+    add(0, 1, color);
+  } else {
+    add(0, f, color);
+    add(f, 1, track);
+  }
   return div().relative().flex_none().w(METRICS.ring).h(METRICS.ring).children(layers);
 }
 
-function agentIcon(program, model) {
+function agentIcon(program, model, color = null) {
   const spec = agentIconSpec(program, model);
-  if (!spec) return div().text_size(METRICS.agentIcon).text_color(PALETTE.overlay2).child(GLYPH.shell);
+  if (!spec) return div().text_size(METRICS.agentIcon).text_color(color ?? PALETTE.overlay2).child(GLYPH.shell);
+  if (color) return svg(spec.src).text_color(color).w(spec.size).h(spec.size);
   if (spec.tint) return svg(spec.src).text_color(spec.color ?? PALETTE.text).w(spec.size).h(spec.size);
   return image(spec.src).w(spec.size).h(spec.size);
 }
@@ -66,7 +76,7 @@ export default class PaneHeader extends View {
   }
 
   // 輪とアイコンを同じ中心に重ねる
-  agentMark(h) {
+  agentMark(h, c) {
     return div()
       .relative()
       .flex_none()
@@ -75,13 +85,13 @@ export default class PaneHeader extends View {
       .flex()
       .items_center()
       .justify_center()
-      .child(div().absolute().top(0).left(0).child(ringElement(h.ring, h.ringColor)))
-      .child(agentIcon(h.program, h.model).flex_none());
+      .child(div().absolute().top(0).left(0).child(ringElement(h.ring, c.ring, c.ringTrack)))
+      .child(agentIcon(h.program, h.model, c.glyph).flex_none());
   }
 
   agent(el, h, c) {
     return el
-      .child(this.agentMark(h))
+      .child(this.agentMark(h, c))
       .child(
         h_flex()
           .flex_1()
@@ -144,10 +154,17 @@ export default class PaneHeader extends View {
     // キー入力が resize-mode にある間は herdr がフォーカスの枠を描かないので、その代わり
     if (isResizeTarget(shared(RESIZE_KEY), p.pane)) {
       const ink = PALETTE.crust;
-      return this[h.kind === "agent" ? "agent" : "plain"](el.bg(PALETTE.peach), h, { name: ink, extra: ink, tokens: ink, glyph: ink });
+      return this[h.kind === "agent" ? "agent" : "plain"](el.bg(PALETTE.peach), h, {
+        name: ink,
+        extra: ink,
+        tokens: ink,
+        glyph: ink,
+        ring: ink,
+        ringTrack: `${ink}40`,
+      });
     }
     // focus の有無で文字を薄くしない (focus は pane の枠の色が示す)
-    const c = { ...TONE.on, tokens: h.tokensColor };
+    const c = { ...TONE.on, tokens: h.tokensColor, ring: h.ringColor, ringTrack: PALETTE.surface0 };
     return h.kind === "agent" ? this.agent(el, h, c) : this.plain(el, h, c);
   }
 }

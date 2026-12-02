@@ -107,16 +107,23 @@ function arcPath(from, to, outer, stroke) {
   return curves(outerEdge.line_to(...arc.inner.start), arc.inner.curves).close().build();
 }
 
-// コンテキストの使用率の輪。全周に下地を敷き、12 時から時計回りに使用分を重ねる。
-// 下地は surface0。ハイライトの行は背景が surface0 なので surface2 にする
-function ringElement(fraction, color, highlight) {
+// コンテキストの使用率の輪。12 時から時計回りに使用分、残りを下地で描く。
+// 全周に下地を敷いて上から重ねると、stroke と fill の輪郭差で縁がにじむため区間を分ける
+function ringElement(fraction, color, track) {
   const layers = [];
   const add = (from, to, c) => {
     const path = arcPath(from, to, METRICS.ring, METRICS.ringStroke);
     if (path) layers.push(window.paint_path(path, c).absolute().top(0).left(0).size_full());
   };
-  add(0, 1, highlight ? PALETTE.surface2 : PALETTE.surface0);
-  if (fraction > 0 && color) add(0, fraction, color);
+  const f = color ? Math.max(0, Math.min(1, fraction)) : 0;
+  if (f <= 0) {
+    add(0, 1, track);
+  } else if (f >= 1) {
+    add(0, 1, color);
+  } else {
+    add(0, f, color);
+    add(f, 1, track);
+  }
   return div().relative().flex_none().w(METRICS.ring).h(METRICS.ring).children(layers);
 }
 
@@ -335,13 +342,14 @@ export default class Agents extends View {
     const slot = [];
     const session = contextFor(r.address, this.sessions);
     const pct = contextPercent(session?.context);
-    const offset = (cells(METRICS.slotCells) - METRICS.ring) / 2;
+    const offset = Math.round((cells(METRICS.slotCells) - METRICS.ring) / 2);
+    const track = highlight ? PALETTE.surface2 : PALETTE.surface0;
     slot.push(
       div()
         .absolute()
         .left(offset)
         .top((METRICS.row - METRICS.ring) / 2)
-        .child(ringElement(pct == null ? 0 : Math.min(1, pct / 100), pct == null ? null : contextColor(pct), highlight)),
+        .child(ringElement(pct == null ? 0 : Math.min(1, pct / 100), pct == null ? null : contextColor(pct), track)),
     );
     slot.push(agentIcon(r.program, session?.model ?? null).flex_none());
     return slot;
