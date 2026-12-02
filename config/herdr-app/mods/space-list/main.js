@@ -1,9 +1,9 @@
 // space の枠。space → タブ の構造だけを出す。
 // 行の組み立ては logic.js、記号と色と寸法は ui.js にある
-import { View, div } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { checking, exec, focused, home, nextCommand, panes, run, spaces } from "herdr";
-import { GLYPH, GLYPH_INK, METRICS, PALETTE, cells, glyphSizeOf, isRemoteAddress, isRemoteSpace, paneLabel, tone } from "./ui.js";
+import { GLYPH, GLYPH_INK, METRICS, PALETTE, agentIconSpec, cells, glyphSizeOf, isRemoteAddress, isRemoteSpace, paneLabel, tone } from "./ui.js";
 import { RETRY_MS, repoRootNow } from "./data.js";
 import { buildRows, highlightKey, isFocusRow, moveTarget, nestSpaces, stepSpace, stepTab } from "./logic.js";
 
@@ -11,6 +11,17 @@ const FONT = "Moralerspace Neon HW";
 const PAD_RIGHT = 10;
 
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// Claude Code と agy は、herdr 同梱のロゴを形だけ使い、タブの記号の色 1 色で塗る。
+// 大きさは、ほかの記号の見た目の幅 (defaultGlyphInk) に揃える (どちらのロゴも viewBox の横幅いっぱいに描かれている)
+const LOGOS = new Set(["icons/claude.svg", "icons/antigravity.svg"]);
+
+function logoIcon(program, color) {
+  const spec = agentIconSpec(program);
+  if (!spec || !LOGOS.has(spec.src)) return null;
+  const size = METRICS.defaultGlyphInk;
+  return svg(spec.src).flex_none().text_color(color).w(size).h(size);
+}
 
 export default class Spaces extends View {
   init(_props, cx) {
@@ -95,7 +106,7 @@ export default class Spaces extends View {
   tabLabel(row, spaceById, allPanes, cx) {
     const pane = allPanes.find((p) => p.pane === row.paneId && p.terminal);
     const label = this.paneText(pane, row.spaceId, spaceById, cx);
-    return row.label ? { ...label, text: row.label } : label;
+    return { ...label, program: pane?.program ?? null, ...(row.label ? { text: row.label } : {}) };
   }
 
   // 端末の pane の名前と記号。名前は枠の見出しと同じ決まり
@@ -171,7 +182,7 @@ export default class Spaces extends View {
     const label = this.tabLabel(r, ctx.spaceById, ctx.panes, ctx.cx);
     return this.row(r, {
       highlight,
-      slot: [this.glyph(label.icon, PALETTE.blue, glyphSizeOf(label.icon))],
+      slot: [logoIcon(label.program, PALETTE.blue) ?? this.glyph(label.icon, PALETTE.blue, glyphSizeOf(label.icon))],
       name: [div().truncate().text_color(c.name).child(label.text)],
       onClick: () => run("tab.select", { id: r.tabId }),
     });
