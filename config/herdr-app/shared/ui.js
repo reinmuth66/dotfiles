@@ -120,7 +120,7 @@ export const METRICS = {
   indentCells: 2,
   gapCells: 0.7,
   slotCells: 2,
-  row: 24, // workspace と tree の 1 行の高さ。resize-mode の ROW と同じ値
+  row: 24, // spaces と agents と tree の 1 行の高さ。resize-mode の ROW と同じ値
   padLeft: 10,
   glyphCol: 20,
   ring: 16,

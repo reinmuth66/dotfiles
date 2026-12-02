@@ -1,15 +1,12 @@
-// 帯の一覧。space → タブ → エージェント → サブエージェント の構造の表示と、作業状態で並べる表示を持つ。
+// エージェントの状態の枠。作業状態で並べて出す。
 // 行の組み立ては logic.js、記号と色と寸法は ui.js にある
 import { View, div, image, svg, PathBuilder } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import {
   agents,
   checking,
-  exec,
   focused,
-  home,
   nextCommand,
-  panes,
   run,
   setAgentOrder,
   spaces,
@@ -27,40 +24,40 @@ import {
   cells,
   contextColor,
   contextPercent,
-  isRemoteAddress,
-  isRemoteSpace,
-  paneLabel,
   tone,
 } from "./ui.js";
-import { RETRY_MS, repoRootNow, watchJsonDir } from "./data.js";
-import { describe, domainTag } from "./domains.js";
+import { watchJsonDir } from "./data.js";
+import { describe } from "./domains.js";
 import {
   activityFor,
   agentOrder,
   agentTime,
+  attentionContainers,
   buildGroups,
-  buildStructure,
-  closeKey,
   collectSubagents,
   contextFor,
   effectiveCollapsed,
+  fitHeight,
   focusContainers,
   highlightKey,
   isFocusRow,
-  moveTarget,
-  nestSpaces,
   nextTick,
-  openKey,
+  oldestWith,
   pruneHeld,
   stepAgent,
   stepGroup,
-  stepSpace,
-  stepTab,
   trackAgentTimes,
 } from "./logic.js";
 
 const FONT = "Moralerspace Neon HW";
 const PAD_RIGHT = 10;
+
+const JUMP_STATUS = {
+  "jump-blocked": "blocked",
+  "jump-done": "done",
+  "jump-working": "working",
+  "jump-idle": "idle",
+};
 
 function load(key, fallback) {
   try {
@@ -84,8 +81,7 @@ const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // herdr のタブの時刻は ms と書かれていないので、秒で来たときは ms に直す
 const toMs = (t) => (t == null ? null : t < 1e12 ? t * 1000 : t);
 
-// 状態の印。構造の表示と状態の表示で同じものを使う (印の差し替えはここだけ)
-// 見た目の幅 (GLYPH_INK) の箱に入れて中央に寄せ、枠からの右はみ出しを防ぐ
+// 状態の印。見た目の幅 (GLYPH_INK) の箱に入れて中央に寄せ、枠からの右はみ出しを防ぐ
 function statusGlyph(status) {
   const s = STATUS[status];
   const box = div().flex_none().w(METRICS.glyphSize).h_full().flex().items_center().justify_center();
@@ -130,26 +126,20 @@ function agentIcon(program, model) {
   return image(spec.src).w(spec.size).h(spec.size);
 }
 
-export default class Workspace extends View {
+export default class Agents extends View {
   init(_props, cx) {
-    const view = load("view", "structure");
-    this.view = view === "status" ? "status" : "structure";
     const collapsed = load("collapsed", null);
-    this.collapsed = new Set(Array.isArray(collapsed) ? collapsed : ["group:idle"]);
+    this.collapsed = new Set(Array.isArray(collapsed) ? collapsed : []);
     this.held = new Set(); // focus 中に自分で閉じた鍵
     const times = load("times", {});
     this.times = times && typeof times === "object" && !Array.isArray(times) ? times : {};
     this.sessions = {};
-    this.repos = {};
-    this.reposKey = null;
-    this.reposAt = null; // 最後に読み終えた時刻 (ms)
-    this.roots = new Map(); // cwd → git のルート (repoRootNow が使う)
     this.tick = null;
     this.tickAt = null; // 予約した描き直しの時刻 (ms)
     this.seenAgents = false; // 一度でも agents() が空でなかったか
-    this.activePane = new Map(); // タブ -> 最後に focus された端末の pane (タブの代表に使う)
     this.scroll = ScrollHandle.new();
     this.lastHighlightIndex = -1;
+    this.lastHeight = null;
     this.watch = watchJsonDir(cx, "sessions", (files) => {
       this.sessions = files;
       cx.notify();
@@ -176,11 +166,6 @@ export default class Workspace extends View {
     this.tick = null;
   }
 
-  toggleView() {
-    this.view = this.view === "structure" ? "status" : "structure";
-    save("view", this.view);
-  }
-
   // 自動で開いた行を閉じる場合もあるため、開閉は反転ではなく明示的に設定する
   setOpen(key, open, containers = []) {
     if (open) {
@@ -194,120 +179,35 @@ export default class Workspace extends View {
   }
 
   handleCommand(c) {
-    if (c === "toggle-view") {
-      this.toggleView();
+    const liveAgents = agents();
+    const status = JUMP_STATUS[c];
+    if (status) {
+      const terminal = oldestWith(liveAgents, this.times, status);
+      if (terminal != null) run("agent.focus", { terminal });
       return;
     }
     const focus = focused();
-    const spaceList = spaces();
-    const liveAgents = agents();
-    const nested = nestSpaces(spaceList, this.repos);
     const groups = () =>
-      buildGroups({ agents: liveAgents, subagents: {}, sessions: this.sessions, collapsed: new Set(), times: this.times });
+      buildGroups({
+        agents: liveAgents,
+        terminals: terminals(),
+        subagents: {},
+        sessions: this.sessions,
+        collapsed: new Set(),
+        times: this.times,
+      });
 
     if (c === "next" || c === "prev") {
       const dir = c === "next" ? 1 : -1;
-      if (this.view === "structure") {
-        const id = stepTab(nested, focus, dir);
-        if (id != null) run("tab.select", { id });
-      } else {
-        const terminal = stepAgent(groups(), focus, dir);
-        if (terminal != null) run("agent.focus", { terminal });
-      }
+      const terminal = stepAgent(groups(), focus, dir);
+      if (terminal != null) run("agent.focus", { terminal });
       return;
     }
     if (c === "next-group" || c === "prev-group") {
       const dir = c === "next-group" ? 1 : -1;
-      if (this.view === "structure") {
-        const id = stepSpace(nested, focus, dir);
-        if (id != null) run("space.select", { id });
-      } else {
-        const terminal = stepGroup(groups(), focus, dir);
-        if (terminal != null) run("agent.focus", { terminal });
-      }
-      return;
+      const terminal = stepGroup(groups(), focus, dir);
+      if (terminal != null) run("agent.focus", { terminal });
     }
-    if (c === "move-down" || c === "move-up" || c === "move-group-down" || c === "move-group-up") {
-      if (this.view !== "structure") return;
-      const dir = c === "move-down" || c === "move-group-down" ? 1 : -1;
-      const level = c === "move-group-down" || c === "move-group-up" ? "space" : "tab";
-      const target = moveTarget(nested, focus, dir, level);
-      if (target) run(target.command, target.args);
-      return;
-    }
-    if (c === "open" || c === "open-group" || c === "close" || c === "close-group") {
-      const level = c === "open-group" || c === "close-group" ? "group" : "small";
-      // 開閉できるのは状態の表示だけ
-      if (this.view !== "status") return;
-      const containers = focusContainers({ view: this.view, agents: liveAgents, focus });
-      this.held = pruneHeld(this.held, containers);
-      const collapsed = effectiveCollapsed(this.collapsed, containers, this.held);
-      const subagents = collectSubagents(liveAgents, this.activity, terminals(), this.sessions, Date.now());
-      const rows = buildGroups({ agents: liveAgents, subagents, sessions: this.sessions, collapsed, times: this.times });
-      const opening = c === "open" || c === "open-group";
-      const key = opening ? openKey(rows, focus, containers, level) : closeKey(rows, focus, containers, level);
-      if (key) this.setOpen(key, opening, containers);
-    }
-  }
-
-  // space ごとの git の場所 (worktree の入れ子に使う)。folder が変わったときに読み直す。
-  // git の外 (または時間切れ) の space があれば、RETRY_MS たったら読み直す (後からの git init を拾う)
-  refreshRepos(list, cx) {
-    const local = list.filter((s) => !isRemoteSpace(s));
-    const key = JSON.stringify(local.map((s) => [s.id, s.folder]));
-    const missing = this.reposAt != null && local.some((s) => !this.repos[s.id]);
-    if (key === this.reposKey && !(missing && Date.now() - this.reposAt >= RETRY_MS)) return;
-    this.reposKey = key;
-    this.reposAt = null; // 読んでいるあいだは読み直さない
-    cx.spawn(async (cx) => {
-      const repos = {};
-      for (const space of local) {
-        try {
-          const r = await exec(
-            "git",
-            ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"],
-            { cwd: space.folder, timeout: 3000 },
-          );
-          const [top, common] = r.stdout.trim().split("\n");
-          if (r.code === 0 && top && common) repos[space.id] = { top, common };
-        } catch {
-          // git の外、または時間切れ
-        }
-      }
-      if (this.reposKey !== key) return;
-      this.reposAt = Date.now();
-      if (sameJson(repos, this.repos)) return;
-      this.repos = repos;
-      cx.notify();
-    });
-  }
-
-  rootOf(cwd, cx) {
-    return repoRootNow(this.roots, cwd, cx);
-  }
-
-  // タブの名前と記号。記号は代表の pane のもの、名前は rename した名前か代表の pane の名前
-  tabLabel(row, spaceById, allPanes, cx) {
-    const pane = allPanes.find((p) => p.pane === row.paneId && p.terminal);
-    const label = this.paneText(pane, row.spaceId, spaceById, cx);
-    return row.label ? { ...label, text: row.label } : label;
-  }
-
-  // エージェントのいない端末の pane の名前と記号。名前は枠の見出しと同じ決まり
-  paneText(pane, spaceId, spaceById, cx) {
-    const program = pane?.program;
-    const processName = program ? (program.key === "program" ? program.name : program.key) : "";
-    if (!pane) return { icon: GLYPH.shell, text: "" };
-    const remote = isRemoteSpace(spaceById.get(spaceId)) || isRemoteAddress(pane.pane);
-    // 記号も枠の見出しと同じ paneLabel の値を使う
-    return paneLabel({
-      programKey: program?.key,
-      processName,
-      shell: Boolean(program?.shell),
-      cwd: pane.cwd,
-      repoRoot: remote ? null : this.rootOf(pane.cwd, cx),
-      home: home(),
-    });
   }
 
   updateTimes(liveAgents, spaceList, now) {
@@ -352,7 +252,7 @@ export default class Workspace extends View {
 
   // [段 × 字下げ][記号の枠][間][名前 …][右端]
   // baseline: まとまりの見出し。印を木構造の記号の枠ではなく、帯の全体の記号の列 (glyphCol) に置く
-  // second: 2 行目の文 (状態の表示のエージェントの行だけ)。名前の文字の頭に揃え、上を 2px 空ける
+  // second: 2 行目の文 (エージェントの行だけ)。名前の文字の頭に揃える
   // gap: 記号の枠と名前の間 (px)
   row(r, { slot, name, right = [], onClick, onSlotClick = null, highlight = false, baseline = false, second = null, gap = cells(METRICS.gapCells) }) {
     const indent = METRICS.padLeft + r.depth * cells(METRICS.indentCells);
@@ -410,21 +310,6 @@ export default class Workspace extends View {
       });
   }
 
-  // 分野の札。muted の枠付きの小さな字
-  tag(text) {
-    const color = theme().muted;
-    return div()
-      .flex_none()
-      .mr(cells(1))
-      .px(4)
-      .border_1()
-      .border_color(color)
-      .rounded(3)
-      .text_size(METRICS.fontSize - 2)
-      .text_color(color)
-      .child(text);
-  }
-
   glyph(text, color, size = METRICS.glyphSize) {
     // 見た目の幅の箱にして中央に寄せ、SVG のアイコンと輪に中心を揃える (GLYPH_INK)
     const w = GLYPH_INK[text];
@@ -465,68 +350,52 @@ export default class Workspace extends View {
     const { now } = ctx;
     const base = { highlight: r.key === ctx.highlight };
     const c = tone(isFocusRow(r, ctx.focus));
-    if (r.kind === "space") {
-      return this.row(r, {
-        ...base,
-        slot: [this.glyph(GLYPH.space, PALETTE.mauve, METRICS.spaceGlyphSize)],
-        name: [div().truncate().font_weight(700).text_color(c.name).child(r.label)],
-        onClick: () => run("space.select", { id: r.spaceId }),
-      });
-    }
-    if (r.kind === "tab") {
-      // タブの代表の pane (最後に focus された pane) の記号と名前 (枠の見出しと同じ)
-      const label = this.tabLabel(r, ctx.spaceById, ctx.panes, ctx.cx);
-      return this.row(r, {
-        ...base,
-        slot: [this.glyph(label.icon, PALETTE.sky)],
-        name: [div().truncate().text_color(c.name).child(label.text)],
-        right: [statusGlyph(r.status)],
-        onClick: () => run("tab.select", { id: r.tabId }),
-      });
-    }
     if (r.kind === "agent") {
       const name = [div().flex_none().text_color(c.name).child(r.label)];
-      let second = null;
-      // 札と 2 行目は状態の表示でだけ出す
-      if (this.view === "status") {
-        if (r.spaceName) name.push(div().truncate().text_color(c.extra).child(r.spaceName));
-        const actions = activityFor(r.address, this.activity, ctx.liveAgents, this.sessions)?.actions;
-        const list = Array.isArray(actions) ? actions.filter((a) => a && typeof a === "object") : [];
-        const tag = domainTag(list);
-        if (tag) name.push(this.tag(tag));
-        second = describe(list[0] ?? null);
-      }
-      return this.row(r, {
-        ...base,
-        second,
-        slot: this.agentSlot(r, base.highlight),
-        name,
-        right: this.rightSide(r, now, c),
-        onSlotClick: r.hasChildren ? () => this.setOpen(r.key, !r.open, ctx.containers) : null,
-        onClick: () => run("agent.focus", { terminal: r.address }),
-      });
+      if (r.spaceName) name.push(div().truncate().text_color(c.extra).child(r.spaceName));
+      const actions = activityFor(r.address, this.activity, ctx.liveAgents, this.sessions)?.actions;
+      const list = Array.isArray(actions) ? actions.filter((a) => a && typeof a === "object") : [];
+      const second = describe(list[0] ?? null);
+      return {
+        el: this.row(r, {
+          ...base,
+          second,
+          slot: this.agentSlot(r, base.highlight),
+          name,
+          right: this.rightSide(r, now, c),
+          onSlotClick: r.hasChildren ? () => this.setOpen(r.key, !r.open, ctx.containers) : null,
+          onClick: () => run("agent.focus", { terminal: r.address }),
+        }),
+        lines: second ? 2 : 1,
+      };
     }
     if (r.kind === "sub") {
-      return this.row(r, {
-        ...base,
-        slot: [],
-        name: [div().truncate().text_color(c.extra).child(r.label)],
-        right: [statusGlyph(r.status)],
-        onClick: () => run("agent.focus", { terminal: r.address }),
-      });
+      return {
+        el: this.row(r, {
+          ...base,
+          slot: [],
+          name: [div().truncate().text_color(c.extra).child(r.label)],
+          right: [statusGlyph(r.status)],
+          onClick: () => run("agent.focus", { terminal: r.address }),
+        }),
+        lines: 1,
+      };
     }
     // まとまりの見出し: 一番左の列に印、名前、右端に数 (畳んだときは数の前に矢印)
-    return this.row(r, {
-      ...base,
-      baseline: true,
-      slot: [statusGlyph(r.status)],
-      name: [div().truncate().font_weight(700).text_color(PALETTE.text).child(r.label)],
-      right: [
-        ...(r.open ? [] : [this.glyph(GLYPH.chevronRight, PALETTE.overlay2)]),
-        div().flex_none().w(METRICS.glyphSize).flex().justify_end().text_color(PALETTE.subtext0).child(String(r.count)),
-      ],
-      onClick: () => this.setOpen(r.key, !r.open, ctx.containers),
-    });
+    return {
+      el: this.row(r, {
+        ...base,
+        baseline: true,
+        slot: [statusGlyph(r.status)],
+        name: [div().truncate().font_weight(700).text_color(PALETTE.text).child(r.label)],
+        right: [
+          ...(r.open ? [] : [this.glyph(GLYPH.chevronRight, PALETTE.overlay2)]),
+          div().flex_none().w(METRICS.glyphSize).flex().justify_end().text_color(PALETTE.subtext0).child(String(r.count)),
+        ],
+        onClick: () => this.setOpen(r.key, !r.open, ctx.containers),
+      }),
+      lines: 1,
+    };
   }
 
   render(cx) {
@@ -534,25 +403,25 @@ export default class Workspace extends View {
     const liveAgents = agents();
     if (liveAgents.length > 0) this.seenAgents = true;
     const spaceList = spaces();
-    this.refreshRepos(spaceList, cx);
     this.updateTimes(liveAgents, spaceList, now);
-    const subagents = collectSubagents(liveAgents, this.activity, terminals(), this.sessions, now);
-    const allPanes = panes();
-    const termPanes = allPanes.filter((p) => p.terminal);
-    for (const p of allPanes) if (p.focused && p.terminal) this.activePane.set(p.tab, p.pane);
-    const nested = nestSpaces(spaceList, this.repos);
+    const termList = terminals();
+    const subagents = collectSubagents(liveAgents, this.activity, termList, this.sessions, now);
     const focus = focused();
-    const containers = focusContainers({ view: this.view, agents: liveAgents, focus });
+    const focusOnly = focusContainers({ agents: liveAgents, terminals: termList, focus });
+    const containers = [...new Set([...focusOnly, ...attentionContainers({ agents: liveAgents, terminals: termList })])];
     this.held = pruneHeld(this.held, containers);
     const collapsed = effectiveCollapsed(this.collapsed, containers, this.held);
-    const input = { agents: liveAgents, subagents, sessions: this.sessions, collapsed };
-    const rows =
-      this.view === "status"
-        ? buildGroups({ ...input, times: this.times })
-        : buildStructure({ ...input, nested, panes: termPanes, activePanes: this.activePane });
+    const rows = buildGroups({
+      agents: liveAgents,
+      terminals: termList,
+      subagents,
+      sessions: this.sessions,
+      collapsed,
+      times: this.times,
+    });
     setAgentOrder(agentOrder(rows));
     this.schedule(liveAgents, now, cx);
-    const highlight = highlightKey(rows, focus, containers);
+    const highlight = highlightKey(rows, focus, focusOnly);
     const highlightIndex = highlight == null ? -1 : rows.findIndex((r) => r.key === highlight);
     if (highlightIndex >= 0 && highlightIndex !== this.lastHighlightIndex) {
       this.scroll.scroll_to_item(highlightIndex);
@@ -560,28 +429,36 @@ export default class Workspace extends View {
     this.lastHighlightIndex = highlightIndex;
     const ctx = {
       now,
-      cx,
       liveAgents,
       focus,
       containers,
       highlight,
-      panes: allPanes,
-      spaceById: new Map(spaceList.map((s) => [s.id, s])),
     };
+    let lines = 0;
+    const children = rows.map((r) => {
+      const rendered = this.renderRow(r, ctx);
+      lines += rendered.lines;
+      return rendered.el;
+    });
+    const px = fitHeight(lines, { row: METRICS.row, min: METRICS.row, max: 20 * METRICS.row });
+    if (!checking() && px !== this.lastHeight) {
+      this.lastHeight = px;
+      run("layout.resize", { id: "agents", px });
+    }
     return v_flex()
-      .id("workspace")
+      .id("agents")
       .size_full()
       .font_family(FONT)
       .text_size(METRICS.fontSize)
       .text_color(PALETTE.text)
       .child(
         v_flex()
-          .id("workspace-list")
+          .id("agents-list")
           .flex_shrink_1()
           .min_h(0)
           .overflow_y_scroll()
           .track_scroll(this.scroll)
-          .children(rows.map((r) => this.renderRow(r, ctx))),
+          .children(children),
       );
   }
 }

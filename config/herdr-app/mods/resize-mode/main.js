@@ -7,7 +7,7 @@
 
 import { View, div } from "gpui-kit";
 import { checking, focused, layout, nextCommand, run, setShared } from "herdr";
-import { keyToMove, nextSize, nextSidebarMode, resizeState, LIMITS, RESIZE_KEY } from "./logic.js";
+import { keyToMove, nextSize, nextSidebarMode, resizeState, treeResizePlan, LIMITS, RESIZE_KEY } from "./logic.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -40,10 +40,33 @@ function resize(spec, delta) {
   run("layout.resize", { id: spec.id, px: nextSize(current, delta, min, max, spec.snap) });
 }
 
-// 帯の出し分け: both は両方、list は一覧 (workspace) だけ、tree はツリーだけ
+function loadTreePx() {
+  try {
+    const raw = localStorage.getItem("sidebar-tree-px");
+    if (raw === null) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveTreePx(px) {
+  try {
+    localStorage.setItem("sidebar-tree-px", String(px));
+  } catch {
+    // 覚えられなくても切り替えはする
+  }
+}
+
+// 帯の出し分け: both は両方、list は一覧 (spaces と agents) だけ、tree はツリーだけ
 function applySidebarMode(mode) {
-  run(mode === "tree" ? "layout.hide" : "layout.show", { id: "workspace" });
+  run(mode === "tree" ? "layout.hide" : "layout.show", { id: "spaces" });
+  run(mode === "tree" ? "layout.hide" : "layout.show", { id: "agents" });
   run(mode === "list" ? "layout.hide" : "layout.show", { id: "tree" });
+  const plan = treeResizePlan(mode, find(layout(), "tree")?.size, loadTreePx());
+  if (plan.savePx !== null) saveTreePx(plan.savePx);
+  if (plan.resize) run("layout.resize", { id: "tree", ...plan.resize });
 }
 
 function loadSidebarMode() {

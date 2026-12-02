@@ -44,17 +44,24 @@
           "content": { "mod": "usage" }
         },
         {
-          "id": "workspace",
+          "id": "spaces",
           "type": "block",
-          "size": { "px": 288 },
+          "size": { "weight": 1 },
           "min": 96,
-          "content": { "mod": "workspace" }
+          "content": { "mod": "space-list" }
+        },
+        {
+          "id": "agents",
+          "type": "block",
+          "size": { "px": 48 },
+          "min": 24,
+          "content": { "mod": "agent-list" }
         },
         {
           "id": "tree",
           "type": "block",
-          "size": { "weight": 1 },
-          "min": 90,
+          "size": { "px": 288 },
+          "min": 96,
           "content": { "mod": "tree" }
         }
       ]

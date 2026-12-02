@@ -36,22 +36,28 @@ test("サイドバーの最小の幅は usage の横の並びが収まる幅", (
 });
 
 test("resize-mode が動かすブロックの id がある", () => {
-  for (const id of ["sidebar", "usage", "workspace", "tree", "agent-area"]) {
+  for (const id of ["sidebar", "usage", "spaces", "agents", "tree", "agent-area"]) {
     assert.ok(byId[id], `${id} がない`);
   }
 });
 
 // 一覧の高さと下限は 1 行の倍数 (行が途中で切れない)。resize-mode の ROW は ui.js の METRICS.row と同じ値
-test("workspace の高さと下限は 1 行の倍数", () => {
+test("agents と tree の px と下限は 1 行の倍数、spaces は weight 1", () => {
   assert.equal(ROW, METRICS.row);
-  assert.equal(byId.workspace.size.px % ROW, 0);
-  assert.equal(byId.workspace.min % ROW, 0);
+  assert.equal(byId.spaces.size.weight, 1);
+  assert.equal(byId.spaces.min % ROW, 0);
+  for (const id of ["agents", "tree"]) {
+    assert.equal(byId[id].size.px % ROW, 0);
+    assert.equal(byId[id].min % ROW, 0);
+  }
 });
 
 test("枠の見出しは pane-header", () => {
   assert.equal(byId["agent-area"].content.pane.header.content.mod, "pane-header");
 });
 
-test("帯の中は usage、workspace、tree の 3 つの自分の mod", () => {
-  assert.deepEqual(byId.sidebar.children.map((c) => [c.id, c.content?.mod]), [["usage", "usage"], ["workspace", "workspace"], ["tree", "tree"]]);
+// mod の名前は herdr の同梱の mod (agents、spaces、files、tabs など) と被らないようにする。
+// 被ると herdr は同梱の方を残し、自分の mod を <名前>-edited に退かす
+test("帯の中は usage、space-list、agent-list、tree の 4 つの自分の mod", () => {
+  assert.deepEqual(byId.sidebar.children.map((c) => [c.id, c.content?.mod]), [["usage", "usage"], ["spaces", "space-list"], ["agents", "agent-list"], ["tree", "tree"]]);
 });

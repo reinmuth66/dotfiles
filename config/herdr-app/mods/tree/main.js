@@ -847,7 +847,7 @@ export default class Tree extends View {
   }
 
   // 左の記号枠 (slotCells)。見た目の幅 (GLYPH_INK、未知のアイコンは中央値) の箱に入れて中央寄せし、
-  // workspace の space / tab / agent と描画中心 (padLeft + slot/2) を揃える
+  // spaces と agents の space / tab / agent と描画中心 (padLeft + slot/2) を揃える
   slotGlyph(text, color, size = METRICS.glyphSize) {
     const w = GLYPH_INK[text] ?? METRICS.defaultGlyphInk;
     return div()

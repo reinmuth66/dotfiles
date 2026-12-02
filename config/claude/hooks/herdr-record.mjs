@@ -1,5 +1,5 @@
 // Claude Code の hook。行動とサブエージェントを herdr-app の data/ に書き出す。
-// 読む側は herdr-app の mod (workspace)。形は設計書の「データの受け渡し」。
+// 読む側は herdr-app の mod (agent-list)。形は設計書の「データの受け渡し」。
 // Claude Code を止めないよう、標準出力には何も出さず、どんな例外でも終了コード 0 で終わる
 import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";

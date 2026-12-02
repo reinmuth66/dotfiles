@@ -27,7 +27,7 @@ function arcPath(from, to, outer, stroke) {
   return builder.build();
 }
 
-// コンテキストの使用率の輪。全周に下地 (surface0) を敷き、12 時から時計回りに使用分を重ねる (workspace と同じ)
+// コンテキストの使用率の輪。全周に下地 (surface0) を敷き、12 時から時計回りに使用分を重ねる (spaces と agents と同じ)
 function ringElement(fraction, color) {
   const layers = [];
   const add = (from, to, c) => {
