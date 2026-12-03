@@ -343,6 +343,17 @@ test("agy: 取り返しのつかない操作と作業ディレクトリの外へ
   assert.equal(decide(agyWrite("/var/tmp/x/a.js"), { TMPDIR: "/var/tmp/x" }), null);
 });
 
+test("agy: 子では force_ask が同じ理由の deny になる", () => {
+  const child = { PEER_DEPTH: "1" };
+  for (const c of ["rm -rf ~/x", "git reset --hard", "git clean -fd"]) {
+    const plain = decide(agy(c), {});
+    const res = decide(agy(c), child);
+    assert.equal(plain.decision, "force_ask", c);
+    assert.equal(res.decision, "deny", c);
+  }
+  assert.deepEqual(decide(agy("rm -rf ~/x"), child), { decision: "deny", reason: decide(agy("rm -rf ~/x"), {}).reason });
+});
+
 test("agy: sandbox の後の 2 回目 (BypassSandbox) も同じ判定", () => {
   const e = agy("git push");
   e.toolCall.args.BypassSandbox = true;

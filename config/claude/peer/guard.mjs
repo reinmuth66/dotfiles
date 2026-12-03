@@ -414,9 +414,16 @@ function isWriteTool(toolName, isAgy) {
  * PreToolUse イベントを判定する。
  * @param {Record<string, unknown>} event
  * @param {Record<string, string | undefined>} env
+ * 子 (peer の子端末) では force_ask を返さず、同じ理由の deny にする (子に承認待ちをさせない)。
  * @returns {{ decision: "deny" | "force_ask", reason: string } | null}
  */
 export function decide(event, env) {
+  const res = decideRaw(event, env);
+  if (res?.decision === "force_ask" && refuseDepth(env)) return { decision: "deny", reason: res.reason };
+  return res;
+}
+
+function decideRaw(event, env) {
   if (!event || typeof event !== "object") return null;
 
   const isAgy = typeof event.hookEventName === "string";
