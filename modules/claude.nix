@@ -43,15 +43,9 @@ let
           hooks = [ peerGuardHook ];
         }
       ];
-      # herdr の中では、行動、編集、サブエージェントを herdr-app の data/ に書き出す (外では何もしない)
-      PostToolUse = [
-        {
-          matcher = "*";
-          hooks = [ herdrRecordHook ];
-        }
-      ];
       # peer の子端末として動いているとき、turn の終わりを親に返す
       Stop = [ { hooks = [ peerStopHook ]; } ];
+      # herdr の中では、サブエージェントを herdr-app の data/ に書き出す (外では何もしない)
       SubagentStart = [ { hooks = [ herdrRecordHook ]; } ];
       SubagentStop = [ { hooks = [ herdrRecordHook ]; } ];
       SessionStart = [

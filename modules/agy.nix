@@ -48,12 +48,6 @@ let
   hooks = {
     herdr-record = {
       SessionStart = [ herdrRecordHook ];
-      PostToolUse = [
-        {
-          matcher = "*";
-          hooks = [ herdrRecordHook ];
-        }
-      ];
     };
     peer = {
       Stop = [ peerStopHook ];

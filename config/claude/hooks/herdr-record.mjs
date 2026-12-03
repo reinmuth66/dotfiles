@@ -1,4 +1,4 @@
-// Claude Code の hook。行動とサブエージェントを herdr-app の data/ に書き出す。
+// Claude Code の hook。サブエージェントを herdr-app の data/ に書き出す。
 // 読む側は herdr-app の mod (agent-list)。形は設計書の「データの受け渡し」。
 // Claude Code を止めないよう、標準出力には何も出さず、どんな例外でも終了コード 0 で終わる
 import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -6,47 +6,11 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
-const MAX_ACTIONS = 20;
 const MAX_DONE_SUBAGENTS = 10;
-const MAX_COMMAND = 120;
 const LOCK_WAIT_MS = 50;
 const LOCK_GIVE_UP_MS = 2000;
 const LOCK_STALE_MS = 60_000;
 const STALE_DATA_MS = 7 * 24 * 60 * 60 * 1000;
-
-const KINDS = {
-  // Claude Code
-  Edit: "edit",
-  MultiEdit: "edit",
-  NotebookEdit: "edit",
-  Write: "write",
-  Read: "read",
-  Grep: "search",
-  Glob: "search",
-  WebSearch: "web",
-  WebFetch: "web",
-  Bash: "bash",
-  // Antigravity CLI (agy)
-  edit_file: "edit",
-  replace_file_content: "edit",
-  multi_replace_file_content: "edit",
-  write_file: "write",
-  write_to_file: "write",
-  read_file: "read",
-  view_file: "read",
-  view_file_outline: "read",
-  view_code_item: "read",
-  grep_search: "search",
-  find_by_name: "search",
-  list_dir: "search",
-  search_web: "web",
-  read_url_content: "web",
-  run_command: "bash",
-};
-
-export function kindOf(toolName) {
-  return Object.hasOwn(KINDS, toolName) ? KINDS[toolName] : "other";
-}
 
 const str = (v) => (typeof v === "string" ? v : null);
 
@@ -108,7 +72,6 @@ const emptyActivity = (id, event) => ({
   terminal: id,
   session_id: str(event.session_id),
   cwd: str(event.cwd),
-  actions: [],
   subagents: [],
 });
 
@@ -118,17 +81,8 @@ function loadActivity(path, id, event) {
     terminal: id,
     session_id: str(event.session_id) ?? a.session_id ?? null,
     cwd: str(event.cwd) ?? a.cwd ?? null,
-    actions: Array.isArray(a.actions) ? a.actions : [],
     subagents: Array.isArray(a.subagents) ? a.subagents : [],
   };
-}
-
-function recordTool(activity, event, now) {
-  const input = event.tool_input ?? {};
-  const tool = str(event.tool_name) ?? "";
-  const command = kindOf(tool) === "bash" && typeof input.command === "string" ? input.command.split("\n")[0].slice(0, MAX_COMMAND) : null;
-  const path = str(input.file_path) ?? str(input.notebook_path) ?? null;
-  activity.actions = [{ at: now, tool, kind: kindOf(tool), path, command }, ...activity.actions].slice(0, MAX_ACTIONS);
 }
 
 function recordSubagent(activity, event, now) {
@@ -203,18 +157,11 @@ function pruneStale(data, id, now) {
 
 function normalizeEvent(raw) {
   if (typeof raw.hookEventName !== "string") return raw;
-  const call = raw.toolCall && typeof raw.toolCall === "object" ? raw.toolCall : {};
-  const args = call.args && typeof call.args === "object" ? call.args : {};
   return {
     hook_event_name: raw.hookEventName,
     session_id: raw.conversationId ?? raw.session_id,
     cwd: raw.cwd,
     source: raw.hookEventName === "SessionStart" ? "startup" : undefined,
-    tool_name: call.name,
-    tool_input: {
-      file_path: str(args.Path) ?? str(args.TargetFile) ?? str(args.AbsolutePath),
-      command: str(args.CommandLine),
-    },
   };
 }
 
@@ -226,7 +173,7 @@ export function record(rawEvent, env, now) {
     if (typeof id !== "string" || !ID_PATTERN.test(id)) return;
     const name = event.hook_event_name;
     const isReset = name === "SessionStart" && (event.source === "startup" || event.source === "clear");
-    if (!isReset && name !== "PostToolUse" && name !== "SubagentStart" && name !== "SubagentStop") return;
+    if (!isReset && name !== "SubagentStart" && name !== "SubagentStop") return;
 
     const data = join(env.HERDR_APP_HOME || join(env.HOME, ".config/herdr-app"), "data");
     const activityDir = join(data, "activity");
@@ -240,8 +187,7 @@ export function record(rawEvent, env, now) {
         writeJson(activityPath, emptyActivity(id, event));
       } else {
         const activity = loadActivity(activityPath, id, event);
-        if (name === "PostToolUse") recordTool(activity, event, now);
-        else recordSubagent(activity, event, now);
+        recordSubagent(activity, event, now);
         writeJson(activityPath, activity);
       }
     } finally {
