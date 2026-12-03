@@ -26,7 +26,7 @@ import {
   contextPercent,
   tone,
 } from "./ui.js";
-import { watchJsonDir } from "./data.js";
+import { WAKE_COMMAND, taskStarter, watchJsonDir } from "./data.js";
 import { describe } from "./domains.js";
 import {
   activityFor,
@@ -148,6 +148,7 @@ export default class Agents extends View {
     this.scroll = ScrollHandle.new();
     this.lastHighlightIndex = -1;
     this.lastHeight = null;
+    this.tasks = taskStarter("agent-list");
     this.watch = watchJsonDir(cx, "sessions", (files) => {
       this.sessions = files;
       cx.notify();
@@ -161,6 +162,10 @@ export default class Agents extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
+        if (c === WAKE_COMMAND) {
+          this.tasks.drain(cx);
+          continue;
+        }
         this.handleCommand(c);
         cx.notify();
       }
@@ -236,7 +241,7 @@ export default class Agents extends View {
 
   // 時間の文字が次に変わるときに 1 回だけ描き直す。今いるエージェントの記録だけを見る。
   // 予約があっても、それより早く変わる文字ができたら (新しく作業を始めたなど) 予約し直す
-  schedule(liveAgents, now, cx) {
+  schedule(liveAgents, now) {
     if (checking()) return;
     const live = {};
     for (const a of liveAgents) if (this.times[a.address]) live[a.address] = this.times[a.address];
@@ -251,7 +256,11 @@ export default class Agents extends View {
     if (this.tick && this.tickAt <= at) return;
     this.tick?.cancel();
     this.tickAt = at;
-    this.tick = cx.timer.after(wait, (cx) => {
+    const tick = { cancelled: false, cancel: () => (tick.cancelled = true) };
+    this.tick = tick;
+    this.tasks.spawn(async (cx) => {
+      await cx.sleep(wait);
+      if (tick.cancelled) return;
       this.tick = null;
       this.tickAt = null;
       cx.notify();
@@ -429,7 +438,7 @@ export default class Agents extends View {
       times: this.times,
     });
     setAgentOrder(agentOrder(rows));
-    this.schedule(liveAgents, now, cx);
+    this.schedule(liveAgents, now);
     const highlight = highlightKey(rows, focus, focusOnly);
     const highlightIndex = highlight == null ? -1 : rows.findIndex((r) => r.key === highlight);
     if (highlightIndex >= 0 && highlightIndex !== this.lastHighlightIndex) {

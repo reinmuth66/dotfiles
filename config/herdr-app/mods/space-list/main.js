@@ -4,7 +4,7 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { agents, checking, exec, focused, home, nextCommand, panes, run, spaces } from "herdr";
 import { GLYPH, GLYPH_INK, METRICS, PALETTE, agentIconSpec, cells, glyphSizeOf, isRemoteAddress, isRemoteSpace, paneLabel, tone } from "./ui.js";
-import { RETRY_MS, repoRootNow } from "./data.js";
+import { RETRY_MS, WAKE_COMMAND, repoRootNow, taskStarter } from "./data.js";
 import { buildRows, highlightKey, isFocusRow, moveTarget, nestSpaces, stepSpace, stepTab } from "./logic.js";
 
 const FONT = "Moralerspace Neon HW";
@@ -33,10 +33,15 @@ export default class Spaces extends View {
     this.scroll = ScrollHandle.new();
     this.lastHighlightIndex = -1;
     this.agentsShown = null; // エージェントの枠を出しているか (null は未設定)
+    this.tasks = taskStarter("space-list");
     if (checking()) return;
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
+        if (c === WAKE_COMMAND) {
+          this.tasks.drain(cx);
+          continue;
+        }
         this.handleCommand(c);
         cx.notify();
       }
@@ -69,14 +74,14 @@ export default class Spaces extends View {
 
   // space ごとの git の場所 (worktree の入れ子に使う)。folder が変わったときに読み直す。
   // git の外 (または時間切れ) の space があれば、RETRY_MS たったら読み直す (後からの git init を拾う)
-  refreshRepos(list, cx) {
+  refreshRepos(list) {
     const local = list.filter((s) => !isRemoteSpace(s));
     const key = JSON.stringify(local.map((s) => [s.id, s.folder]));
     const missing = this.reposAt != null && local.some((s) => !this.repos[s.id]);
     if (key === this.reposKey && !(missing && Date.now() - this.reposAt >= RETRY_MS)) return;
     this.reposKey = key;
     this.reposAt = null; // 読んでいるあいだは読み直さない
-    cx.spawn(async (cx) => {
+    this.tasks.spawn(async (cx) => {
       const repos = {};
       for (const space of local) {
         try {
@@ -99,8 +104,8 @@ export default class Spaces extends View {
     });
   }
 
-  rootOf(cwd, cx) {
-    return repoRootNow(this.roots, cwd, cx);
+  rootOf(cwd) {
+    return repoRootNow(this.roots, cwd, this.tasks);
   }
 
   // タブの名前と記号。記号は代表の pane のもの、名前は rename した名前か代表の pane の名前
@@ -122,7 +127,7 @@ export default class Spaces extends View {
       processName,
       shell: Boolean(program?.shell),
       cwd: pane.cwd,
-      repoRoot: remote ? null : this.rootOf(pane.cwd, cx),
+      repoRoot: remote ? null : this.rootOf(pane.cwd),
       home: home(),
     });
   }
@@ -201,7 +206,7 @@ export default class Spaces extends View {
   render(cx) {
     this.syncAgentsBlock();
     const spaceList = spaces();
-    this.refreshRepos(spaceList, cx);
+    this.refreshRepos(spaceList);
     const allPanes = panes();
     const termPanes = allPanes.filter((p) => p.terminal);
     for (const p of allPanes) if (p.focused && p.terminal) this.activePane.set(p.tab, p.pane);

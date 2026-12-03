@@ -1,7 +1,7 @@
 // mod が共有する、ファイルと git の読み込み。正本は config/herdr-app/shared/data.js。
 // ui.js と同じく、使う mod のフォルダに cp で写す。
 import * as fs from "fs/promises";
-import { appHome, checking, exec, readTextFile, watchFolder } from "herdr";
+import { appHome, checking, exec, readTextFile, run, watchFolder } from "herdr";
 
 async function readJsonDir(dir) {
   let names;
@@ -67,6 +67,27 @@ export function watchJsonDir(cx, subdir, onChange) {
   };
 }
 
+// レイアウトを切り替えた直後の render の中で始めたタスクと timer、render の中で promise を解決して
+// 起こしたタスクは、その後に始めたものまで含めて、cx.notify() が描き直しに届かない (herdr-app の挙動)。
+// render から始める仕事は、init で作ったこれの spawn に積む。spawn は自分の mod へ WAKE_COMMAND を
+// run で送り、init の nextCommand() のループがそれを受けて drain(cx) を呼ぶ。命令は render が返った
+// あとに herdr が別の呼び出しで届けるので、init のループの cx から始まる。mod は自分の名前を渡す。
+// 確認 (checking) のあいだは仕事を始めない
+export const WAKE_COMMAND = "wake";
+export function taskStarter(mod) {
+  const jobs = [];
+  return {
+    spawn(job) {
+      if (checking()) return;
+      jobs.push(job);
+      run(`${mod}.${WAKE_COMMAND}`);
+    },
+    drain(cx) {
+      while (jobs.length > 0) cx.spawn(jobs.shift());
+    },
+  };
+}
+
 // git の外、または時間切れを覚えておく時間。過ぎたら読み直す (後から git init したリポジトリを拾う)
 export const RETRY_MS = 30_000;
 
@@ -90,15 +111,16 @@ export function repoRoot(cwd) {
   return entry.promise;
 }
 
-// 描くときに同期で引く git のルート。cache は呼ぶ側の Map。まだ読んでいなければ読み始めて
-// 今わかっている値 (初めは null) を返し、値が変わったら描き直す。git の外は RETRY_MS たったら読み直す
-export function repoRootNow(cache, cwd, cx) {
+// 描くときに同期で引く git のルート。cache は呼ぶ側の Map、tasks は init で作った taskStarter。
+// まだ読んでいなければ読み始めて今わかっている値 (初めは null) を返し、値が変わったら描き直す。
+// git の外は RETRY_MS たったら読み直す
+export function repoRootNow(cache, cwd, tasks) {
   if (!cwd) return null;
   const hit = cache.get(cwd);
   if (hit && (hit.root !== null || hit.loading || Date.now() - hit.at < RETRY_MS)) return hit.root;
   const entry = { root: hit?.root ?? null, loading: true, at: 0 };
   cache.set(cwd, entry);
-  cx.spawn(async (cx) => {
+  tasks.spawn(async (cx) => {
     const root = await repoRoot(cwd);
     const changed = root !== entry.root;
     Object.assign(entry, { root, loading: false, at: Date.now() });

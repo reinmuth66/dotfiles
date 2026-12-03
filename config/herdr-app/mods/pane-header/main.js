@@ -3,9 +3,9 @@
 // 同梱の pane mod を元にした。props: { pane, terminal }。押すとその枠に移る
 import { View, div, image, svg, PathBuilder } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { home, panes, props, run, shared } from "herdr";
+import { checking, home, nextCommand, panes, props, run, shared } from "herdr";
 import { GLYPH, GLYPH_INK, METRICS, PALETTE, TONE, agentIconSpec, cells, arcSteps, glyphSizeOf, isRemoteAddress } from "./ui.js";
-import { repoRootNow, watchJsonDir } from "./data.js";
+import { WAKE_COMMAND, repoRootNow, taskStarter, watchJsonDir } from "./data.js";
 import { RESIZE_KEY, headerFor, isAgentPane, isResizeTarget } from "./logic.js";
 
 const FONT = "Moralerspace Neon HW";
@@ -62,9 +62,16 @@ export default class PaneHeader extends View {
   init(_props, cx) {
     this.sessions = {};
     this.roots = new Map(); // cwd → git のルート (repoRootNow が使う)
+    this.tasks = taskStarter("pane-header");
     this.watch = watchJsonDir(cx, "sessions", (files) => {
       this.sessions = files;
       cx.notify();
+    });
+    if (checking()) return;
+    cx.spawn(async (cx) => {
+      for (;;) {
+        if ((await nextCommand()) === WAKE_COMMAND) this.tasks.drain(cx);
+      }
     });
   }
 
@@ -72,8 +79,8 @@ export default class PaneHeader extends View {
     this.watch?.cancel();
   }
 
-  rootOf(cwd, cx) {
-    return repoRootNow(this.roots, cwd, cx);
+  rootOf(cwd) {
+    return repoRootNow(this.roots, cwd, this.tasks);
   }
 
   // 輪とアイコンを同じ中心に重ねる
@@ -134,7 +141,7 @@ export default class PaneHeader extends View {
     const h = headerFor({
       pane: p,
       session: remote || p.terminal == null ? null : (this.sessions[p.terminal] ?? null),
-      repoRoot: remote || isAgentPane(p) ? null : this.rootOf(p.cwd, cx),
+      repoRoot: remote || isAgentPane(p) ? null : this.rootOf(p.cwd),
       home: home(),
     });
     const el = h_flex()

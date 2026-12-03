@@ -22,7 +22,7 @@ import {
   watchFolder,
 } from "herdr";
 import { GLYPH, GLYPH_INK, METRICS, PALETTE, REMOTE_LABEL, cells, isRemoteAddress, isRemoteSpace } from "./ui.js";
-import { RETRY_MS, repoRoot, watchJsonDir } from "./data.js";
+import { RETRY_MS, WAKE_COMMAND, repoRoot, taskStarter, watchJsonDir } from "./data.js";
 import {
   GIT_STYLE,
   branchView,
@@ -236,6 +236,7 @@ export default class Tree extends View {
     // wtr に出した開く依頼。{ id, pane: wtr の枠, tab }。status.json の段階を見て focus を動かす
     this.openRequest = null;
     this.lastPrefetchKey = null;
+    this.tasks = taskStarter("tree");
     cx.spawn(async (cx) => {
       try {
         const text = await readTextFile(`${appHome()}/data/yazi-icons.json`);
@@ -263,6 +264,10 @@ export default class Tree extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
+        if (c === WAKE_COMMAND) {
+          this.tasks.drain(cx);
+          continue;
+        }
         if (c === "focus") this.handle.focus();
         if (c === "toggle") this.toggleFocus();
         cx.notify();
@@ -303,8 +308,9 @@ export default class Tree extends View {
     return `${this.root}/${entry.rel}`;
   }
 
-  // space が変わったら根を決め直す。git のルートは非同期なので、決まるまでは前の根のまま
-  updateRoot(pane, cx) {
+  // space が変わったら根を決め直す。git のルートは非同期なので、決まるまでは前の根のまま。
+  // render から呼ぶ。読み込みと見張りは this.tasks のタスクから始める
+  updateRoot(pane) {
     const space = currentSpace();
     const remote = isRemoteSpace(space) || (pane != null && isRemoteAddress(pane.pane));
     const key = space ? JSON.stringify([space.id, space.folder, space.machine, remote]) : null;
@@ -314,11 +320,11 @@ export default class Tree extends View {
     this.spaceKey = key;
     this.noRepoAt = null;
     if (!space || remote) {
-      this.setRoot(null, false, Boolean(space), cx);
+      this.setRoot(null, false, Boolean(space), null);
       return;
     }
     if (checking()) return;
-    cx.spawn(async (cx) => {
+    this.tasks.spawn(async (cx) => {
       const top = space.folder ? await repoRoot(space.folder) : null;
       if (this.spaceKey !== key) return;
       if (!top) this.noRepoAt = Date.now();
@@ -431,12 +437,12 @@ export default class Tree extends View {
   }
 
   // 指定フォルダを読み込んでキャッシュに入れる (移動時と先読みの両方で使う)
-  loadDir(rel, cx, { onReady = null } = {}) {
+  loadDir(rel, { onReady = null } = {}) {
     const context = this.context;
     if (!context || checking()) return;
     if (this.loadingDirs.has(rel)) return;
     this.loadingDirs.add(rel);
-    cx.spawn(async (cx) => {
+    this.tasks.spawn(async (cx) => {
       try {
         const entries = await readFolder(rel ? `${context.root}/${rel}` : context.root);
         if (context.stopped) return;
@@ -456,13 +462,13 @@ export default class Tree extends View {
   }
 
   // カーソルが乗っているフォルダの 1 段下を先読みしておき、l を押した瞬間に遅延なく入れるようにする
-  prefetchHovered(cx) {
+  prefetchHovered() {
     const entry = this.entries[this.cursor];
     if (!entry?.dir || !this.context || checking()) return;
     const key = `${this.root}:${entry.rel}`;
     if (this.cache.has(entry.rel) || this.lastPrefetchKey === key) return;
     this.lastPrefetchKey = key;
-    this.loadDir(entry.rel, cx);
+    this.loadDir(entry.rel);
   }
 
   // 今の表示一覧を再計算し、記憶していた項目名に合わせてカーソルを合わせる
@@ -491,19 +497,19 @@ export default class Tree extends View {
     if (this.cache.has(rel)) {
       this.syncEntries(0);
       this.selectCurrent(cx, { immediate: false });
-      this.prefetchHovered(cx);
+      this.prefetchHovered();
       // 親や既訪問フォルダはキャッシュで即表示しつつ、裏で最新化
-      this.loadDir(rel, cx);
+      this.loadDir(rel);
     } else {
       this.entries = [];
       this.cursor = -1;
-      this.loadDir(rel, cx, {
+      this.loadDir(rel, {
         onReady: (_entries, cx) => {
           if (this.cwd !== rel) return;
           this.syncEntries(0);
           this.scrollReveal = true;
           this.selectCurrent(cx, { immediate: false });
-          this.prefetchHovered(cx);
+          this.prefetchHovered();
         },
       });
     }
@@ -609,7 +615,7 @@ export default class Tree extends View {
     if (entry) this.cursorByDir.set(this.cwd, entry.name);
     this.scrollReveal = true;
     this.selectCurrent(cx, { immediate: false });
-    this.prefetchHovered(cx);
+    this.prefetchHovered();
   }
 
   // ブランチの欄が出ているときだけ開ける。対象はツリーの根のリポジトリ (detached HEAD でも開ける)
@@ -1029,7 +1035,7 @@ export default class Tree extends View {
           this.enterDir(entry.rel, cx);
         } else {
           this.selectCurrent(cx, { immediate: true, force: true });
-          this.prefetchHovered(cx);
+          this.prefetchHovered();
         }
         cx.notify();
       })
@@ -1144,7 +1150,7 @@ export default class Tree extends View {
 
   renderBody(cx) {
     const pane = currentPane();
-    this.updateRoot(pane, cx);
+    this.updateRoot(pane);
     const isFocused = this.handle.is_focused();
     const base = v_flex()
       .id("tree")
@@ -1182,7 +1188,7 @@ export default class Tree extends View {
     if (!branch) this.picker = null;
 
     this.syncEntries(Math.max(0, this.cursor));
-    this.prefetchHovered(cx);
+    this.prefetchHovered();
 
     if (this.scrollReveal && this.cursor >= 0) {
       this.scroll.scroll_to_item(this.cursor);
