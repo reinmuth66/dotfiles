@@ -16,6 +16,8 @@ let
     permissions.allow = [
       # MCP の確認は hook では消せないため設定で許可する
       "mcp(*)"
+      # 以下の sandbox の話は、利用者が開く agy と peer ask の子のもの。peer work の子は
+      # --dangerously-skip-permissions と sandbox-exec で動く (config/claude/peer/work-logic.mjs)。
       # Auto mode は terminal sandbox を必ず使う (enableTerminalSandbox = false は効かない)。
       # sandbox は既定で /nix と ~/.config を読めず、ログインシェル (Nix の zsh)、git、nix が起動できないので、読み取りだけ許す。
       # nix daemon の socket は許せないので、nix shell などは一度失敗してから sandbox の外で走り直す
