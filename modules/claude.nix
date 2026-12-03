@@ -18,8 +18,6 @@ let
     # 端末のほかのツールと同じ Catppuccin Macchiato (config/claude/themes/)
     theme = "custom:catppuccin-macchiato";
     permissions.defaultMode = "default";
-    # 自前の mod (config/claude/mods/) を常に読み込ませる。複数は区切り文字 (:) でつなぐ
-    env.CLAUDE_CODE_PLUGIN_DIRS = "${claudeDir}/mods/agy";
     statusLine = {
       type = "command";
       command = "~/.claude/statusline.sh";
@@ -133,7 +131,5 @@ in
     ".claude/peer".source = config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/peer";
     # Claude Code はこのフォルダを見張るので、テーマの編集は開いているセッションにも効く
     ".claude/themes".source = config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/themes";
-    # mod は CLAUDE_CODE_PLUGIN_DIRS (上の settings.env) で読み込ませる
-    ".claude/mods/agy".source = config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/mods/agy";
   };
 }

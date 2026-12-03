@@ -1,5 +1,5 @@
-// agy:worker の判断の部分。副作用のない関数だけを置く。register.ts が呼ぶ。
-// hooks のモジュールは Node の組み込みを使えないので、POSIX の path.resolve を自前で持つ。
+// peer work (agy への実装と確認の委任) の判断の部分。副作用のない関数だけを置く。work.mjs が呼ぶ。
+// POSIX の path.resolve と同じものを持つ (resolvePath)。
 export function resolvePath(...segments) {
   let start = 0;
   for (let i = segments.length - 1; i >= 0; i--) {
@@ -97,20 +97,53 @@ export function modelFrom(delegation) {
   return { model: v };
 }
 
-// peer ask に渡す引数配列を組み立てる。新しい依頼は target: "agy"、SendMessage の続きは前の端末の名前。
-export function peerArgv({ taskFile, model, cwd, timeout = 1800, name, target = "agy" }) {
-  return [
-    "peer",
-    "ask",
-    target,
-    "--task-file",
-    taskFile,
-    ...(cwd ? ["--cwd", cwd] : []),
-    "--timeout",
-    String(timeout),
-    ...(model ? ["--model", model] : []),
-    ...(name ? ["--name", name] : []),
+// 子の sandbox-exec のプロファイル。全部を許し、書き込みだけを決めた場所に絞る。
+// パスは -D で渡して (param ...) で引く (文字列をつないで作らない)。Seatbelt は実パスで比べる。
+// 実装役は作業ディレクトリ (WORK) を、確認役は報告ファイル (REPORT) の 1 つだけを書ける
+export function sandboxProfile(role, hasReport) {
+  const home = (p) => `(subpath (string-append (param "HOME") "${p}"))`;
+  const allowed = [
+    ...(role === "review" ? (hasReport ? ['(literal (param "REPORT"))'] : []) : ['(subpath (param "WORK"))']),
+    '(subpath (param "TMP"))',
+    '(subpath "/private/tmp")',
+    '(subpath "/dev")',
+    home("/.gemini"),
+    home("/Library/Application Support/antigravity"),
+    home("/Library/Caches/antigravity"),
+    '(subpath (param "DATA"))',
+    home("/.cache"),
   ];
+  return `(version 1)\n(allow default)\n(deny file-write*)\n(allow file-write*\n  ${allowed.join("\n  ")})\n`;
+}
+
+// 子の argv の頭に付ける sandbox-exec。パスは全部実パスで渡す
+export function sandboxPrefix({ role, workDir, reportFile, tmpDir, home, dataDir }) {
+  const hasReport = role === "review" && reportFile !== null;
+  return [
+    "sandbox-exec",
+    "-p",
+    sandboxProfile(role, hasReport),
+    "-D",
+    `WORK=${workDir}`,
+    "-D",
+    `TMP=${tmpDir}`,
+    "-D",
+    `HOME=${home}`,
+    "-D",
+    `DATA=${dataDir}`,
+    ...(hasReport ? ["-D", `REPORT=${reportFile}`] : []),
+  ];
+}
+
+// 承認待ちを起こさないための agy の引数。権限の確認を飛ばし、作業ディレクトリを信頼済みとして渡す
+// (--settings はそのセッションだけで、settings.json には保存されない)
+export function agyWorkArgs(workDir) {
+  return ["--dangerously-skip-permissions", "--settings", JSON.stringify({ trustedWorkspaces: [workDir] })];
+}
+
+// herdr-app の data のフォルダ。statusline.sh と herdr-record.mjs と同じ決め方
+export function dataDirFrom(env) {
+  return env.HERDR_APP_HOME ? `${env.HERDR_APP_HOME}/data` : `${env.HOME}/.config/herdr-app/data`;
 }
 
 // 空の pushInsteadOf はどの URL にも当たり、どの push も agy-push-blocked: に書き換わって失敗する
@@ -216,7 +249,7 @@ export function shouldClose(json) {
   return isLiveTerminal(json) && json.status === "ok";
 }
 
-// peer ask の JSON 出力を agy:worker の結果の形に写す
+// peer の待ちの JSON 出力を peer work の結果の形に写す
 export function fromPeer(json, home) {
   const base = {
     digest: "",
@@ -287,7 +320,7 @@ export function formatReturn(r, home) {
       warn.push("ファイルが途中まで変わっている可能性がある。git status を確かめる");
     }
     if (r.detail) warn.push(r.detail);
-    if (r.status === "no-herdr") warn.push("herdr の外では agy:worker を使えない。Claude の実装役に戻す");
+    if (r.status === "no-herdr") warn.push("herdr の外では peer work を使えない。Claude の実装役に戻す");
     if (r.status === "quota") warn.push("agy の利用枠が尽きた。このあとのタスクも Claude の実装役に回す");
     if (r.status === "auth") warn.push("agy を対話で起動してログインし直す");
   }

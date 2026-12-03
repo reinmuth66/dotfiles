@@ -13,8 +13,11 @@ import {
   shouldClose,
   modelFrom,
   outsideWrites,
-  peerArgv,
   resolvePath,
+  sandboxProfile,
+  sandboxPrefix,
+  agyWorkArgs,
+  dataDirFrom,
   parseWorktrees,
   refsChanged,
   refsSnapshot,
@@ -24,7 +27,7 @@ import {
   treeChanged,
   treeSnapshot,
   workDirFrom,
-} from "./logic.mjs";
+} from "./work-logic.mjs";
 
 test("workDirFrom: 指示の行を取り、なければ cwd", () => {
   assert.equal(workDirFrom("計画: x\n作業ディレクトリ: /r/wt  \n", "/r"), "/r/wt");
@@ -58,20 +61,6 @@ test("modelFrom: 指示の行を取り、なければ hydrogen の medium、不�
   assert.equal(DEFAULT_MODEL, "gemini-4-hydrogen-medium");
   assert.ok("error" in modelFrom("モデル: x; rm -rf /"));
   assert.ok("error" in modelFrom("モデル: Gemini 4"));
-});
-test("peerArgv: 新しい依頼は agy へ、続きは前の端末の名前へ渡す", () => {
-  assert.deepEqual(
-    peerArgv({ taskFile: "/tmp/t.md", model: "gemini-4-hydrogen-high", cwd: "/r", timeout: 1800, target: "agy" }),
-    ["peer", "ask", "agy", "--task-file", "/tmp/t.md", "--cwd", "/r", "--timeout", "1800", "--model", "gemini-4-hydrogen-high"],
-  );
-  assert.deepEqual(
-    peerArgv({ taskFile: "/tmp/t.md", model: "gemini-4-hydrogen-medium", cwd: "/r", timeout: 1800, name: "agy-abc", target: "agy" }),
-    ["peer", "ask", "agy", "--task-file", "/tmp/t.md", "--cwd", "/r", "--timeout", "1800", "--model", "gemini-4-hydrogen-medium", "--name", "agy-abc"],
-  );
-  assert.deepEqual(
-    peerArgv({ taskFile: "/tmp/t2.md", cwd: "/r", timeout: 1800, target: "agy-abc" }),
-    ["peer", "ask", "agy-abc", "--task-file", "/tmp/t2.md", "--cwd", "/r", "--timeout", "1800"],
-  );
 });
 test("gitHooksEnv: core.hooksPath と push 無効化を環境で向ける", () => {
   assert.deepEqual(gitHooksEnv("/m/git-hooks"), {
@@ -250,7 +239,7 @@ test("formatReturn: 失敗では git status を促し、起動前の失敗には
   assert.doesNotMatch(outside, /ファイルが途中まで変わっている可能性がある/);
   const noHerdr = formatReturn(R({ status: "no-herdr", detail: "HC_TERMINAL_ID が無い" }), "/h");
   assert.match(noHerdr, /status: no-herdr/);
-  assert.match(noHerdr, /herdr の外では agy:worker を使えない。Claude の実装役に戻す/);
+  assert.match(noHerdr, /herdr の外では peer work を使えない。Claude の実装役に戻す/);
   assert.doesNotMatch(noHerdr, /ファイルが途中まで変わっている可能性がある/);
 });
 
@@ -295,4 +284,55 @@ test("formatReturn: review では tree_changed と警告を出し、implement �
   assert.doesNotMatch(formatReturn(R({ digest: "d" }), "/h"), /tree_changed/);
   const role = formatReturn(R({ status: "bad-role", detail: "役の指定が不正: x" }), "/h");
   assert.doesNotMatch(role, /ファイルが途中まで変わっている可能性がある/);
+});
+
+test("sandboxProfile: 実装役は WORK を許し、確認役は WORK を許さず REPORT だけ", () => {
+  const impl = sandboxProfile("implement", false);
+  assert.match(impl, /^\(version 1\)\s*\(allow default\)\s*\(deny file-write\*\)/);
+  assert.match(impl, /\(subpath \(param "WORK"\)\)/);
+  assert.doesNotMatch(impl, /REPORT/);
+  for (const p of [
+    '(subpath (param "TMP"))',
+    '(subpath "/private/tmp")',
+    '(subpath "/dev")',
+    '"/.gemini"',
+    '"/Library/Application Support/antigravity"',
+    '"/Library/Caches/antigravity"',
+    '(subpath (param "DATA"))',
+    '"/.cache"',
+  ]) {
+    assert.ok(impl.includes(p), p);
+  }
+  const review = sandboxProfile("review", true);
+  assert.doesNotMatch(review, /param "WORK"/);
+  assert.match(review, /\(literal \(param "REPORT"\)\)/);
+  assert.doesNotMatch(sandboxProfile("review", false), /REPORT/);
+});
+
+test("sandboxPrefix: パスは -D の 1 引数のまま渡し、プロファイルの文に混ぜない", () => {
+  const args = sandboxPrefix({
+    role: "implement",
+    workDir: "/w/日本 語",
+    reportFile: null,
+    tmpDir: "/private/var/folders/x/T",
+    home: "/Users/u",
+    dataDir: "/Users/u/.config/herdr-app/data",
+  });
+  assert.equal(args[0], "sandbox-exec");
+  assert.equal(args[1], "-p");
+  assert.ok(args.includes("WORK=/w/日本 語"));
+  assert.ok(args.includes("TMP=/private/var/folders/x/T"));
+  assert.ok(args.includes("HOME=/Users/u"));
+  assert.ok(args.includes("DATA=/Users/u/.config/herdr-app/data"));
+  assert.ok(!args[2].includes("/w/"));
+  assert.ok(!args.some((a) => a.startsWith("REPORT=")));
+  const review = sandboxPrefix({ role: "review", workDir: "/w", reportFile: "/w/r.md", tmpDir: "/t", home: "/h", dataDir: "/d" });
+  assert.ok(review.includes("REPORT=/w/r.md"));
+  assert.match(review[2], /literal \(param "REPORT"\)/);
+});
+
+test("agyWorkArgs と dataDirFrom", () => {
+  assert.deepEqual(agyWorkArgs("/w"), ["--dangerously-skip-permissions", "--settings", '{"trustedWorkspaces":["/w"]}']);
+  assert.equal(dataDirFrom({ HOME: "/Users/u" }), "/Users/u/.config/herdr-app/data");
+  assert.equal(dataDirFrom({ HOME: "/Users/u", HERDR_APP_HOME: "/h" }), "/h/data");
 });
