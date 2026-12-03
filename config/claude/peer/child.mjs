@@ -157,8 +157,9 @@ export function startChild(io, { parent, home, target, name, model, cwd, prompt,
   };
 }
 
-// 締め切りが無いときの hc wait の 1 回の長さ (秒)。戻ったら待ち直す
-const OPEN_WAIT_SEC = 600;
+// 締め切りが無いときの hc wait の 1 回の長さ (秒)。戻ったら待ち直す。
+// hc wait は同期で走り、その間は SIGTERM の処理が走らないので短くする
+const OPEN_WAIT_SEC = 5;
 
 /**
  * 子の turn が終わるまで待ち、結果を返す。deadlineMs が null なら締め切りを持たず、

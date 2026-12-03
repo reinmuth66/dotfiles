@@ -90,7 +90,7 @@ test("runWork: 実装役の子は sandbox-exec で、WORK と信頼の設定を�
   assert.ok(child.includes("GIT_CONFIG_KEY_0=core.hooksPath"));
   assert.ok(!child.some((a) => a.startsWith("PEER_ROLE=")));
   const wait = io.calls.find((c) => c.argv[1] === "wait").argv;
-  assert.equal(wait[wait.indexOf("--timeout") + 1], "600");
+  assert.equal(wait[wait.indexOf("--timeout") + 1], "5");
 });
 
 test("runWork: 確認役は REPORT に作業ディレクトリから解決したパスを渡し、WORK を許さない", async () => {
@@ -132,6 +132,23 @@ test("runWork: 待つ間 state.terminal に子が入り、終わったら消え�
   await runWork([TASK], ENV, io, state);
   assert.equal(during, "t9");
   assert.equal(state.terminal, null);
+});
+
+test("runWork: 止められて待ちが失敗しても、state.terminal は子を指したまま (シグナルの処理が後で読む)", async () => {
+  const state = { terminal: null };
+  const io = makeIo();
+  const run = io.run;
+  io.run = (argv, opts) => (argv[1] === "wait" ? { status: 143, stdout: "", stderr: "", error: null } : run(argv, opts));
+  const out = await runWork([TASK], ENV, io, state);
+  assert.match(out, /status: error/);
+  assert.equal(state.terminal, "t9");
+});
+
+test("runWork: 締め切りなしの待ちは hc wait を短く区切る (シグナルの処理を長く待たせない)", async () => {
+  const io = makeIo();
+  await runWork([TASK], ENV, io);
+  const wait = io.calls.find((c) => c.argv[1] === "wait").argv;
+  assert.ok(Number(wait[wait.indexOf("--timeout") + 1]) <= 10);
 });
 
 test("interruptChild: 子がいれば hc interrupt を送り、いなければ何もしない", () => {

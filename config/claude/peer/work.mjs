@@ -149,16 +149,15 @@ export async function runWork(argv, env, io, state = { terminal: null }) {
     });
     if ("error" in started) return formatReturn({ ...fromPeer(started.error, home), role }, home);
 
+    // 子を閉じるまで消さない。止められて hc wait が失敗したときも、後で走るシグナルの処理が子を止められるように
     state.terminal = started.terminal;
-    let out;
-    try {
-      out = await waitChild(io, { ...started, deadlineMs: null });
-    } finally {
-      state.terminal = null;
-    }
+    const out = await waitChild(io, { ...started, deadlineMs: null });
     const r = { ...fromPeer(out, home), refsChanged: [], outsideWrites: [], treeChanged: [], role };
     // 結果を受け取ったら子を閉じる (子は依頼 1 つで終わる)
-    if (shouldClose(out)) io.run(["hc", "kill", out.terminal]);
+    if (shouldClose(out)) {
+      io.run(["hc", "kill", out.terminal]);
+      state.terminal = null;
+    }
 
     // 比べられなくても agy の結果は捨てない
     try {
