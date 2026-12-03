@@ -25,7 +25,6 @@ import {
   cells,
   contextColor,
   contextPercent,
-  TONE,
   tone,
 } from "./ui.js";
 import { WAKE_COMMAND, taskStarter, watchJsonDir } from "./data.js";
@@ -51,6 +50,12 @@ import {
 
 const FONT = "Moralerspace Neon HW";
 const PAD_RIGHT = 10;
+
+// エージェントの行の文字の濃さ。focus している行 (on) では全部の文字がそろって一段明るくなる
+const AGENT_TONE = {
+  on: { space: PALETTE.text, title: PALETTE.overlay2, branch: PALETTE.subtext0, time: PALETTE.subtext0 },
+  off: { space: PALETTE.subtext0, title: PALETTE.overlay0, branch: PALETTE.overlay1, time: PALETTE.overlay1 },
+};
 
 const JUMP_STATUS = {
   "jump-blocked": "blocked",
@@ -337,11 +342,10 @@ export default class Agents extends View {
       .child(text);
   }
 
-  rightSide(r, now) {
+  rightSide(r, now, color) {
     const time = r.kind === "agent" ? agentTime(this.times[r.address], now) : null;
     return [
-      // 時間は focus の有無で濃さを変えない
-      ...(time ? [div().flex_none().pr(cells(1)).text_color(TONE.on.extra).child(time)] : []),
+      ...(time ? [div().flex_none().pr(cells(1)).text_color(color).child(time)] : []),
       statusGlyph(r.status),
     ];
   }
@@ -369,16 +373,17 @@ export default class Agents extends View {
     const base = { highlight: r.key === ctx.highlight };
     const c = tone(isFocusRow(r, ctx.focus));
     if (r.kind === "agent") {
-      const name = [div().flex_none().text_color(c.name).child(r.label)];
-      if (r.title) name.push(div().truncate().text_color(theme().dim).child(r.title));
+      const t = AGENT_TONE[isFocusRow(r, ctx.focus) ? "on" : "off"];
+      const name = [div().flex_none().text_color(t.space).child(r.label)];
+      if (r.title) name.push(div().truncate().text_color(t.title).child(r.title));
       return {
         el: this.row(r, {
           ...base,
           second: r.branch,
-          secondColor: TONE.on.extra, // ブランチは focus の有無で濃さを変えない
+          secondColor: t.branch,
           slot: this.agentSlot(r, base.highlight),
           name,
-          right: this.rightSide(r, now),
+          right: this.rightSide(r, now, t.time),
           onSlotClick: r.hasChildren ? () => this.setOpen(r.key, !r.open, ctx.containers) : null,
           onClick: () => run("agent.focus", { terminal: r.address }),
         }),
