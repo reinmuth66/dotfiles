@@ -25,6 +25,7 @@ import {
   cells,
   contextColor,
   contextPercent,
+  TONE,
   tone,
 } from "./ui.js";
 import { WAKE_COMMAND, taskStarter, watchJsonDir } from "./data.js";
@@ -373,7 +374,7 @@ export default class Agents extends View {
         el: this.row(r, {
           ...base,
           second: r.branch,
-          secondColor: c.extra,
+          secondColor: TONE.on.extra, // ブランチは focus の有無で濃さを変えない
           slot: this.agentSlot(r, base.highlight),
           name,
           right: this.rightSide(r, now, c),
