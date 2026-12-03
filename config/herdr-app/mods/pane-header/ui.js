@@ -197,12 +197,13 @@ export function formatTokens(n) {
   return `${(Math.floor(n / 100) / 10).toFixed(1)}K`;
 }
 
-// 秒は出さない (0m、12m、1h05m)
+// 秒は出さない (0m、12m、1h、2d)
 export function formatDuration(ms) {
   const minutes = Math.floor(ms / 60_000);
-  const pad = (n) => String(n).padStart(2, "0");
   if (minutes < 60) return `${minutes}m`;
-  return `${Math.floor(minutes / 60)}h${pad(minutes % 60)}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  return `${Math.floor(hours / 24)}d`;
 }
 
 // 12 時を 0、時計回りに 1 周を 1 とする角度の円周上の点

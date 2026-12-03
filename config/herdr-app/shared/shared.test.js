@@ -55,8 +55,10 @@ test("formatDuration", () => {
   assert.equal(formatDuration(192_000), "3m");
   assert.equal(formatDuration(12 * 60_000 + 5_000), "12m");
   assert.equal(formatDuration(60 * 60_000 - 1000), "59m");
-  assert.equal(formatDuration(60 * 60_000), "1h00m");
-  assert.equal(formatDuration(125 * 60_000), "2h05m");
+  assert.equal(formatDuration(60 * 60_000), "1h");
+  assert.equal(formatDuration(125 * 60_000), "2h");
+  assert.equal(formatDuration(24 * 60 * 60_000 - 1), "23h");
+  assert.equal(formatDuration(50 * 60 * 60_000), "2d");
 });
 test("arcSteps", () => {
   assert.equal(arcSteps(0, 0, 22, 2), null);

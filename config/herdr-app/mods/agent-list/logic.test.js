@@ -45,31 +45,31 @@ test("trackAgentTimes と agentTime", () => {
   let recs = trackAgentTimes({}, [{ address: "t1", status: "working" }], 1000, { t1: { since: 0 } });
   assert.equal(agentTime(recs.t1, 61_000), "1m");
   recs = trackAgentTimes(recs, [{ address: "t1", status: "done" }], 192_000, {});
-  assert.equal(agentTime(recs.t1, 999_999), "3m"); // かかった時間 = 192_000 - since (fallback の 0)
+  assert.equal(agentTime(recs.t1, 192_000 + 3 * 60_000), "3m");
   recs = trackAgentTimes(recs, [{ address: "t1", status: "idle" }], 200_000, {});
-  assert.equal(agentTime(recs.t1, 300_000), null);
+  assert.equal(agentTime(recs.t1, 200_000 + 5 * 60_000), "5m");
+  assert.equal(agentTime(undefined, 8000), null);
   assert.deepEqual(trackAgentTimes(recs, [], 0, {}), {});
 });
 
-test("trackAgentTimes: 同じ状態なら since を変えず、blocked は経過を出し、working に戻ると workedMs を消す", () => {
+test("trackAgentTimes: 同じ状態なら since を変えず、状態が変わると since を更新する", () => {
   let recs = trackAgentTimes({}, [{ address: "t1", status: "blocked" }], 5000, { t1: { since: 2000 } });
   recs = trackAgentTimes(recs, [{ address: "t1", status: "blocked" }], 9000, {});
   assert.equal(recs.t1.since, 2000);
   assert.equal(agentTime(recs.t1, 12_000), "0m");
   recs = trackAgentTimes(recs, [{ address: "t1", status: "working" }], 13_000, {});
-  assert.deepEqual(recs.t1, { status: "working", since: 13_000, workedMs: null });
-  recs = trackAgentTimes(recs, [{ address: "t1", status: "done" }], 20_000, {});
-  recs = trackAgentTimes(recs, [{ address: "t1", status: "working" }], 30_000, {});
-  assert.equal(recs.t1.workedMs, null);
-  // fallback がなければ now から始める。初めて見る done は時間を出さない
+  assert.deepEqual(recs.t1, { status: "working", since: 13_000 });
+  // fallback がなければ now から始める
   recs = trackAgentTimes({}, [{ address: "t2", status: "done" }], 7000, {});
   assert.equal(recs.t2.since, 7000);
-  assert.equal(agentTime(recs.t2, 8000), null);
+  assert.equal(agentTime(recs.t2, 8000), "0m");
   assert.equal(agentTime(undefined, 8000), null);
 });
 
 test("nextTick", () => {
-  assert.equal(nextTick({ t1: { status: "idle", since: 0 } }, 5000), null);
+  assert.equal(nextTick({ t1: { status: "idle", since: 0 } }, 5_400), 54_600);
+  assert.equal(nextTick({ t1: { status: "done", since: 0 } }, 2 * 60 * 60_000), null);
+  assert.equal(nextTick({}, 0), null);
   assert.equal(nextTick({ t1: { status: "working", since: 0 } }, 5_400), 54_600); // 1 分未満でも次の分まで
   assert.equal(nextTick({ t1: { status: "working", since: 0 } }, 12 * 60_000 + 30_000), 30_000); // 分の表示になったら次の分まで
   assert.equal(nextTick({ t1: { status: "working", since: 0 }, t2: { status: "blocked", since: 0 } }, 12 * 60_000 + 30_000), 30_000);

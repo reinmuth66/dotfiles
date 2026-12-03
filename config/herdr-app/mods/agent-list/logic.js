@@ -45,18 +45,17 @@ export function collectSubagents(liveAgents, activity, terminals, sessions = {},
   return out;
 }
 
-// 状態が変わった時刻と、working から done までにかかった時間を覚える
+// 状態が変わった時刻を覚える
 export function trackAgentTimes(prev, agents, now, fallback) {
   const next = {};
   for (const { address, status } of agents) {
     const old = prev[address];
     if (!old) {
-      next[address] = { status, since: fallback[address]?.since ?? now, workedMs: null };
+      next[address] = { status, since: fallback[address]?.since ?? now };
     } else if (old.status === status) {
       next[address] = old;
     } else {
-      const workedMs = old.status === "working" && status === "done" ? now - old.since : null;
-      next[address] = { status, since: now, workedMs };
+      next[address] = { status, since: now };
     }
   }
   return next;
@@ -64,17 +63,15 @@ export function trackAgentTimes(prev, agents, now, fallback) {
 
 export function agentTime(rec, now) {
   if (!rec) return null;
-  if (rec.status === "working" || rec.status === "blocked") return formatDuration(Math.max(0, now - rec.since));
-  if (rec.status === "done" && rec.workedMs != null) return formatDuration(rec.workedMs);
-  return null;
+  return formatDuration(Math.max(0, now - rec.since));
 }
 
 // 出している時間の文字 (分の単位) が次に変わるまでの ms。最小 1000
 export function nextTick(recs, now) {
   let best = null;
   for (const rec of Object.values(recs)) {
-    if (rec.status !== "working" && rec.status !== "blocked") continue;
     const elapsed = Math.max(0, now - rec.since);
+    if (elapsed >= 60 * 60_000) continue;
     const wait = Math.max(1000, 60_000 - (elapsed % 60_000));
     if (best === null || wait < best) best = wait;
   }
