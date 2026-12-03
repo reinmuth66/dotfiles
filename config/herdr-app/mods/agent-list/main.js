@@ -7,6 +7,7 @@ import {
   checking,
   focused,
   nextCommand,
+  panes,
   run,
   setAgentOrder,
   spaces,
@@ -27,9 +28,7 @@ import {
   tone,
 } from "./ui.js";
 import { WAKE_COMMAND, taskStarter, watchJsonDir } from "./data.js";
-import { describe } from "./domains.js";
 import {
-  activityFor,
   agentOrder,
   agentTime,
   attentionContainers,
@@ -205,7 +204,6 @@ export default class Agents extends View {
         agents: liveAgents,
         terminals: terminals(),
         subagents: {},
-        sessions: this.sessions,
         collapsed: new Set(),
         times: this.times,
       });
@@ -271,7 +269,7 @@ export default class Agents extends View {
   // baseline: まとまりの見出し。印を木構造の記号の枠ではなく、帯の全体の記号の列 (glyphCol) に置く
   // second: 2 行目の文 (エージェントの行だけ)。名前の文字の頭に揃える
   // gap: 記号の枠と名前の間 (px)
-  row(r, { slot, name, right = [], onClick, onSlotClick = null, highlight = false, baseline = false, second = null, gap = cells(METRICS.gapCells) }) {
+  row(r, { slot, name, right = [], onClick, onSlotClick = null, highlight = false, baseline = false, second = null, secondColor = theme().dim, gap = cells(METRICS.gapCells) }) {
     const indent = METRICS.padLeft + r.depth * cells(METRICS.indentCells);
     const slotBox = div()
       .relative()
@@ -315,7 +313,7 @@ export default class Agents extends View {
               .items_center()
               .pl(nameLeft)
               .pr(PAD_RIGHT)
-              .child(div().truncate().text_color(theme().dim).child(second)),
+              .child(div().truncate().text_color(secondColor).child(second)),
           )
       : line;
     return el
@@ -370,21 +368,19 @@ export default class Agents extends View {
     const c = tone(isFocusRow(r, ctx.focus));
     if (r.kind === "agent") {
       const name = [div().flex_none().text_color(c.name).child(r.label)];
-      if (r.spaceName) name.push(div().truncate().text_color(c.extra).child(r.spaceName));
-      const actions = activityFor(r.address, this.activity, ctx.liveAgents, this.sessions)?.actions;
-      const list = Array.isArray(actions) ? actions.filter((a) => a && typeof a === "object") : [];
-      const second = describe(list[0] ?? null);
+      if (r.title) name.push(div().truncate().text_color(theme().dim).child(r.title));
       return {
         el: this.row(r, {
           ...base,
-          second,
+          second: r.branch,
+          secondColor: c.extra,
           slot: this.agentSlot(r, base.highlight),
           name,
           right: this.rightSide(r, now, c),
           onSlotClick: r.hasChildren ? () => this.setOpen(r.key, !r.open, ctx.containers) : null,
           onClick: () => run("agent.focus", { terminal: r.address }),
         }),
-        lines: second ? 2 : 1,
+        lines: r.branch ? 2 : 1,
       };
     }
     if (r.kind === "sub") {
@@ -429,13 +425,17 @@ export default class Agents extends View {
     const containers = [...new Set([...focusOnly, ...attentionContainers({ agents: liveAgents, terminals: termList })])];
     this.held = pruneHeld(this.held, containers);
     const collapsed = effectiveCollapsed(this.collapsed, containers, this.held);
+    const branches = {};
+    for (const p of panes()) {
+      if (p.terminal != null && p.branch) branches[p.terminal] = p.branch;
+    }
     const rows = buildGroups({
       agents: liveAgents,
       terminals: termList,
       subagents,
-      sessions: this.sessions,
       collapsed,
       times: this.times,
+      branches,
     });
     setAgentOrder(agentOrder(rows));
     this.schedule(liveAgents, now);

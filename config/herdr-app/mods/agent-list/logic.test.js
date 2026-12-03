@@ -7,6 +7,7 @@ import {
   nextTick,
   parentOf,
   buildGroups,
+  agentTitle,
   oldestWith,
   isFocusRow,
   agentOrder,
@@ -98,7 +99,7 @@ test("buildGroups: サブエージェントは depth 2、エージェントの�
   const agents = [ag("t1", "working")];
   const rows = buildGroups({ agents, subagents: { t1: [{ id: "x", type: "Explore" }] }, sessions: {}, collapsed: new Set() });
   assert.deepEqual(rows.map((r) => [r.key, r.depth]), [["group:working", 0], ["agent:t1", 1], ["sub:t1:x", 2]]);
-  assert.equal(rows[1].spaceName, "dotfiles");
+  assert.equal(rows[1].label, "dotfiles");
   assert.equal(rows[0].open, true);
   assert.deepEqual(buildGroups({ agents: [], subagents: {}, sessions: {}, collapsed: new Set() }), []);
 });
@@ -358,4 +359,28 @@ test("fitHeight: 行の数 × 1 行の高さを、下限と上限の間に収め
   assert.equal(fitHeight(3, { row: 24, min: 24, max: 480 }), 72);
   assert.equal(fitHeight(0, { row: 24, min: 24, max: 480 }), 24);
   assert.equal(fitHeight(40, { row: 24, min: 24, max: 480 }), 480);
+});
+
+test("agentTitle: 先頭の記号を落とし、既定の題は null", () => {
+  const program = { name: "Claude Code", key: "claude" };
+  assert.equal(agentTitle({ address: "t1", program, title: "✳ Herdr agent-list 表示仕様" }), "Herdr agent-list 表示仕様");
+  assert.equal(agentTitle({ address: "t1", program, title: "✳" }), null);
+  assert.equal(agentTitle({ address: "t1", program, title: "t1" }), null);
+  assert.equal(agentTitle({ address: "t1", program, title: "Claude Code" }), null);
+  assert.equal(agentTitle({ address: "t1", program, title: "claude" }), null);
+  assert.equal(agentTitle({ address: "t1", program, title: "~/dotfiles" }), null);
+  assert.equal(agentTitle({ address: "t1", program, title: "reinmuth@laptop: ~" }), null);
+  assert.equal(agentTitle({ address: "t1", program, title: "" }), null);
+  assert.equal(agentTitle({ address: "t1", program }), null);
+});
+
+test("buildGroups: エージェントの行は space 名、題、ブランチを持つ", () => {
+  const agent = { address: "t1", status: "working", space: "s1", space_name: "dotfiles", tab: "tb1", title: "✳ Fix tree", program: { name: "Claude Code", key: "claude" } };
+  const [, row] = buildGroups({ agents: [agent], subagents: {}, collapsed: new Set(), branches: { t1: "main" } });
+  assert.equal(row.label, "dotfiles");
+  assert.equal(row.title, "Fix tree");
+  assert.equal(row.branch, "main");
+  const [, bare] = buildGroups({ agents: [{ ...agent, title: "" }], subagents: {}, collapsed: new Set() });
+  assert.equal(bare.title, null);
+  assert.equal(bare.branch, null);
 });

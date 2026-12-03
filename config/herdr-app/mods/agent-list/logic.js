@@ -78,13 +78,31 @@ export function nextTick(recs, now) {
   return best;
 }
 
-const agentLabel = (agent, sessions) => contextFor(agent.address, sessions)?.model || agent.program?.name || agent.tab_name;
+const cleanTitle = (s) =>
+  (s ?? "").replace(/^(?:\[ [!.] \] |[✋⏳]\uFE0F?(?=\s)|(?!(?:\p{Emoji}\uFE0F|[#*]\u20E3))[^\p{L}\p{N}\p{Ps}\p{Pi}\p{Emoji_Presentation}])+/u, "").trim();
 
-const agentRow = (agent, depth, sessions, extra = {}) => ({
+export function agentTitle(agent) {
+  const live = cleanTitle(agent.title);
+  // cleanTitle() は先頭の ~ や / も落とすため、パスの判定は記号だけ落とした元の題で行う
+  const path = /^[~/]|^[A-Za-z]:\\/.test((agent.title ?? "").replace(/^[^\p{L}\p{N}~/]+/u, ""));
+  const telling =
+    live &&
+    live !== agent.address &&
+    live !== agent.program?.name &&
+    !path &&
+    !live.includes("@") &&
+    live.toLowerCase() !== agent.program?.key;
+  return telling ? live : null;
+}
+
+const agentLabel = (agent) => agent.space_name || agent.program?.name || agent.tab_name;
+
+const agentRow = (agent, depth, extra = {}) => ({
   key: `agent:${agent.address}`,
   kind: "agent",
   depth,
-  label: agentLabel(agent, sessions),
+  label: agentLabel(agent),
+  title: agentTitle(agent),
   program: agent.program ?? null,
   status: agent.status,
   address: agent.address,
@@ -140,7 +158,7 @@ const compareBySince = (times) => (a, b) => {
 // 作業状態で並べる。STATUS_ORDER の順にまとまり、エージェントのいないまとまりは出さない。
 // 親を持つエージェントは親の行の下に字下げで並べ、見出しと数には入れない。
 // まとまりの中は since の古い順 (無いものは後ろ、同じなら今の順)
-export function buildGroups({ agents, terminals = [], subagents, sessions = {}, collapsed, times = {} }) {
+export function buildGroups({ agents, terminals = [], subagents, collapsed, times = {}, branches = {} }) {
   const roots = [];
   const childrenByParent = new Map();
   for (const agent of agents) {
@@ -159,9 +177,9 @@ export function buildGroups({ agents, terminals = [], subagents, sessions = {}, 
     const subs = subagents[agent.address] ?? [];
     const open = !collapsed.has(`agent:${agent.address}`);
     rows.push(
-      agentRow(agent, depth, sessions, {
+      agentRow(agent, depth, {
         spaceId: agent.space,
-        spaceName: agent.space_name,
+        branch: branches[agent.address] ?? null,
         hasChildren: kids.length > 0 || subs.length > 0,
         open,
       }),
