@@ -119,7 +119,7 @@ test("parentOf: 生きているエージェントを親に持つときだけ親�
 });
 
 test("buildGroups: 子は親の行の下に字下げで並び、自分の状態の見出しには出ず、数にも入らない", () => {
-  const agents = [ag("t1", "working"), ag("t2", "blocked")];
+  const agents = [ag("t1", "working"), ag("t2", "idle")];
   const terms = [{ address: "t2", parent: "t1", state: "live" }];
   const rows = buildGroups({ agents, terminals: terms, subagents: {}, collapsed: new Set(), times: {} });
   assert.deepEqual(rows.map((r) => [r.kind, r.key, r.depth]), [
@@ -128,8 +128,28 @@ test("buildGroups: 子は親の行の下に字下げで並び、自分の状態�
     ["agent", "agent:t2", 2],
   ]);
   assert.equal(rows[0].count, 1);
-  assert.equal(rows[2].status, "blocked"); // 子は自分の状態
+  assert.equal(rows[2].status, "idle"); // 子は自分の状態
   assert.equal(rows[1].hasChildren, true);
+});
+
+test("buildGroups: 親は、親と子孫で一番急ぐ状態のまとまりに入り、行の印は親自身の状態", () => {
+  const agents = [ag("t1", "idle"), ag("t2", "working"), ag("t3", "idle"), ag("t4", "blocked")];
+  const terms = [
+    { address: "t2", parent: "t1", state: "live" },
+    { address: "t4", parent: "t2", state: "live" }, // 孫
+  ];
+  const rows = buildGroups({ agents, terminals: terms, subagents: {}, collapsed: new Set(), times: {} });
+  assert.deepEqual(rows.map((r) => [r.kind, r.key]), [
+    ["group", "group:blocked"],
+    ["agent", "agent:t1"],
+    ["agent", "agent:t2"],
+    ["agent", "agent:t4"],
+    ["group", "group:idle"],
+    ["agent", "agent:t3"],
+  ]);
+  assert.equal(rows[1].status, "idle");
+  const noGrandchild = buildGroups({ agents: agents.slice(0, 3), terminals: terms, subagents: {}, collapsed: new Set(), times: {} });
+  assert.deepEqual(noGrandchild.filter((r) => r.kind === "group").map((r) => [r.key, r.count]), [["group:working", 1], ["group:idle", 1]]);
 });
 
 test("buildGroups: 孫は子の下、循環する parent でも止まる", () => {
@@ -149,7 +169,7 @@ test("buildGroups: 孫は子の下、循環する parent でも止まる", () =>
 });
 
 test("buildGroups: 親の行を畳むと子 (エージェントもサブエージェントも) を隠す", () => {
-  const agents = [ag("t1", "working"), ag("t2", "blocked")];
+  const agents = [ag("t1", "working"), ag("t2", "idle")];
   const terms = [{ address: "t2", parent: "t1", state: "live" }];
   const rows = buildGroups({ agents, terminals: terms, subagents: { t1: [{ id: "s1", type: "Explore" }] }, collapsed: new Set(["agent:t1"]), times: {} });
   assert.deepEqual(rows.map((r) => r.key), ["group:working", "agent:t1"]);
@@ -261,7 +281,15 @@ test("agentOrder と stepAgent は子を含み、stepGroup は見出しの先頭
   assert.equal(stepGroup(rows, { terminal: "t2" }, 1), "t3");
 });
 
-test("oldestWith: その状態で since が一番古いエージェント (子を含む)。記録の無いものは後ろ、いなければ null", () => {
+test("oldestWith: 子は飛ばし、親はまとまりの状態で選ぶ", () => {
+  const agents = [ag("t1", "idle"), ag("t2", "working"), ag("t3", "working")];
+  const terms = [{ address: "t2", parent: "t1", state: "live" }];
+  const times = { t1: { status: "idle", since: 100 }, t2: { status: "working", since: 50 }, t3: { status: "working", since: 200 } };
+  assert.equal(oldestWith(agents, times, "working", terms), "t1"); // t2 は子なので飛ばす。t1 は子が working なので Working
+  assert.equal(oldestWith(agents, times, "idle", terms), null);
+});
+
+test("oldestWith: その状態で since が一番古いエージェント。記録の無いものは後ろ、いなければ null", () => {
   const agents = [ag("t1", "blocked"), ag("t2", "blocked"), ag("t3", "blocked"), ag("t4", "done")];
   const times = { t1: { status: "blocked", since: 300 }, t2: { status: "blocked", since: 100 } };
   assert.equal(oldestWith(agents, times, "blocked"), "t2");
@@ -276,9 +304,10 @@ test("focusContainers: 親なしはまとまりの鍵、子は外から内の順
     { address: "t3", parent: "t2", state: "live" },
   ];
   const focus = { space: "s1", tab: "a", pane: "p1", terminal: "t1" };
-  assert.deepEqual(focusContainers({ agents, terminals: terms, focus }), ["group:working"]);
-  assert.deepEqual(focusContainers({ agents, terminals: terms, focus: { ...focus, terminal: "t2" } }), ["group:working", "agent:t1"]);
-  assert.deepEqual(focusContainers({ agents, terminals: terms, focus: { ...focus, terminal: "t3" } }), ["group:working", "agent:t1", "agent:t2"]);
+  // まとまりは親と子孫で一番急ぐ状態 (t2 の blocked)
+  assert.deepEqual(focusContainers({ agents, terminals: terms, focus }), ["group:blocked"]);
+  assert.deepEqual(focusContainers({ agents, terminals: terms, focus: { ...focus, terminal: "t2" } }), ["group:blocked", "agent:t1"]);
+  assert.deepEqual(focusContainers({ agents, terminals: terms, focus: { ...focus, terminal: "t3" } }), ["group:blocked", "agent:t1", "agent:t2"]);
   assert.deepEqual(focusContainers({ agents, terminals: terms, focus: { ...focus, terminal: "other" } }), []);
 });
 
@@ -338,7 +367,7 @@ test("attentionContainers: 入力待ちか完了の子は、親の見出しと�
     { address: "t2", parent: "t1", state: "live" },
     { address: "t4", parent: "t3", state: "live" },
   ];
-  assert.deepEqual(attentionContainers({ agents, terminals: terms }), ["group:idle", "agent:t1", "group:working", "agent:t3"]);
+  assert.deepEqual(attentionContainers({ agents, terminals: terms }), ["group:blocked", "agent:t1", "group:done", "agent:t3"]);
 });
 
 test("attentionContainers: working と idle の子、親を持たないエージェントは何も返さない", () => {
@@ -353,7 +382,7 @@ test("attentionContainers: 孫は一番上の親の見出しと、親たち全�
     { address: "t2", parent: "t1", state: "live" },
     { address: "t3", parent: "t2", state: "live" },
   ];
-  assert.deepEqual(attentionContainers({ agents, terminals: terms }), ["group:idle", "agent:t1", "agent:t2"]);
+  assert.deepEqual(attentionContainers({ agents, terminals: terms }), ["group:blocked", "agent:t1", "agent:t2"]);
 });
 
 test("fitHeight: 行の数 × 1 行の高さを、下限と上限の間に収める", () => {

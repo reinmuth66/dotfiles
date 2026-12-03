@@ -1,5 +1,5 @@
 // agents mod の一覧の組み立て。herdr に依存しない (node --test で確かめる)。
-import { STATUS, STATUS_ORDER, formatDuration, isRemoteAddress } from "./ui.js";
+import { STATUS, STATUS_ORDER, formatDuration, isRemoteAddress, mostUrgent } from "./ui.js";
 
 // 輪と札の両方で使う。別のコンピューターの端末のセッションは引かない
 export function contextFor(address, sessions) {
@@ -155,8 +155,23 @@ const compareBySince = (times) => (a, b) => {
   return sa - sb;
 };
 
+// 親を持たないエージェントの address → まとまりの状態。自分と子孫 (子のエージェント) のうち、
+// STATUS_ORDER で一番前の状態 (親が idle でも子が working なら working)
+export function groupStatuses(agents, terminals = []) {
+  const byRoot = new Map();
+  for (const agent of agents) {
+    const root = ancestorsOf(agent.address, agents, terminals)[0]?.address ?? agent.address;
+    if (!byRoot.has(root)) byRoot.set(root, []);
+    byRoot.get(root).push(agent.status);
+  }
+  const out = new Map();
+  for (const [root, statuses] of byRoot) out.set(root, mostUrgent(statuses));
+  return out;
+}
+
 // 作業状態で並べる。STATUS_ORDER の順にまとまり、エージェントのいないまとまりは出さない。
 // 親を持つエージェントは親の行の下に字下げで並べ、見出しと数には入れない。
+// 親のまとまりは groupStatuses で決める (親の行の印は親自身の状態)。
 // まとまりの中は since の古い順 (無いものは後ろ、同じなら今の順)
 export function buildGroups({ agents, terminals = [], subagents, collapsed, times = {}, branches = {} }) {
   const roots = [];
@@ -188,8 +203,9 @@ export function buildGroups({ agents, terminals = [], subagents, collapsed, time
     for (const kid of kids) emit(kid, depth + 1);
     for (const sub of subs) rows.push(subRow(agent, sub, depth + 1, agent.status));
   };
+  const groupOf = groupStatuses(agents, terminals);
   for (const status of STATUS_ORDER) {
-    const list = roots.filter((a) => a.status === status).sort(compareBySince(times));
+    const list = roots.filter((a) => groupOf.get(a.address) === status).sort(compareBySince(times));
     if (list.length === 0) continue;
     const open = !collapsed.has(`group:${status}`);
     rows.push({ key: `group:${status}`, kind: "group", depth: 0, label: STATUS[status].label, status, count: list.length, open });
@@ -199,9 +215,11 @@ export function buildGroups({ agents, terminals = [], subagents, collapsed, time
   return rows;
 }
 
-// その状態で since が一番古いエージェント (子を含む) の address。記録の無いものは後ろ、いなければ null
-export function oldestWith(agents, times, status) {
-  const list = agents.filter((a) => a.status === status).sort(compareBySince(times ?? {}));
+// そのまとまり (groupStatuses) の親を持たないエージェントのうち、since が一番古いものの address。
+// 子のエージェントは飛ばす。記録の無いものは後ろ、いなければ null
+export function oldestWith(agents, times, status, terminals = []) {
+  const groupOf = groupStatuses(agents, terminals);
+  const list = agents.filter((a) => groupOf.get(a.address) === status).sort(compareBySince(times ?? {}));
   return list[0]?.address ?? null;
 }
 
@@ -251,19 +269,21 @@ export function focusContainers({ agents = [], terminals = [], focus }) {
   if (!agent) return [];
   const chain = ancestorsOf(agent.address, agents, terminals);
   const top = chain[0] ?? agent;
-  if (!top?.status) return [];
-  return [`group:${top.status}`, ...chain.map((a) => `agent:${a.address}`)];
+  const status = groupStatuses(agents, terminals).get(top.address);
+  if (!status) return [];
+  return [`group:${status}`, ...chain.map((a) => `agent:${a.address}`)];
 }
 
 // 入力待ちか完了の子のエージェントを含む、閉じうるまとまりと親の鍵 (外から内の順、重複なし)
 export function attentionContainers({ agents = [], terminals = [] }) {
   const keys = new Set();
+  const groupOf = groupStatuses(agents, terminals);
   for (const agent of agents) {
     if (agent.status !== "blocked" && agent.status !== "done") continue;
     const chain = ancestorsOf(agent.address, agents, terminals);
     if (chain.length === 0) continue;
-    const top = chain[0];
-    if (top?.status) keys.add(`group:${top.status}`);
+    const status = groupOf.get(chain[0].address);
+    if (status) keys.add(`group:${status}`);
     for (const parent of chain) keys.add(`agent:${parent.address}`);
   }
   return [...keys];

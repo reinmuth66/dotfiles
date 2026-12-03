@@ -200,7 +200,7 @@ export default class Agents extends View {
     const liveAgents = agents();
     const status = JUMP_STATUS[c];
     if (status) {
-      const terminal = oldestWith(liveAgents, this.times, status);
+      const terminal = oldestWith(liveAgents, this.times, status, terminals());
       if (terminal != null) run("agent.focus", { terminal });
       return;
     }
