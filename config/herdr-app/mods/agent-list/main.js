@@ -337,10 +337,11 @@ export default class Agents extends View {
       .child(text);
   }
 
-  rightSide(r, now, c) {
+  rightSide(r, now) {
     const time = r.kind === "agent" ? agentTime(this.times[r.address], now) : null;
     return [
-      ...(time ? [div().flex_none().pr(cells(1)).text_color(c.extra).child(time)] : []),
+      // 時間は focus の有無で濃さを変えない
+      ...(time ? [div().flex_none().pr(cells(1)).text_color(TONE.on.extra).child(time)] : []),
       statusGlyph(r.status),
     ];
   }
@@ -377,7 +378,7 @@ export default class Agents extends View {
           secondColor: TONE.on.extra, // ブランチは focus の有無で濃さを変えない
           slot: this.agentSlot(r, base.highlight),
           name,
-          right: this.rightSide(r, now, c),
+          right: this.rightSide(r, now),
           onSlotClick: r.hasChildren ? () => this.setOpen(r.key, !r.open, ctx.containers) : null,
           onClick: () => run("agent.focus", { terminal: r.address }),
         }),
