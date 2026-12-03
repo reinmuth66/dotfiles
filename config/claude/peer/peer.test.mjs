@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { runPeer, waitChild } from "./peer.mjs";
+import { waitChild } from "./child.mjs";
+import { runPeer } from "./peer.mjs";
 
 function makeMockIo(handlers = {}) {
   const files = new Map(Object.entries(handlers.files ?? {}));
