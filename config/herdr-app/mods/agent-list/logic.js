@@ -66,13 +66,13 @@ export function agentTime(rec, now) {
   return formatDuration(Math.max(0, now - rec.since));
 }
 
-// 出している時間の文字 (分の単位) が次に変わるまでの ms。最小 1000
+// 出している時間の文字 (分・時間・日の単位) が次に変わるまでの ms。最小 1000
 export function nextTick(recs, now) {
   let best = null;
   for (const rec of Object.values(recs)) {
     const elapsed = Math.max(0, now - rec.since);
-    if (elapsed >= 60 * 60_000) continue;
-    const wait = Math.max(1000, 60_000 - (elapsed % 60_000));
+    const step = elapsed < 3_600_000 ? 60_000 : elapsed < 86_400_000 ? 3_600_000 : 86_400_000;
+    const wait = Math.max(1000, step - (elapsed % step));
     if (best === null || wait < best) best = wait;
   }
   return best;

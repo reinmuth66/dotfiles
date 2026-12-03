@@ -447,7 +447,6 @@ export default class Agents extends View {
     this.lastHighlightIndex = highlightIndex;
     const ctx = {
       now,
-      liveAgents,
       focus,
       containers,
       highlight,

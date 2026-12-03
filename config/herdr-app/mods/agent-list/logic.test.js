@@ -69,7 +69,8 @@ test("trackAgentTimes: 同じ状態なら since を変えず、状態が変わ�
 
 test("nextTick", () => {
   assert.equal(nextTick({ t1: { status: "idle", since: 0 } }, 5_400), 54_600);
-  assert.equal(nextTick({ t1: { status: "done", since: 0 } }, 2 * 60 * 60_000), null);
+  assert.equal(nextTick({ t1: { status: "done", since: 0 } }, 2 * 60 * 60_000 + 30 * 60_000), 30 * 60_000);
+  assert.equal(nextTick({ t1: { status: "idle", since: 0 } }, 25 * 60 * 60_000), 23 * 60 * 60_000);
   assert.equal(nextTick({}, 0), null);
   assert.equal(nextTick({ t1: { status: "working", since: 0 } }, 5_400), 54_600); // 1 分未満でも次の分まで
   assert.equal(nextTick({ t1: { status: "working", since: 0 } }, 12 * 60_000 + 30_000), 30_000); // 分の表示になったら次の分まで
