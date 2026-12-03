@@ -260,7 +260,40 @@ test("peer ask: 続きの依頼は古い result.json を消してから hc send 
   assert.equal(res.text, "NEW RESULT");
 });
 
-test("peer ask: 子が blocked で止まったら pending を消して timeout と childStatus: blocked を返す", async () => {
+test("peer ask: 起動の直後に一瞬 blocked になっても待ち続け、結果を返す", async () => {
+  const resultPath = "/Users/u/.config/herdr-app/data/peer/agy-abc123/result.json";
+  let waitCount = 0;
+  const { io } = makeMockIo({
+    onRun(argv, { files }) {
+      if (argv[0] === "hc" && argv[1] === "get") {
+        return { status: 0, stdout: JSON.stringify({ address: "t1", labels: { "herdr.space": "sp1" } }), stderr: "", error: null };
+      }
+      if (argv[0] === "hc" && argv[1] === "run") {
+        return { status: 0, stdout: JSON.stringify({ address: "t5", name: "agy-abc123", turn: 0 }), stderr: "", error: null };
+      }
+      if (argv[0] === "hc" && argv[1] === "wait") {
+        waitCount++;
+        if (waitCount === 1) {
+          return { status: 0, stdout: JSON.stringify({ ended: true, reason: "status", status: "blocked", turn: 0 }), stderr: "", error: null };
+        }
+        files.set(resultPath, JSON.stringify({ status: "ok", text: "DONE" }));
+        return { status: 0, stdout: JSON.stringify({ ended: true, reason: "status", status: "done", turn: 1 }), stderr: "", error: null };
+      }
+      throw new Error(`unexpected: ${argv.join(" ")}`);
+    },
+  });
+
+  const res = await runPeer(
+    ["ask", "agy", "--task-file", "/t/a.md"],
+    { HC_TERMINAL_ID: "t1", HOME: "/Users/u" },
+    io,
+  );
+  assert.equal(res.status, "ok");
+  assert.equal(res.text, "DONE");
+  assert.equal(waitCount, 2);
+});
+
+test("peer ask: 子が blocked のまま 10 秒たったら pending を消して timeout と childStatus: blocked を返す", async () => {
   const pendingPath = "/Users/u/.config/herdr-app/data/peer/agy-abc123/pending";
   const { io, files } = makeMockIo({
     onRun(argv) {

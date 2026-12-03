@@ -27,6 +27,9 @@ const RESULT_WAIT_MS = 10_000;
 const RESULT_POLL_MS = 100;
 const EXIT_RESULT_WAIT_MS = 2_000;
 const RETRY_SLEEP_MS = 200;
+// agy は起動の直後に一瞬 blocked になることがある。この時間だけ blocked が続いたら承認待ちと見なす
+const BLOCKED_GRACE_MS = 10_000;
+const BLOCKED_POLL_MS = 1_000;
 
 const defaultIo = {
   run(argv, opts) {
@@ -238,6 +241,7 @@ export async function runPeer(argv, env, io = defaultIo) {
 
   const deadlineMs = io.now() + parsed.timeout * 1000;
   let lastChildStatus = null;
+  let blockedSince = null;
 
   while (true) {
     const remainingMs = deadlineMs - io.now();
@@ -306,6 +310,21 @@ export async function runPeer(argv, env, io = defaultIo) {
       if (left <= 0) continue;
       await io.sleep(Math.min(RETRY_SLEEP_MS, left));
       continue;
+    }
+
+    if (verdict.action === "timeout" && verdict.childStatus === "blocked") {
+      blockedSince ??= io.now();
+      const left = deadlineMs - io.now();
+      if (io.now() - blockedSince < BLOCKED_GRACE_MS && left > 0) {
+        const early = readResult(io.readFile(resultFile));
+        if (early) {
+          return makePeerOutput({ ...early, terminal, name: childName, childStatus: "blocked" });
+        }
+        await io.sleep(Math.min(BLOCKED_POLL_MS, left));
+        continue;
+      }
+    } else {
+      blockedSince = null;
     }
 
     if (verdict.action === "timeout") {
