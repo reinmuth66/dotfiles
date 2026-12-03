@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { runPeer } from "./peer.mjs";
+import { runPeer, waitChild } from "./peer.mjs";
 
 function makeMockIo(handlers = {}) {
   const files = new Map(Object.entries(handlers.files ?? {}));
@@ -291,6 +291,30 @@ test("peer ask: 起動の直後に一瞬 blocked になっても待ち続け、�
   assert.equal(res.status, "ok");
   assert.equal(res.text, "DONE");
   assert.equal(waitCount, 2);
+});
+
+test("waitChild: deadlineMs が null なら blocked が続いても timeout を返さず、結果を待つ", async () => {
+  const resultFile = "/r/result.json";
+  let waits = 0;
+  const { io } = makeMockIo({
+    startMs: 0,
+    onRun(argv, { files }) {
+      if (argv[0] === "hc" && argv[1] === "wait") {
+        waits++;
+        if (waits <= 30) {
+          return { status: 0, stdout: JSON.stringify({ ended: true, reason: "status", status: "blocked", turn: 0 }), stderr: "", error: null };
+        }
+        files.set(resultFile, JSON.stringify({ status: "ok", text: "DONE" }));
+        return { status: 0, stdout: JSON.stringify({ ended: true, reason: "status", status: "done", turn: 1 }), stderr: "", error: null };
+      }
+      throw new Error(`unexpected: ${argv.join(" ")}`);
+    },
+  });
+  const res = await waitChild(io, { terminal: "t5", childName: "agy-x", resultFile, pendingFile: "/r/pending", initialTurn: 0, deadlineMs: null });
+  assert.equal(res.status, "ok");
+  assert.equal(res.text, "DONE");
+  assert.equal(waits, 31);
+  assert.ok(io.now() > 10_000);
 });
 
 test("peer ask: 子が blocked のまま 10 秒たったら pending を消して timeout と childStatus: blocked を返す", async () => {

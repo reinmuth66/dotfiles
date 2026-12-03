@@ -74,17 +74,19 @@ export function parseAskArgs(argv) {
 }
 
 /**
- * 子端末で起動する `env ... <program> ...` の argv を組み立てる。
- * @param {{ program: "agy" | "claude", model: string | null, taskText: string, env: Record<string, string> }} opts
+ * 子端末で起動する `[prefix...] env ... <program> [extraArgs...] ...` の argv を組み立てる。
+ * prefix は env の前に置く包み (sandbox-exec など)、extraArgs は program の直後の引数。
+ * @param {{ program: "agy" | "claude", model: string | null, taskText: string, env: Record<string, string>,
+ *   prefix?: string[], extraArgs?: string[] }} opts
  * @returns {string[]}
  */
-export function childArgv({ program, model, taskText, env }) {
+export function childArgv({ program, model, taskText, env, prefix = [], extraArgs = [] }) {
   const envArgs = Object.entries(env ?? {})
     .filter(([, value]) => typeof value === "string")
     .map(([key, value]) => `${key}=${value}`);
   const modelArgs = model ? ["--model", model] : [];
   const promptArgs = program === "agy" ? ["-i", taskText] : [taskText];
-  return ["env", ...envArgs, program, ...modelArgs, ...promptArgs];
+  return [...prefix, "env", ...envArgs, program, ...extraArgs, ...modelArgs, ...promptArgs];
 }
 
 /**

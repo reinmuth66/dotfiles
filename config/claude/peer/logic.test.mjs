@@ -74,6 +74,13 @@ test("parseAskArgs: 相手と依頼のファイルが要り、timeout の既定�
   assert.ok("error" in parseAskArgs(["agy", "--task-file"]));
 });
 
+test("childArgv: prefix と extraArgs の位置", () => {
+  assert.deepEqual(
+    childArgv({ program: "agy", model: "m", taskText: "T", env: { A: "1" }, prefix: ["sandbox-exec", "-p", "P"], extraArgs: ["--x"] }),
+    ["sandbox-exec", "-p", "P", "env", "A=1", "agy", "--x", "--model", "m", "-i", "T"],
+  );
+});
+
 test("childArgv: env を頭に置き、agy は -i、claude は位置引数", () => {
   const env = { PEER_DEPTH: "1" };
   assert.deepEqual(

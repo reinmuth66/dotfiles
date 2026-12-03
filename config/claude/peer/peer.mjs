@@ -140,61 +140,18 @@ export async function runPeer(argv, env, io = defaultIo) {
   let initialTurn = 0;
 
   if (parsed.target === "agy" || parsed.target === "claude") {
-    childName = parsed.name || `${parsed.target}-${io.randomId()}`;
-    const dir = stateDir(home, childName);
-    resultFile = join(dir, "result.json");
-    pendingFile = join(dir, "pending");
-
-    io.mkdir(dir);
-    io.removeFile(resultFile);
-    io.writeFile(pendingFile, "");
-
-    const parentGet = io.run(["hc", "get", parent, "--json"]);
-    const spaceId =
-      parentGet.status === 0 ? extractSpaceId(parseHcJson(parentGet.stdout)) : null;
-
-    const envForChild = {
-      ...childEnv({ resultFile, pendingFile, parent }, forwardEnv(env)),
-      PEER_NAME: childName,
-    };
-    const childCmd = childArgv({
-      program: parsed.target,
+    const started = startChild(io, {
+      parent,
+      home,
+      target: parsed.target,
+      name: parsed.name || `${parsed.target}-${io.randomId()}`,
       model: parsed.model,
-      taskText: prompt,
-      env: envForChild,
+      cwd: parsed.cwd || io.cwd(),
+      prompt,
+      env: forwardEnv(env),
     });
-    const cwd = parsed.cwd || io.cwd();
-    const runRes = io.run([
-      "hc",
-      ...buildHcRunArgs({
-        name: childName,
-        cwd,
-        spaceId,
-        tabId: peerTabId(parent),
-        argv: childCmd,
-      }),
-    ]);
-    const runJson = runRes.status === 0 ? parseHcJson(runRes.stdout) : null;
-    if (!runJson || typeof runJson.address !== "string" || !runJson.address) {
-      io.removeFile(pendingFile);
-      return makePeerOutput({
-        status: "spawn-failed",
-        name: childName,
-        reason: describeRunFailure("子端末の起動に失敗した", runRes),
-      });
-    }
-
-    terminal = runJson.address;
-    initialTurn = typeof runJson.turn === "number" ? runJson.turn : 0;
-
-    if (!spaceId) {
-      io.run([
-        "herdr-app",
-        "do",
-        "terminal.keep",
-        JSON.stringify({ terminal, place: "tab" }),
-      ]);
-    }
+    if ("error" in started) return started.error;
+    ({ terminal, childName, resultFile, pendingFile, initialTurn } = started);
   } else {
     const getRes = io.run(["hc", "get", parsed.target, "--json"]);
     const info = getRes.status === 0 ? parseHcJson(getRes.stdout) : null;
@@ -239,12 +196,90 @@ export async function runPeer(argv, env, io = defaultIo) {
     }
   }
 
-  const deadlineMs = io.now() + parsed.timeout * 1000;
+  return waitChild(io, {
+    terminal,
+    childName,
+    resultFile,
+    pendingFile,
+    initialTurn,
+    deadlineMs: io.now() + parsed.timeout * 1000,
+  });
+}
+
+/**
+ * 新しい子端末を起動する。state のフォルダを用意し、親の space の peer の tab に `hc run` する。
+ * @param {typeof defaultIo} io
+ * @param {{ parent: string, home: string, target: "agy" | "claude", name: string, model: string | null,
+ *   cwd: string, prompt: string, env?: Record<string, string>, prefix?: string[], extraArgs?: string[] }} opts
+ *   env は子に足す環境変数 (peer の制御用の変数は上書きされない)
+ */
+export function startChild(io, { parent, home, target, name, model, cwd, prompt, env = {}, prefix = [], extraArgs = [] }) {
+  const childName = name;
+  const dir = stateDir(home, childName);
+  const resultFile = join(dir, "result.json");
+  const pendingFile = join(dir, "pending");
+
+  io.mkdir(dir);
+  io.removeFile(resultFile);
+  io.writeFile(pendingFile, "");
+
+  const parentGet = io.run(["hc", "get", parent, "--json"]);
+  const spaceId = parentGet.status === 0 ? extractSpaceId(parseHcJson(parentGet.stdout)) : null;
+
+  const childCmd = childArgv({
+    program: target,
+    model,
+    taskText: prompt,
+    env: { ...childEnv({ resultFile, pendingFile, parent }, env), PEER_NAME: childName },
+    prefix,
+    extraArgs,
+  });
+  const runRes = io.run([
+    "hc",
+    ...buildHcRunArgs({ name: childName, cwd, spaceId, tabId: peerTabId(parent), argv: childCmd }),
+  ]);
+  const runJson = runRes.status === 0 ? parseHcJson(runRes.stdout) : null;
+  if (!runJson || typeof runJson.address !== "string" || !runJson.address) {
+    io.removeFile(pendingFile);
+    return {
+      error: makePeerOutput({
+        status: "spawn-failed",
+        name: childName,
+        reason: describeRunFailure("子端末の起動に失敗した", runRes),
+      }),
+    };
+  }
+
+  const terminal = runJson.address;
+  if (!spaceId) {
+    io.run(["herdr-app", "do", "terminal.keep", JSON.stringify({ terminal, place: "tab" })]);
+  }
+  return {
+    terminal,
+    childName,
+    resultFile,
+    pendingFile,
+    initialTurn: typeof runJson.turn === "number" ? runJson.turn : 0,
+  };
+}
+
+// 締め切りが無いときの hc wait の 1 回の長さ (秒)。戻ったら待ち直す
+const OPEN_WAIT_SEC = 600;
+
+/**
+ * 子の turn が終わるまで待ち、結果を返す。deadlineMs が null なら締め切りを持たず、
+ * 承認待ち (blocked) が続いても timeout を返さずに待ち続ける。
+ * @param {typeof defaultIo} io
+ * @param {{ terminal: string, childName: string | null, resultFile: string, pendingFile: string,
+ *   initialTurn: number, deadlineMs: number | null }} opts
+ */
+export async function waitChild(io, { terminal, childName, resultFile, pendingFile, initialTurn, deadlineMs }) {
+  const open = deadlineMs === null;
   let lastChildStatus = null;
   let blockedSince = null;
 
   while (true) {
-    const remainingMs = deadlineMs - io.now();
+    const remainingMs = open ? OPEN_WAIT_SEC * 1000 : deadlineMs - io.now();
     if (remainingMs <= 0) {
       const late = readResult(io.readFile(resultFile));
       if (late) {
@@ -306,7 +341,7 @@ export async function runPeer(argv, env, io = defaultIo) {
           childStatus: typeof waitJson.status === "string" ? waitJson.status : lastChildStatus,
         });
       }
-      const left = deadlineMs - io.now();
+      const left = open ? RETRY_SLEEP_MS : deadlineMs - io.now();
       if (left <= 0) continue;
       await io.sleep(Math.min(RETRY_SLEEP_MS, left));
       continue;
@@ -314,8 +349,8 @@ export async function runPeer(argv, env, io = defaultIo) {
 
     if (verdict.action === "timeout" && verdict.childStatus === "blocked") {
       blockedSince ??= io.now();
-      const left = deadlineMs - io.now();
-      if (io.now() - blockedSince < BLOCKED_GRACE_MS && left > 0) {
+      const left = open ? BLOCKED_POLL_MS : deadlineMs - io.now();
+      if (open || (io.now() - blockedSince < BLOCKED_GRACE_MS && left > 0)) {
         const early = readResult(io.readFile(resultFile));
         if (early) {
           return makePeerOutput({ ...early, terminal, name: childName, childStatus: "blocked" });
