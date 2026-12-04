@@ -16,18 +16,25 @@
     ./ripgrep.nix
     ./atuin.nix
     ./gh.nix
+    ./gh-dash.nix
     ./starship.nix
     ./zed.nix
     ./wezterm.nix
     ./nvim.nix
     ./nh.nix
+    ./mcp.nix
     ./claude.nix
+    ./agy.nix
+    ./herdr-app.nix
     ./agent-skills.nix
     ./zmk-battery-center.nix
     ./mole.nix
     ./ax.nix
+    ./terminal-browser.nix
+    ./headroom.nix
     ./omnigraph.nix
     ./ollama.nix
+    ./zettelist.nix
     ./czg.nix
     ./marp.nix
     ./pdf-cli.nix
@@ -47,9 +54,11 @@
 
   home.packages = with pkgs; [
     colima
+    csvlens
     docker
     dust
     ffmpeg
+    fx
     ghq
     imagemagick
     moralerspace-hw

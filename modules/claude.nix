@@ -15,6 +15,8 @@ let
   settings = {
     "$schema" = "https://json.schemastore.org/claude-code-settings.json";
     model = "opus";
+    # 端末のほかのツールと同じ Catppuccin Macchiato (config/claude/themes/)
+    theme = "custom:catppuccin-macchiato";
     permissions.defaultMode = "default";
     statusLine = {
       type = "command";
@@ -25,29 +27,61 @@ let
       commit = "";
       pr = "";
     };
-    hooks.Stop = [
-      {
-        hooks = [
-          {
-            type = "command";
-            command = "/usr/bin/afplay /System/Library/Sounds/Glass.aiff";
-          }
-        ];
-      }
-    ];
+    # 離席から戻ったときの 1 行の要約 (Session recap) を出さない
+    awaySummaryEnabled = false;
+    # 待っている間に長い会話を compact しない (schemastore のスキーマにはまだ無いキー)
+    idleCompaction = false;
+    # バッファ (約 33K) を引いた実効の発火位置が 500K になるようにする (agy と統一)
+    autoCompactWindow = 533000;
+    hooks = {
+      # 子端末の git 書き込みなどを止める (単独起動時は何もしない)
+      PreToolUse = [
+        {
+          matcher = "Bash|Write|Edit|MultiEdit|NotebookEdit";
+          hooks = [ peerGuardHook ];
+        }
+      ];
+      # peer の子端末として動いているとき、turn の終わりを親に返す
+      Stop = [ { hooks = [ peerStopHook ]; } ];
+      # herdr の中では、サブエージェントを herdr-app の data/ に書き出す (外では何もしない)
+      SubagentStart = [ { hooks = [ herdrRecordHook ]; } ];
+      SubagentStop = [ { hooks = [ herdrRecordHook ]; } ];
+      SessionStart = [
+        {
+          hooks = [
+            herdrRecordHook
+            # i-have-adhd は disable-model-invocation なので、/i-have-adhd と打つ代わりにセッションの開始時に 1 回だけ中身を渡す
+            {
+              type = "command";
+              command = "f=${claudeDir}/skills/i-have-adhd/SKILL.md; [ -f \"$f\" ] && { echo 'The user has invoked /i-have-adhd. Follow this skill for the whole session:'; cat \"$f\"; }; exit 0";
+            }
+          ];
+        }
+      ];
+    };
+  };
+  herdrRecordHook = {
+    type = "command";
+    command = "${pkgs.nodejs}/bin/node ${claudeDir}/hooks/herdr-record.mjs";
+  };
+  peerStopHook = {
+    type = "command";
+    command = "${pkgs.nodejs}/bin/node ${claudeDir}/peer/stop.mjs";
+  };
+  peerGuardHook = {
+    type = "command";
+    command = "${pkgs.nodejs}/bin/node ${claudeDir}/peer/guard.mjs";
   };
   settingsFile = (pkgs.formats.json { }).generate "claude-settings.json" settings;
 in
 {
   # 本体の pkgs.claude-code は、darwin.nix の overlay で nix-claude-code のものに差し替わっている。
-  # MCP サーバーは home-manager が生成する個人プラグインとして配られる。
+  # MCP サーバーは mcp.nix の programs.mcp から取り、home-manager が生成する個人プラグインとして配られる。
   programs.claude-code = {
     enable = true;
     # 絶対パスで書く。上流の既定値 (~/.claude) と一致していれば CLAUDE_CONFIG_DIR は export されない
     configDir = claudeDir;
-    mcpServers.playwright = {
-      command = "${pkgs.playwright-mcp}/bin/playwright-mcp";
-    };
+    enableMcpIntegration = true;
   };
 
   # settings.json は Claude Code も /permissions や /plugin で書き込むので、丸ごと置き換えずにマージする。
@@ -79,10 +113,23 @@ in
     fi
   '';
 
+  home.packages = [
+    (pkgs.writeShellScriptBin "peer" ''
+      exec ${pkgs.nodejs}/bin/node "$HOME/.claude/peer/peer.mjs" "$@"
+    '')
+  ];
+
   # dotfiles の実体を直接指すので、編集すれば switch しなくても反映される
   home.file = {
-    ".claude/CLAUDE.md".source = config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/CLAUDE.md";
+    # Claude 専用の部分。共通の部分 (config/agents/AGENTS.md) は先頭の @ で読み込む
+    ".claude/CLAUDE.md".source =
+      config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/dotfiles/config/agents/CLAUDE.md";
     ".claude/statusline.sh".source =
       config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/statusline.sh";
+    ".claude/hooks/herdr-record.mjs".source =
+      config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/hooks/herdr-record.mjs";
+    ".claude/peer".source = config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/peer";
+    # Claude Code はこのフォルダを見張るので、テーマの編集は開いているセッションにも効く
+    ".claude/themes".source = config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/themes";
   };
 }
