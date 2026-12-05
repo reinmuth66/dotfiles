@@ -2,12 +2,12 @@
 
 stdenvNoCC.mkDerivation rec {
   pname = "antigravity-cli";
-  version = "1.5.16";
-  buildId = "5250855658717184";
+  version = "1.5.25";
+  buildId = "4542227695927296";
 
   src = fetchurl {
     url = "https://storage.googleapis.com/antigravity-public/antigravity-cli/${version}-${buildId}/darwin-arm/cli_mac_arm64.tar.gz";
-    hash = "sha512-M/VhfcdP6mBtR7JIPG0nHIUMnzycVbckxmTDwNS4IQDYGfvPVXFPhRdl9mKNQpaIOsiTm0/etV1ea5zpIxNdGA==";
+    hash = "sha512-4AdCa2ej+/8UvZVMEGHLg5syKVYnMaWkloRIvdz0powNbVXl7W3gu/BJZz4xpP07UFIoSLbgwUKZbteTUsLkCg==";
   };
 
   sourceRoot = ".";
