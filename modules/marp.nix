@@ -1,7 +1,18 @@
-{ inputs, pkgs, ... }:
+{
+  config,
+  inputs,
+  pkgs,
+  ...
+}:
 
 let
   packages = inputs.self.packages.${pkgs.stdenv.hostPlatform.system};
+  marprc = ''
+    theme: ${config.xdg.configHome}/marp/modern.css
+    engine: ${config.xdg.configHome}/marp/engine/index.js
+    html: true
+    allowLocalFiles: true
+  '';
 in
 {
   # marp-cli を包んだコマンド。設定を必ず読むので、シェルの関数は要らない
@@ -12,11 +23,11 @@ in
     "marp/modern.css".source = "${packages.marp-theme}/modern.css";
     # 短い記法 (:::)、章名のフッター、図の線を足すエンジンの拡張
     "marp/engine".source = packages.marp-engine;
-    "marp/.marprc.yml".source = ../config/marp/.marprc.yml;
+    "marp/.marprc.yml".text = marprc;
   };
 
   home.file = {
-    ".marprc.yml".source = ../config/marp/.marprc.yml;
+    ".marprc.yml".text = marprc;
 
     # テーマ modern と拡張の記法を、AI エージェントに伝える skill。
     # これ 1 つで足りるように書いてある (人が読む説明は config/marp/README.md)

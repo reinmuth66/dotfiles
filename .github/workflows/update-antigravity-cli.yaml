@@ -34,20 +34,49 @@ jobs:
           VERSION="${{ steps.check.outputs.latest }}"
           BASE="https://storage.googleapis.com/antigravity-public/antigravity-cli"
           MANIFEST=$(curl -fsSL "$BASE/${VERSION}/manifest.json")
-          URL=$(jq -r '.platforms["darwin-arm"].url' <<< "$MANIFEST")
-          SHA512=$(jq -r '.platforms["darwin-arm"].sha512' <<< "$MANIFEST")
-          BUILD_ID=$(sed -n "s|^${BASE}/${VERSION}-\([0-9]*\)/.*|\1|p" <<< "$URL")
-          [[ "$BUILD_ID" =~ ^[0-9]+$ ]] || { echo "::error::buildId を取り出せなかった: ${URL}"; exit 1; }
-          [[ "$SHA512" =~ ^[0-9a-f]{128}$ ]] || { echo "::error::sha512 の形式が想定外: ${SHA512}"; exit 1; }
-          HASH=$(nix hash convert --hash-algo sha512 --to sri "$SHA512")
-          [[ "$HASH" == sha512-* ]] || { echo "::error::hash を SRI に直せなかった"; exit 1; }
+
+          extract_build_id() {
+            local url="$1"
+            local bid
+            bid=$(sed -n "s|^${BASE}/${VERSION}-\([0-9]*\)/.*|\1|p" <<< "$url")
+            [[ "$bid" =~ ^[0-9]+$ ]] || { echo "::error::buildId を取り出せなかった: ${url}" >&2; exit 1; }
+            echo "$bid"
+          }
+
+          to_sri_hash() {
+            local sha512="$1"
+            local hash
+            [[ "$sha512" =~ ^[0-9a-f]{128}$ ]] || { echo "::error::sha512 の形式が想定外: ${sha512}" >&2; exit 1; }
+            hash=$(nix hash convert --hash-algo sha512 --to sri "$sha512")
+            [[ "$hash" == sha512-* ]] || { echo "::error::hash を SRI に直せなかった" >&2; exit 1; }
+            echo "$hash"
+          }
+
+          DARWIN_URL=$(jq -r '.platforms["darwin-arm"].url' <<< "$MANIFEST")
+          DARWIN_SHA512=$(jq -r '.platforms["darwin-arm"].sha512' <<< "$MANIFEST")
+          LINUX_URL=$(jq -r '.platforms["linux-x64-musl"].url' <<< "$MANIFEST")
+          LINUX_SHA512=$(jq -r '.platforms["linux-x64-musl"].sha512' <<< "$MANIFEST")
+
+          DARWIN_BUILD_ID=$(extract_build_id "$DARWIN_URL")
+          LINUX_BUILD_ID=$(extract_build_id "$LINUX_URL")
+          if [ "$DARWIN_BUILD_ID" != "$LINUX_BUILD_ID" ]; then
+            echo "::error::darwin-arm (${DARWIN_BUILD_ID}) と linux-x64-musl (${LINUX_BUILD_ID}) で buildId が異なる"
+            exit 1
+          fi
+          BUILD_ID="$DARWIN_BUILD_ID"
+
+          DARWIN_HASH=$(to_sri_hash "$DARWIN_SHA512")
+          LINUX_HASH=$(to_sri_hash "$LINUX_SHA512")
+
           F=pkgs/antigravity-cli/default.nix
           sed -i "s/version = \"[^\"]*\"/version = \"${VERSION}\"/" "$F"
           sed -i "s/buildId = \"[^\"]*\"/buildId = \"${BUILD_ID}\"/" "$F"
-          sed -i "s|hash = \"[^\"]*\"|hash = \"${HASH}\"|" "$F"
+          sed -i "/aarch64-darwin = {/,/};/ s|hash = \"[^\"]*\"|hash = \"${DARWIN_HASH}\"|" "$F"
+          sed -i "/x86_64-linux = {/,/};/ s|hash = \"[^\"]*\"|hash = \"${LINUX_HASH}\"|" "$F"
           grep -q "version = \"${VERSION}\"" "$F" || { echo "::error::version を書き換えられなかった"; exit 1; }
           grep -q "buildId = \"${BUILD_ID}\"" "$F" || { echo "::error::buildId を書き換えられなかった"; exit 1; }
-          grep -qF "hash = \"${HASH}\"" "$F" || { echo "::error::hash を書き換えられなかった"; exit 1; }
+          grep -qF "hash = \"${DARWIN_HASH}\"" "$F" || { echo "::error::aarch64-darwin の hash を書き換えられなかった"; exit 1; }
+          grep -qF "hash = \"${LINUX_HASH}\"" "$F" || { echo "::error::x86_64-linux の hash を書き換えられなかった"; exit 1; }
           if git diff --quiet "$F"; then echo "::error::${F} を書き換えられなかった"; exit 1; fi
       - name: Create Pull Request
         if: steps.check.outputs.needs_update == 'true'

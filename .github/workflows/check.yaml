@@ -34,4 +34,15 @@ jobs:
         with:
           cache-key: build
       - name: Build the darwin system
-        run: nix build --no-link --print-build-logs '.#darwinConfigurations.ReinmuthLaptop.system'
+        run: nix build --impure --no-link --print-build-logs '.#darwinConfigurations.mac.system'
+  build-linux:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-nix
+        with:
+          cache-key: build-linux
+      - name: Build the ubuntu-server home
+        run: nix build --impure --no-link --print-build-logs '.#homeConfigurations.ubuntu-server.activationPackage'

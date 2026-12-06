@@ -2,19 +2,19 @@
 
 ## 概要
 
-nix-darwin + home-manager で macOS (aarch64) の環境を管理する dotfiles リポジトリ。Nix flake ベース。
+nix-darwin + home-manager で macOS (aarch64) の環境を管理する dotfiles リポジトリ。Ubuntu サーバー (x86_64-linux) の home-manager 設定 (`homeConfigurations.ubuntu-server`) も管理する。Nix flake ベース。
 
 - `flake.nix` — エントリポイント。inputs だけを書く
-- `flake/` — 出力を定義する flake-parts モジュール。`hosts.nix` が `darwinConfigurations."ReinmuthLaptop"`、`packages.nix` が自前パッケージ、`formatter.nix` が整形・lint・pre-commit フック、`apps.nix` が `nix run` のアプリを定義する
+- `flake/` — 出力を定義する flake-parts モジュール。`hosts.nix` が `darwinConfigurations.mac` と `homeConfigurations.ubuntu-server` を定義する (ユーザー名とホームは `flake/user.nix` が環境変数から読むので、評価に `--impure` が要る。リポジトリにユーザー名とホスト名を書かない)。`packages.nix` が自前パッケージ、`formatter.nix` が整形・lint・pre-commit フック、`apps.nix` が `nix run` のアプリを定義する
 - `modules/darwin.nix` — nix-darwin 設定 (Homebrew cask 管理など)
-- `modules/home.nix` — home-manager エントリ (パッケージ、全モジュールの import)
+- `modules/home.nix` — Mac の home-manager エントリ (パッケージ、全モジュールの import)。`modules/home-linux.nix` はサーバー (`homeConfigurations.ubuntu-server`) のエントリ。両方が `modules/home-common.nix` を import する
 - `modules/<tool>.nix` — ツールごとの設定モジュール
 - `config/` — `programs.*` で表現できないツールの設定ファイル実体
 - `config/design-system/` — デザインシステム「modern」の正本。`project/` がトークン・説明・部品の CSS、`src/` が React の部品、`tools/` が色を法則から計算するスクリプト。claude.ai の Artifact に publish する
 - `pkgs/<name>/default.nix` — 自前でビルドするパッケージ。パッチなど関連ファイルも同じディレクトリに置く。単体で使えるものは `flake/packages.nix` に登録し (`nix build .#<name>` でビルドできる)、モジュールからは `inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.<name>` で参照する
 - flake の input は `inputs` としてモジュールに渡る。モジュールでは `inputs.<name>` で参照する
 
-`nh darwin switch`を行うまで実際の環境には反映されない。ただし、そのコマンドはユーザーが実行する。
+`nh darwin switch` (サーバーは `nh home switch`。`modules/nh.nix` の包みが `--impure` を足す) を行うまで実際の環境には反映されない。ただし、そのコマンドはユーザーが実行する。サーバーの `/etc/nix/nix.conf` (gc の `min-free`、CPU の上限) は Nix の外で手で管理している。
 
 node はインストールしていない (入れない)。試験は `nix shell nixpkgs#nodejs -c node --test <ファイル>` で走らせる。
 
@@ -28,8 +28,8 @@ GitHub Actions のアクションは commit SHA で固定し、タグをコメ�
 
 追加先は、次の順に探して、最初に当てはまるものを使う。
 
-1. nixpkgs に `programs.*` がある — `modules/<tool>.nix` を新規作成し、`modules/home.nix` の `imports` に追加する
-2. nixpkgs にあるが `programs.*` が無い、設定不要な CLI ツール — `modules/home.nix` の `home.packages` に追加する
+1. nixpkgs に `programs.*` がある — `modules/<tool>.nix` を新規作成し、import は `modules/home-common.nix` (両方) か `modules/home.nix` (Mac だけ)、`modules/home-linux.nix` (サーバーだけ) に追加する
+2. nixpkgs にあるが `programs.*` が無い、設定不要な CLI ツール — `home.packages` に追加する。追加先は `modules/home-common.nix` (両方)、`modules/home.nix` (Mac だけ)、`modules/home-linux.nix` (サーバーだけ) のどれか
 3. nixpkgs にない GUI アプリ — `modules/darwin.nix` の `homebrew.casks` に追加する
 4. 上のどれにも当てはまらない場合は、固定して持つ。
    - nixpkgs にない npm パッケージ: `/add-npm-pkg` スキルを使う (`pkgs/<tool>/` に `importNpmLock` で置く。実例は `czg`)
@@ -86,5 +86,4 @@ GitHub Actions のアクションは commit SHA で固定し、タグをコメ�
   - `space-picker` mod: `cmd-n` で開く、space を作る窓 (`cmd-p` と同じく上に出し、周りを暗くしない)。候補は space の履歴 (`data/space-picker/history.json`、コンピューターごと) だけ。`/` か `~` で始まる入力はフォルダを 1 段ずつたどる。先頭の `名前:` で別のコンピューター。Tab は選んだ候補で入力欄を埋め、Enter は選んだ候補 (無ければ入力欄) のフォルダを開く。Tab は窓の文脈 `SpacePicker` で自前の action に結ぶ (`on_key_down` では入力欄や窓の action に先を越される)。tree の一番上は space のフォルダ (git の中ならリポジトリ) で、枠の cd では動かない
   - `keys.json` の global のキーは、`cmd` を含むか F キーにする (AeroSpace は `cmd` を含まないキーだけを使うので被らない)。`keys.test.js` が確かめる
   - mod のフォルダは dotfiles への out-of-store のリンク。中のファイルの編集はレイアウトを読み直せば効く (`layout.switch` で別のレイアウトへ移ってから戻す)。新しい mod や新しくリンクするファイルは switch が要る
-- `gh-dash.nix`: Issue の一覧で `C` が `herdr-issue-task` (Issue を herdr の新しいタブの Claude Code に渡す)。組み込みの `C` (checkout) は上書きしている
 - `agent-skills.nix`: ユーザー全体の skill を agent-skills-nix で `~/.claude/skills` に配る。取得元は flake input ではなく `config/agent-skills/registry/sources/*.nix` で固定し、`nix run .#skills-sources-lock -- --manifest-dir config/agent-skills/registry/sources --lock-file config/agent-skills/registry/sources.lock.json` で更新する (`update-agent-skills.yaml` が週次で実行)。hooks や agents を含むプラグインは skill として配らず、`claude.nix` の方法で置く (superpowers など、前から `/plugin` で入れているものはそのまま)

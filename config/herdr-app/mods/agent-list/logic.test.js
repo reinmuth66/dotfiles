@@ -399,7 +399,7 @@ test("agentTitle: 先頭の記号を落とし、既定の題は null", () => {
   assert.equal(agentTitle({ address: "t1", program, title: "Claude Code" }), null);
   assert.equal(agentTitle({ address: "t1", program, title: "claude" }), null);
   assert.equal(agentTitle({ address: "t1", program, title: "~/dotfiles" }), null);
-  assert.equal(agentTitle({ address: "t1", program, title: "reinmuth@laptop: ~" }), null);
+  assert.equal(agentTitle({ address: "t1", program, title: "user@laptop: ~" }), null);
   assert.equal(agentTitle({ address: "t1", program, title: "" }), null);
   assert.equal(agentTitle({ address: "t1", program }), null);
 });

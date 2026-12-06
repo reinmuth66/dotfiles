@@ -126,13 +126,13 @@ in
 ### 4. ビルドと検証
 
 ```bash
-nix build --no-link '.#darwinConfigurations.ReinmuthLaptop.config.home-manager.users.reinmuth.home.activationPackage'
+nix build --impure --no-link ".#darwinConfigurations.mac.config.home-manager.users.$USER.home.activationPackage"
 app=<出力された .app>
 codesign -d -r- $app                 # designated => identifier "local.dotfiles.<tool>" と出ること
 codesign --verify --strict $app
 ```
 
-適用は、ユーザーが `nh darwin switch ~/dotfiles` で行う。Claude は実行しない。切り替え後に、ユーザーへ次を確かめるよう伝える。
+適用は、ユーザーが `nh darwin switch` で行う。Claude は実行しない。切り替え後に、ユーザーへ次を確かめるよう伝える。
 
 - `/usr/bin/log show` で、`responsible_path` が `<Tool>.app/Contents/MacOS/<tool>-launcher` (再署名型では `<Tool>.app/Contents/MacOS/<元の実行ファイル名>`) になっていること。
 - 初回だけプロンプトが出る。許可すれば、以降の flake 更新では出ない。

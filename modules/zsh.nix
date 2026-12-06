@@ -1,4 +1,9 @@
-{ config, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 {
   home.sessionVariables = {
@@ -27,7 +32,7 @@
     zsh = {
       enable = true;
 
-      loginExtra = ''
+      loginExtra = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin ''
         eval "$(/opt/homebrew/bin/brew shellenv)"
       '';
 

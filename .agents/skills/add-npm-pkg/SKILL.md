@@ -84,8 +84,8 @@ nixpkgs に存在しない npm パッケージを `importNpmLock` で nix-darwin
    そこで、まずシステム全体をビルドし、次にユーザーの環境に入る `home.path` を作って、コマンドを実行する。
 
    ```bash
-   nix build --no-link .#darwinConfigurations.ReinmuthLaptop.system
-   out=$(nix build --no-link --print-out-paths '.#darwinConfigurations.ReinmuthLaptop.config.home-manager.users.reinmuth.home.path')
+   nix build --impure --no-link .#darwinConfigurations.mac.system
+   out=$(nix build --impure --no-link --print-out-paths ".#darwinConfigurations.mac.config.home-manager.users.$USER.home.path")
    $out/bin/<bin> --version
    ```
 
@@ -96,7 +96,7 @@ nixpkgs に存在しない npm パッケージを `importNpmLock` で nix-darwin
 
 ## 実機への反映
 
-`nh darwin switch ~/dotfiles` はユーザーが実行する。Claude は実行しない。コミットもユーザーが頼んだときだけ行う。
+`nh darwin switch` はユーザーが実行する。Claude は実行しない。コミットもユーザーが頼んだときだけ行う。
 切り替え後に `<bin> --version` など副作用のないコマンドで起動を確認するよう、ユーザーに伝える。
 
 ## 更新

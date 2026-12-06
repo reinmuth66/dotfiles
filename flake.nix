@@ -1,5 +1,5 @@
 {
-  description = "reinmuth's dotfiles";
+  description = "dotfiles";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixpkgs-unstable";

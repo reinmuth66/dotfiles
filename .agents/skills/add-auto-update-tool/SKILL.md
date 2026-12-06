@@ -184,13 +184,13 @@ upstream の形と、何に追従させたいかで決まる。上から順に�
 2. 全体の評価
 
    ```bash
-   nix eval --raw .#darwinConfigurations.ReinmuthLaptop.system.drvPath
+   nix eval --impure --raw .#darwinConfigurations.mac.system.drvPath
    ```
 
    C で `fetchFromGitHub` を置き換えた場合は、評価だけでなく全体をビルドして確認する。パッチを当てるパッケージや、macOS 標準のツールチェーン (`/usr/bin/` 配下のコンパイラなど) を使うパッケージは、評価では通っても、ビルド時にしか分からない失敗がある。
 
    ```bash
-   nix build --no-link --print-out-paths .#darwinConfigurations.ReinmuthLaptop.system
+   nix build --impure --no-link --print-out-paths .#darwinConfigurations.mac.system
    ```
 
 3. 成果物のスモークテスト。副作用のないコマンド (`--version` など) だけを実行する。
