@@ -15,7 +15,12 @@
         projectRootFile = "flake.nix";
         programs = {
           nixfmt.enable = true;
-          shfmt.enable = true;
+          # treefmt-nix は既定の値を持たないので、2 スペースと -s を明示する
+          shfmt = {
+            enable = true;
+            indent_size = 2;
+            simplify = true;
+          };
           # 設定は、整形するファイルに最も近い stylua.toml から拾われる (config/nvim だけ 2 スペース)
           stylua.enable = true;
         };
