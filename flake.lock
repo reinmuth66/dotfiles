@@ -133,6 +133,7 @@
     "fenix": {
       "inputs": {
         "nixpkgs": [
+          "zettelist",
           "omnigraph",
           "nixpkgs"
         ],
@@ -275,10 +276,12 @@
     "naersk": {
       "inputs": {
         "fenix": [
+          "zettelist",
           "omnigraph",
           "fenix"
         ],
         "nixpkgs": [
+          "zettelist",
           "omnigraph",
           "nixpkgs"
         ]
@@ -378,16 +381,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1795707675,
-        "narHash": "sha256-ffPj4dsU4plRnjCrpuW30wvD4CQoLo8rHrpEwK41S+I=",
+        "lastModified": 1794206096,
+        "narHash": "sha256-fDjXKhh/jAXST0SGoPsGkFDIZtpGF9NxCxGd7H4snBA=",
         "owner": "ModernRelay",
         "repo": "omnigraph",
-        "rev": "5b40a68fc0b29c664b8bc63eae31b2757b0f0f23",
+        "rev": "373834b4c1c4b29cf0ddd64bee9565f98c60cc26",
         "type": "github"
       },
       "original": {
         "owner": "ModernRelay",
-        "ref": "v0.17.1",
+        "ref": "v0.15.0",
         "repo": "omnigraph",
         "type": "github"
       }
@@ -424,7 +427,6 @@
         "nix-darwin": "nix-darwin",
         "nixpkgs": "nixpkgs",
         "nixpkgs-spotify": "nixpkgs-spotify",
-        "omnigraph": "omnigraph",
         "pdf-cli": "pdf-cli",
         "spicetify-nix": "spicetify-nix",
         "treefmt-nix": "treefmt-nix_2",
@@ -433,23 +435,6 @@
         "yazi-plugins": "yazi-plugins",
         "zeno-zsh": "zeno-zsh",
         "zettelist": "zettelist"
-      }
-    },
-    "rust-analyzer-src": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1792691653,
-        "narHash": "sha256-3/DMV3Lpmthk6OV2b7bJSJ5Okouyvl755YZENyLwllo=",
-        "owner": "rust-lang",
-        "repo": "rust-analyzer",
-        "rev": "0c4d74686b21f2b3bd8872b6d3cf36ad2e740d49",
-        "type": "github"
-      },
-      "original": {
-        "owner": "rust-lang",
-        "ref": "nightly",
-        "repo": "rust-analyzer",
-        "type": "github"
       }
     },
     "rust-analyzer-src": {
@@ -635,9 +620,7 @@
         "nixpkgs": [
           "nixpkgs"
         ],
-        "omnigraph": [
-          "omnigraph"
-        ]
+        "omnigraph": "omnigraph"
       },
       "locked": {
         "lastModified": 1795590313,

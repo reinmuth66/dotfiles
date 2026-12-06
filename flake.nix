@@ -45,14 +45,11 @@
       url = "github:yusukebe/ax/v0.1.25";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    omnigraph = {
-      url = "github:ModernRelay/omnigraph/v0.17.1";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     zettelist = {
       url = "github:reinmuth66/zettelist";
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.omnigraph.follows = "omnigraph";
+      # zettelist の omnigraph は開発用のシェルだけが使う (dotfiles では pkgs/omnigraph を使う)
+      inputs.omnigraph.inputs.nixpkgs.follows = "nixpkgs";
     };
     wtr = {
       url = "github:reinmuth66/wtr";

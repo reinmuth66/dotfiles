@@ -7,7 +7,7 @@
 
 let
   inherit (inputs) zettelist;
-  omnigraph = inputs.omnigraph.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  omnigraph = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.omnigraph;
   home = config.home.homeDirectory;
   data = "${home}/.local/share/zettelist/graph";
 
