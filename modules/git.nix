@@ -70,6 +70,8 @@
   programs.lazygit = {
     enable = true;
     settings = {
+      # herdr は Ghostty と名乗るが、kitty の分岐記号 (U+F5D0 以降) を描かず「?」になる
+      gui.commitGraphStyle = "classic";
       customCommands = [
         {
           key = "A";
