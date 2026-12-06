@@ -39,7 +39,8 @@
     };
     mole = {
       url = "github:tw93/mole/V1.75.0";
-      inputs.nixpkgs.follows = "nixpkgs";
+      # シェルスクリプトの本体だけを使う。Go のヘルパーは pkgs/mole が Release から取る
+      flake = false;
     };
     ax = {
       url = "github:yusukebe/ax/v0.1.25";
