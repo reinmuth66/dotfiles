@@ -20,9 +20,10 @@
         yazi-icons = pkgs.callPackage ../pkgs/yazi-icons { };
         # 版を固定して uvx で起動する headroom
         headroom = pkgs.callPackage ../pkgs/headroom { };
+        # Antigravity CLI (macOS / Linux)
+        antigravity-cli = pkgs.callPackage ../pkgs/antigravity-cli { };
       }
       // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
-        antigravity-cli = pkgs.callPackage ../pkgs/antigravity-cli { };
         cavaviz = pkgs.callPackage ../pkgs/cavaviz { };
         media-key = pkgs.callPackage ../pkgs/media-key { };
         mole = pkgs.callPackage ../pkgs/mole { src = inputs.mole; };
