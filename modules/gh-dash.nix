@@ -1,17 +1,4 @@
-{ pkgs, ... }:
-
-let
-  # Issue を herdr の新しいタブの Claude Code に渡す (gh-dash の C キーから呼ぶ)
-  herdr-issue-task = pkgs.writeShellApplication {
-    name = "herdr-issue-task";
-    runtimeInputs = [
-      pkgs.gh
-      pkgs.jq
-    ];
-    text = builtins.readFile ../config/gh-dash/herdr-issue-task.sh;
-  };
-in
-{
+_: {
   programs.gh-dash = {
     enable = true;
     settings = {
@@ -29,13 +16,6 @@ in
       ];
       # 起動したリポジトリに絞る
       smartFilteringAtLaunch = true;
-      keybindings.issues = [
-        # 組み込みの C (checkout) を上書きする
-        {
-          key = "C";
-          command = "herdr-issue-task {{.RepoName}} {{.IssueNumber}}";
-        }
-      ];
       # Catppuccin Macchiato の色。inverted (base) のほかは config/herdr-app/shared/ui.js の PALETTE と同じ値
       theme.colors = {
         text = {
@@ -57,6 +37,4 @@ in
       };
     };
   };
-
-  home.packages = [ herdr-issue-task ];
 }
