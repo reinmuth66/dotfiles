@@ -8,6 +8,15 @@
       cleanup = "none";
     };
 
+    # 公式より古い版に固定する cask の tap (pkgs/homebrew-tap/)
+    taps = [
+      {
+        name = "reinmuth66/pinned";
+        clone_target = "file://${pkgs.callPackage ../pkgs/homebrew-tap { }}";
+        trusted = true;
+      }
+    ];
+
     casks = [
       "affinity"
       "bambu-studio"
@@ -18,7 +27,8 @@
       "google-chrome"
       "google-japanese-ime"
       "herdr-app"
-      "karabiner-elements"
+      # 17.0.0 で二重入力が起きる (pqrs-org/Karabiner-Elements#4633) ので 16.3.0 に固定する
+      "reinmuth66/pinned/karabiner-elements"
       "kicad"
       "microsoft-excel"
       "microsoft-powerpoint"

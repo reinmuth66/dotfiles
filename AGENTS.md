@@ -49,6 +49,7 @@ GitHub Actions のアクションは commit SHA で固定し、タグをコメ�
 
 モジュールの一覧は持たない (`ls modules/` で分かる)。コードから分からないことだけを、ここに書く。
 
+- `darwin.nix`: 公式より古い版に固定する cask は、`pkgs/homebrew-tap/Casks/` に homebrew-cask の古い版の `.rb` を写し、`homebrew.casks` に `reinmuth66/pinned/<名前>` で書く (今は `karabiner-elements` の 16.3.0)。brew は tap を一度しか clone しないので、`.rb` を変えたら switch の前に `brew untap --force reinmuth66/pinned` する。固定を外すときは、`.rb` を消して名前を公式のものに戻す
 - `zsh.nix`: zsh のほかに、zoxide、direnv、fzf の設定も含む
 - `git.nix`: git のほかに、delta と lazygit の設定も含む
 - `spicetify.nix`: Spotify と spicetify-cli は nixpkgs-spotify の rev で固定し、`update-spotify.yaml` が、猶予期間・互換性・ビルドを確認してから PR で更新する
