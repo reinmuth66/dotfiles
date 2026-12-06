@@ -25,6 +25,7 @@
         antigravity-cli = pkgs.callPackage ../pkgs/antigravity-cli { };
         cavaviz = pkgs.callPackage ../pkgs/cavaviz { };
         media-key = pkgs.callPackage ../pkgs/media-key { };
+        mole = pkgs.callPackage ../pkgs/mole { src = inputs.mole; };
         omnigraph = pkgs.callPackage ../pkgs/omnigraph { };
         sketchybar = pkgs.callPackage ../pkgs/sketchybar { };
         terminal-browser = pkgs.callPackage ../pkgs/terminal-browser { };

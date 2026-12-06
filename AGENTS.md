@@ -54,7 +54,7 @@ GitHub Actions のアクションは commit SHA で固定し、タグをコメ�
 - `git.nix`: git のほかに、delta と lazygit の設定も含む
 - `spicetify.nix`: Spotify と spicetify-cli は nixpkgs-spotify の rev で固定し、`update-spotify.yaml` が、猶予期間・互換性・ビルドを確認してから PR で更新する
 - `cavaviz.nix`: Spotify ポップアップの背景と棒グラフを描くサウンドビジュアライザ。`pkgs/cavaviz/` の CavaViz.app と、cava の設定とシェーダーからなる
-- `mole.nix`: タグ固定の flake input。`update-mole.yaml` が新しいリリースで PR を作る
+- `mole.nix`: シェルスクリプトの本体はタグ固定の `flake = false` の input から、Go のヘルパー 2 本は Release のビルド済みのものを `pkgs/mole/` が取る (ソースからビルドしない)。`update-mole.yaml` が新しいリリースで、タグとヘルパーの hash を書き換えて PR を作る
 - `headroom.nix`: PyPI の `headroom-ai` を、`pkgs/headroom/` で版を固定して `uvx` で起動する (Nix ではビルドしない。初回の実行時に依存を取る)。`update-headroom.yaml` が PyPI の新しい版で PR を作る。使うときだけ `headroom wrap claude` で起動する
 - `marp.nix`: テーマ `modern` は手で書かず、`pkgs/marp-theme/` がデザインシステムから組み立てる (`nix build .#marp-theme` で確認できる)
   - 連結の順は、`tokens.json` から作る変数、`components/bundle.css` (部品)、`config/marp/layout.css` (marp 固有のレイアウト)

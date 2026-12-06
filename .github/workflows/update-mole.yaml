@@ -36,6 +36,11 @@ jobs:
           nix flake update mole
           if git diff --quiet flake.nix; then echo "::error::flake.nix のタグを書き換えられなかった"; exit 1; fi
           if git diff --quiet flake.lock; then echo "::error::flake.lock が更新されなかった"; exit 1; fi
+          URL="https://github.com/tw93/Mole/releases/download/${{ steps.check.outputs.latest }}/binaries-darwin-arm64.tar.gz"
+          HASH=$(nix store prefetch-file --hash-type sha256 --json "$URL" | jq -r '.hash')
+          [[ "$HASH" == sha256-* ]] || { echo "::error::Go のヘルパーの hash を取得できなかった"; exit 1; }
+          sed -i "s|hash = \"[^\"]*\"|hash = \"${HASH}\"|" pkgs/mole/default.nix
+          if git diff --quiet pkgs/mole/default.nix; then echo "::error::pkgs/mole/default.nix の hash を書き換えられなかった"; exit 1; fi
       - name: Create Pull Request
         if: steps.check.outputs.needs_update == 'true'
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
