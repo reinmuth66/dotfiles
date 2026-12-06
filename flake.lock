@@ -130,29 +130,6 @@
         "type": "github"
       }
     },
-    "fenix": {
-      "inputs": {
-        "nixpkgs": [
-          "zettelist",
-          "omnigraph",
-          "nixpkgs"
-        ],
-        "rust-analyzer-src": "rust-analyzer-src"
-      },
-      "locked": {
-        "lastModified": 1793018157,
-        "narHash": "sha256-kArfwGR+jBZHzYf2+4Bp9SIfYikKlM8GfxlvO/TV1Oo=",
-        "owner": "nix-community",
-        "repo": "fenix",
-        "rev": "39ed929ecdac73f1d4f6adeb416399f1eb052ab4",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-community",
-        "repo": "fenix",
-        "type": "github"
-      }
-    },
     "flake-compat": {
       "flake": false,
       "locked": {
@@ -269,33 +246,6 @@
         "type": "github"
       }
     },
-    "naersk": {
-      "inputs": {
-        "fenix": [
-          "zettelist",
-          "omnigraph",
-          "fenix"
-        ],
-        "nixpkgs": [
-          "zettelist",
-          "omnigraph",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1792096940,
-        "narHash": "sha256-75jRkpI2iya4fd/FPOyE9+BuiAp/2sV/hYtwrj6IyME=",
-        "owner": "nix-community",
-        "repo": "naersk",
-        "rev": "5c7912af5141e323ff0bd25c95bd6d3b889b8c53",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-community",
-        "repo": "naersk",
-        "type": "github"
-      }
-    },
     "nix-claude-code": {
       "inputs": {
         "nixpkgs": [
@@ -368,29 +318,6 @@
         "type": "github"
       }
     },
-    "omnigraph": {
-      "inputs": {
-        "fenix": "fenix",
-        "naersk": "naersk",
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1794206096,
-        "narHash": "sha256-fDjXKhh/jAXST0SGoPsGkFDIZtpGF9NxCxGd7H4snBA=",
-        "owner": "ModernRelay",
-        "repo": "omnigraph",
-        "rev": "373834b4c1c4b29cf0ddd64bee9565f98c60cc26",
-        "type": "github"
-      },
-      "original": {
-        "owner": "ModernRelay",
-        "ref": "v0.15.0",
-        "repo": "omnigraph",
-        "type": "github"
-      }
-    },
     "pdf-cli": {
       "flake": false,
       "locked": {
@@ -426,28 +353,10 @@
         "pdf-cli": "pdf-cli",
         "spicetify-nix": "spicetify-nix",
         "treefmt-nix": "treefmt-nix_2",
-        "wtr": "wtr",
         "yazi-flavors": "yazi-flavors",
         "yazi-plugins": "yazi-plugins",
         "zeno-zsh": "zeno-zsh",
         "zettelist": "zettelist"
-      }
-    },
-    "rust-analyzer-src": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1792691653,
-        "narHash": "sha256-3/DMV3Lpmthk6OV2b7bJSJ5Okouyvl755YZENyLwllo=",
-        "owner": "rust-lang",
-        "repo": "rust-analyzer",
-        "rev": "0c4d74686b21f2b3bd8872b6d3cf36ad2e740d49",
-        "type": "github"
-      },
-      "original": {
-        "owner": "rust-lang",
-        "ref": "nightly",
-        "repo": "rust-analyzer",
-        "type": "github"
       }
     },
     "spicetify-nix": {
@@ -543,26 +452,6 @@
         "type": "github"
       }
     },
-    "wtr": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796087957,
-        "narHash": "sha256-RxpgLz4YLWEr8zTz1A3BZqrosKPBGTCf7iSJy7ChdXI=",
-        "owner": "reinmuth66",
-        "repo": "wtr",
-        "rev": "fa8f8e85aa3f67c9d33b0fab1157cd075ed65206",
-        "type": "github"
-      },
-      "original": {
-        "owner": "reinmuth66",
-        "repo": "wtr",
-        "type": "github"
-      }
-    },
     "yazi-flavors": {
       "flake": false,
       "locked": {
@@ -612,22 +501,18 @@
       }
     },
     "zettelist": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ],
-        "omnigraph": "omnigraph"
-      },
+      "flake": false,
       "locked": {
-        "lastModified": 1795590313,
-        "narHash": "sha256-Ht9aK1JLwSeG1c+u9o0MVjm01sPOxAYXiWD43wAYB1w=",
+        "lastModified": 1796537538,
+        "narHash": "sha256-rEmVIkdgF6Dgy2wnBADxhm1xDXWsnBGvEtqsytrXVuI=",
         "owner": "reinmuth66",
         "repo": "zettelist",
-        "rev": "2ff449a69cab360d5b7b6d4a51dd731437925844",
+        "rev": "6497b9f87edc55ab6782381015883ef4a19adaa5",
         "type": "github"
       },
       "original": {
         "owner": "reinmuth66",
+        "ref": "v0.1.0",
         "repo": "zettelist",
         "type": "github"
       }
