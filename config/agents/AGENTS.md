@@ -6,7 +6,7 @@
 
 ## ツール
 - URL の取得、Web ページの調査、HTML からの抽出には `ax` を使う。WebFetch、`curl`、使い捨てのスクリプトは使わない。使い方は skill `ax` か `ax agent-context` で確認する
-- herdr の中 (環境変数 `HC_TERMINAL_ID` がある) では、skill `terminal-browser` の `terminal-browser action` の代わりに `herdr-browser-action` を使う (引数は同じ。herdr の pane で動いている terminal-browser を操作する)。`terminal-browser ls` と `open` は herdr の中では使わない
+- ページの操作 (クリック、入力、ログイン、screenshot、Web アプリの確認) には `agent-browser` を使う。headless の専用の Chrome で動く。使う前に `agent-browser skills get core` で使い方を読む。skill `terminal-browser` の `action` と Playwright (MCP もライブラリも) は使わない
 
 ## 実装の進め方
 - 変更は小さく、かつ完全にする。変更が届くべき場所 (呼び出し元、同じ規則を持つ別の入口、テスト、設定、ドキュメント) は同じ変更で全部直し、後回しの課題にしない。頼まれていない選択肢、設定、互換の層、データの修復は足さない。保存済みのデータの修復が要るときは先に聞く

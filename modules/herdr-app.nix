@@ -61,36 +61,11 @@ let
       tb "$@" | jq --arg ttys "$ttys" '($ttys | split("\n")) as $t | .browsers |= map(select(.tty as $x | $t | index($x)))'
     '';
   };
-
-  # herdr の中で `terminal-browser action` の代わりに使う (引数は同じ。例: herdr-browser-action -- snapshot)。
-  # herdr のターミナルで動く browser を --browser で指す
-  herdr-browser-action = pkgs.writeShellApplication {
-    name = "herdr-browser-action";
-    runtimeInputs = [
-      pkgs.jq
-      herdr-terminal-browser
-    ];
-    text = ''
-      keys=$(herdr-terminal-browser ls --all --json | jq -r '.browsers[].key')
-      case $(printf '%s' "$keys" | grep -c .) in
-        0)
-          echo "herdr-browser-action: herdr のターミナルで動く terminal-browser がない" >&2
-          exit 1
-          ;;
-        1) herdr-terminal-browser action --browser "$keys" "$@" ;;
-        *)
-          echo "herdr-browser-action: herdr のターミナルで terminal-browser が複数動いている ($(echo "$keys" | tr '\n' ' '))" >&2
-          exit 1
-          ;;
-      esac
-    '';
-  };
 in
 {
   home.packages = [
     wtr
     herdr-wtr
-    herdr-browser-action
   ];
 
   # dotfiles のファイルを直接指すので、switch なしで編集がその場で反映される
