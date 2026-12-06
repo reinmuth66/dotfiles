@@ -48,7 +48,7 @@ git clone git@github.com:reinmuth66/dotfiles.git ~/dotfiles && ~/dotfiles/script
 2. リポジトリの Settings → Secrets and variables → Actions に `CREATE_PR_TOKEN` として登録する
 3. トークンの期限が切れると自動更新が失敗し、Issue が作られる。そのときは作り直して登録し直す
 
-### Ubuntu サーバー (GPU サーバー) のセットアップ
+### Ubuntu Serverのセットアップ
 
 共有の Ubuntu 24.04 (x86_64、ログインシェルは bash) には、`homeConfigurations.ubuntu-server` を適用する。ログインシェルは変えず、`.bashrc` の最後から zsh に切り替える。評価には `--impure` が要る (`nh home switch` は自動で付ける)。
 
