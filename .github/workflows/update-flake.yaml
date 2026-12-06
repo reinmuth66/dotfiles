@@ -13,8 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-nix
+      # nix-claude-code is updated only by update-claude-code.yaml.
       - name: Update flake inputs
-        run: nix flake update
+        run: |
+          jq -r '.nodes.root.inputs | keys[] | select(. != "nix-claude-code")' flake.lock \
+            | xargs nix flake update
       # vendorHash depends on go.sum, so the flake input alone cannot track it.
       # Even if this fails, the flake inputs PR is still created. The build error shows up at nh darwin switch.
       - name: Update pdf-cli vendorHash
