@@ -54,8 +54,8 @@ jobs:
           nix flake lock
       - name: Build Spotify with spicetify applied
         run: |
-          nix build --no-link \
-            '.#darwinConfigurations.ReinmuthLaptop.config.home-manager.users.reinmuth.programs.spicetify.spicedSpotify'
+          nix build --impure --no-link \
+            ".#darwinConfigurations.mac.config.home-manager.users.$USER.programs.spicetify.spicedSpotify"
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:

@@ -5,7 +5,7 @@
 nix-darwin + home-manager で macOS (aarch64) の環境を管理する dotfiles リポジトリ。Nix flake ベース。
 
 - `flake.nix` — エントリポイント。inputs だけを書く
-- `flake/` — 出力を定義する flake-parts モジュール。`hosts.nix` が `darwinConfigurations."ReinmuthLaptop"`、`packages.nix` が自前パッケージ、`formatter.nix` が整形・lint・pre-commit フック、`apps.nix` が `nix run` のアプリを定義する
+- `flake/` — 出力を定義する flake-parts モジュール。`hosts.nix` が `darwinConfigurations.mac` と `homeConfigurations.ubuntu-server` を定義する (ユーザー名とホームは `flake/user.nix` が環境変数から読むので、評価に `--impure` が要る。リポジトリにユーザー名とホスト名を書かない)。`packages.nix` が自前パッケージ、`formatter.nix` が整形・lint・pre-commit フック、`apps.nix` が `nix run` のアプリを定義する
 - `modules/darwin.nix` — nix-darwin 設定 (Homebrew cask 管理など)
 - `modules/home.nix` — home-manager エントリ (パッケージ、全モジュールの import)
 - `modules/<tool>.nix` — ツールごとの設定モジュール
@@ -14,7 +14,7 @@ nix-darwin + home-manager で macOS (aarch64) の環境を管理する dotfiles 
 - `pkgs/<name>/default.nix` — 自前でビルドするパッケージ。パッチなど関連ファイルも同じディレクトリに置く。単体で使えるものは `flake/packages.nix` に登録し (`nix build .#<name>` でビルドできる)、モジュールからは `inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.<name>` で参照する
 - flake の input は `inputs` としてモジュールに渡る。モジュールでは `inputs.<name>` で参照する
 
-`nh darwin switch`を行うまで実際の環境には反映されない。ただし、そのコマンドはユーザーが実行する。
+`nh darwin switch` (`modules/nh.nix` の包みが `--impure` を足す) を行うまで実際の環境には反映されない。ただし、そのコマンドはユーザーが実行する。
 
 node はインストールしていない (入れない)。試験は `nix shell nixpkgs#nodejs -c node --test <ファイル>` で走らせる。
 

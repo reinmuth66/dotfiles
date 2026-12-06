@@ -34,4 +34,4 @@ jobs:
         with:
           cache-key: build
       - name: Build the darwin system
-        run: nix build --no-link --print-build-logs '.#darwinConfigurations.ReinmuthLaptop.system'
+        run: nix build --impure --no-link --print-build-logs '.#darwinConfigurations.mac.system'

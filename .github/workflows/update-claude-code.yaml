@@ -23,7 +23,7 @@ jobs:
             exit 0
           fi
           # Evaluation only, so the aarch64-darwin attribute can be read on the ubuntu runner.
-          VERSION=$(nix eval --raw '.#darwinConfigurations.ReinmuthLaptop.pkgs.claude-code.version')
+          VERSION=$(nix eval --impure --raw '.#darwinConfigurations.mac.pkgs.claude-code.version')
           [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)*$ ]] || { echo "::error::想定外のバージョン形式: ${VERSION}"; exit 1; }
           echo "changed=true" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"

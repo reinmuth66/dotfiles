@@ -1,4 +1,9 @@
-{ pkgs, inputs, ... }:
+{
+  pkgs,
+  inputs,
+  user,
+  ...
+}:
 
 {
   homebrew = {
@@ -46,12 +51,12 @@
   };
 
   # ユーザー設定 (home-manager がホームディレクトリを正しく認識するために必要)
-  users.users.reinmuth = {
-    home = "/Users/reinmuth";
+  users.users.${user.name} = {
+    inherit (user) home;
   };
 
   # プライマリユーザーの指定 (homebrew 等のオプションに必要)
-  system.primaryUser = "reinmuth";
+  system.primaryUser = user.name;
 
   # Google 日本語入力のメニューバーアイコンをモノクロ版に差し替える。
   # アプリの更新で元に戻るので、switch のたびに中身を比べ、違えばコピーし直す。

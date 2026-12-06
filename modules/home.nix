@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, user, ... }:
 
 {
   imports = [
@@ -47,8 +47,8 @@
   ];
 
   home = {
-    username = "reinmuth";
-    homeDirectory = "/Users/reinmuth";
+    username = user.name;
+    homeDirectory = user.home;
     stateVersion = "24.11";
   };
 

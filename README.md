@@ -54,8 +54,10 @@ git clone git@github.com:reinmuth66/dotfiles.git ~/dotfiles && ~/dotfiles/script
 
 ```bash
 git -C ~/dotfiles add .
-nh darwin switch ~/dotfiles
+nh darwin switch
 ```
+
+ユーザー名とホームは環境変数から読むため、直接 `nix build` や `nix eval` で構成を評価するときは `--impure` を付ける (`nh darwin switch` は自動で `--impure` を付ける)。
 
 ### 整形と検査
 
@@ -89,7 +91,7 @@ GitHub Actions (`.github/workflows/update-flake.yaml`) が毎週月曜に PR を
 ```bash
 nix flake update ~/dotfiles
 git -C ~/dotfiles add .
-nh darwin switch ~/dotfiles
+nh darwin switch
 ```
 
 ### `.DS_Store` の削除
