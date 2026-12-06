@@ -29,6 +29,8 @@
         omnigraph = pkgs.callPackage ../pkgs/omnigraph { };
         sketchybar = pkgs.callPackage ../pkgs/sketchybar { };
         terminal-browser = pkgs.callPackage ../pkgs/terminal-browser { };
+        wtr = pkgs.callPackage ../pkgs/wtr { };
+        zettelist = pkgs.callPackage ../pkgs/zettelist { src = inputs.zettelist; };
         zmk-battery-center = pkgs.callPackage ../pkgs/zmk-battery-center { };
       };
     };

@@ -34,7 +34,7 @@ let
   ];
 
   # tree の mod が選んだファイルを出す。普通の pane で `herdr-wtr` を起動する
-  wtr = inputs.wtr.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  wtr = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.wtr;
   # wtr が HTML を開かせるブラウザーは、herdr の中のものに絞る (--terminal-browser)
   herdr-wtr = pkgs.writeShellScriptBin "herdr-wtr" ''
     exec ${lib.getExe' wtr "wtr"} --state "$HOME/.config/herdr-app/data/wtr/state.json" \

@@ -47,14 +47,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     zettelist = {
-      url = "github:reinmuth66/zettelist";
-      inputs.nixpkgs.follows = "nixpkgs";
-      # zettelist の omnigraph は開発用のシェルだけが使う (dotfiles では pkgs/omnigraph を使う)
-      inputs.omnigraph.inputs.nixpkgs.follows = "nixpkgs";
-    };
-    wtr = {
-      url = "github:reinmuth66/wtr";
-      inputs.nixpkgs.follows = "nixpkgs";
+      url = "github:reinmuth66/zettelist/v0.1.0";
+      # schema と版だけを使う。zl は pkgs/zettelist が Release から取る
+      flake = false;
     };
     yazi-flavors = {
       url = "github:yazi-rs/flavors";

@@ -28,7 +28,7 @@ let
   '';
 in
 {
-  home.packages = [ zettelist.packages.${pkgs.stdenv.hostPlatform.system}.default ];
+  home.packages = [ inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.zettelist ];
 
   launchd.agents.omnigraph-server = {
     enable = true;
