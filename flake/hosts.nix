@@ -21,4 +21,19 @@
         }
       ];
     };
+
+  flake.homeConfigurations.ubuntu-server =
+    let
+      user = import ./user.nix;
+      pkgs = import inputs.nixpkgs {
+        system = "x86_64-linux";
+        overlays = [ inputs.nix-claude-code.overlays.default ];
+        config.allowUnfreePredicate = import ./unfree.nix inputs.nixpkgs.lib;
+      };
+    in
+    inputs.home-manager.lib.homeManagerConfiguration {
+      inherit pkgs;
+      extraSpecialArgs = { inherit inputs user; };
+      modules = [ ../modules/home-linux.nix ];
+    };
 }

@@ -7,14 +7,14 @@ nix-darwin + home-manager で macOS (aarch64) の環境を管理する dotfiles 
 - `flake.nix` — エントリポイント。inputs だけを書く
 - `flake/` — 出力を定義する flake-parts モジュール。`hosts.nix` が `darwinConfigurations.mac` と `homeConfigurations.ubuntu-server` を定義する (ユーザー名とホームは `flake/user.nix` が環境変数から読むので、評価に `--impure` が要る。リポジトリにユーザー名とホスト名を書かない)。`packages.nix` が自前パッケージ、`formatter.nix` が整形・lint・pre-commit フック、`apps.nix` が `nix run` のアプリを定義する
 - `modules/darwin.nix` — nix-darwin 設定 (Homebrew cask 管理など)
-- `modules/home.nix` — home-manager エントリ (パッケージ、全モジュールの import)
+- `modules/home.nix` — Mac の home-manager エントリ (パッケージ、全モジュールの import)。`modules/home-linux.nix` はサーバー (`homeConfigurations.ubuntu-server`) のエントリ。両方が `modules/home-common.nix` を import する
 - `modules/<tool>.nix` — ツールごとの設定モジュール
 - `config/` — `programs.*` で表現できないツールの設定ファイル実体
 - `config/design-system/` — デザインシステム「modern」の正本。`project/` がトークン・説明・部品の CSS、`src/` が React の部品、`tools/` が色を法則から計算するスクリプト。claude.ai の Artifact に publish する
 - `pkgs/<name>/default.nix` — 自前でビルドするパッケージ。パッチなど関連ファイルも同じディレクトリに置く。単体で使えるものは `flake/packages.nix` に登録し (`nix build .#<name>` でビルドできる)、モジュールからは `inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.<name>` で参照する
 - flake の input は `inputs` としてモジュールに渡る。モジュールでは `inputs.<name>` で参照する
 
-`nh darwin switch` (`modules/nh.nix` の包みが `--impure` を足す) を行うまで実際の環境には反映されない。ただし、そのコマンドはユーザーが実行する。
+`nh darwin switch` (サーバーは `nh home switch`。`modules/nh.nix` の包みが `--impure` を足す) を行うまで実際の環境には反映されない。ただし、そのコマンドはユーザーが実行する。サーバーの `/etc/nix/nix.conf` (gc の `min-free`、CPU の上限) は Nix の外で手で管理している。
 
 node はインストールしていない (入れない)。試験は `nix shell nixpkgs#nodejs -c node --test <ファイル>` で走らせる。
 
@@ -28,7 +28,7 @@ GitHub Actions のアクションは commit SHA で固定し、タグをコメ�
 
 追加先は、次の順に探して、最初に当てはまるものを使う。
 
-1. nixpkgs に `programs.*` がある — `modules/<tool>.nix` を新規作成し、import は `modules/home-common.nix` (両方) か `modules/home.nix` (Mac だけ) に追加する
+1. nixpkgs に `programs.*` がある — `modules/<tool>.nix` を新規作成し、import は `modules/home-common.nix` (両方) か `modules/home.nix` (Mac だけ)、`modules/home-linux.nix` (サーバーだけ) に追加する
 2. nixpkgs にあるが `programs.*` が無い、設定不要な CLI ツール — `modules/home.nix` の `home.packages` に追加する
 3. nixpkgs にない GUI アプリ — `modules/darwin.nix` の `homebrew.casks` に追加する
 4. 上のどれにも当てはまらない場合は、固定して持つ。

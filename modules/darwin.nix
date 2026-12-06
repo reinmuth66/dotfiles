@@ -76,12 +76,7 @@
       redesigned_text_cursor -dict-add Enabled -bool NO
   '';
 
-  nixpkgs.config.allowUnfreePredicate =
-    pkg:
-    builtins.elem (pkgs.lib.getName pkg) [
-      "spotify"
-      "claude"
-    ];
+  nixpkgs.config.allowUnfreePredicate = import ../flake/unfree.nix pkgs.lib;
 
   # pkgs.claude-code を nix-claude-code の公式ネイティブバイナリ版に差し替える
   nixpkgs.overlays = [ inputs.nix-claude-code.overlays.default ];

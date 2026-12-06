@@ -1,4 +1,9 @@
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   nhWrapper = pkgs.writeShellScriptBin "nh" ''
@@ -31,6 +36,6 @@ in
   programs.nh = {
     enable = true;
     package = nh;
-    darwinFlake = "${config.home.homeDirectory}/dotfiles#mac";
+    darwinFlake = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin "${config.home.homeDirectory}/dotfiles#mac";
   };
 }
