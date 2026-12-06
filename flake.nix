@@ -49,6 +49,15 @@
       url = "github:ModernRelay/omnigraph/v0.15.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    zettelist = {
+      url = "github:reinmuth66/zettelist";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.omnigraph.follows = "omnigraph";
+    };
+    wtr = {
+      url = "github:reinmuth66/wtr";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     yazi-flavors = {
       url = "github:yazi-rs/flavors";
       flake = false;

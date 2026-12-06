@@ -15,7 +15,12 @@
         projectRootFile = "flake.nix";
         programs = {
           nixfmt.enable = true;
-          shfmt.enable = true;
+          # treefmt-nix は既定の値を持たないので、2 スペースと -s を明示する
+          shfmt = {
+            enable = true;
+            indent_size = 2;
+            simplify = true;
+          };
           # 設定は、整形するファイルに最も近い stylua.toml から拾われる (config/nvim だけ 2 スペース)
           stylua.enable = true;
         };
@@ -126,6 +131,47 @@
               node --test engine/*.test.js
               touch "$out"
             '';
+
+        # herdr アプリの設定と mod の、herdr に依存しない部分 (logic.js、keys.json) の試験。
+        # 試験のない main.js なども、構文だけは node --check で確かめる (import は解決しない)
+        herdr-mods = pkgs.runCommand "herdr-mods-check" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
+          cp -r ${../config/herdr-app} herdr-app
+          chmod -R u+w herdr-app
+          find herdr-app -name '*.js' ! -name '*.test.js' -print0 | sort -z | xargs -0 -n 1 node --check
+          tests=$(find herdr-app -name '*.test.js' | sort)
+          if [ -z "$tests" ]; then
+            echo "herdr-mods: 試験のファイルがない" >&2
+            exit 1
+          fi
+          # shellcheck disable=SC2086
+          node --test $tests
+          touch "$out"
+        '';
+
+        # Claude Code のスクリプト (statusline.sh、hook) の試験
+        claude-scripts =
+          pkgs.runCommand "claude-scripts-check"
+            {
+              nativeBuildInputs = [
+                pkgs.nodejs
+                pkgs.jq
+                pkgs.bash
+                pkgs.coreutils
+              ];
+            }
+            ''
+              cp -r ${../config/claude} claude
+              chmod -R u+w claude
+              tests=$(find claude -name '*.test.mjs' | sort)
+              if [ -z "$tests" ]; then
+                echo "claude-scripts: 試験のファイルがない" >&2
+                exit 1
+              fi
+              # shellcheck disable=SC2086
+              node --test $tests
+              touch "$out"
+            '';
+
         # marp コマンドが、関数を通らない呼び方 (timeout 越し、標準入力が端末でない) でも、設定を読んで止まらずに変換する
         marp-command =
           pkgs.runCommand "marp-command-check"

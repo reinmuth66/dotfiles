@@ -16,11 +16,17 @@
         marp-engine = pkgs.callPackage ../pkgs/marp-engine { };
         # 設定 (~/.marprc.yml) を必ず読み、端末以外から呼んでも止まらない marp コマンド
         marp = pkgs.callPackage ../pkgs/marp { };
+        # yazi の [icon] の表。herdr のツリーの mod がファイルのアイコンに使う
+        yazi-icons = pkgs.callPackage ../pkgs/yazi-icons { };
+        # 版を固定して uvx で起動する headroom
+        headroom = pkgs.callPackage ../pkgs/headroom { };
       }
       // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+        antigravity-cli = pkgs.callPackage ../pkgs/antigravity-cli { };
         cavaviz = pkgs.callPackage ../pkgs/cavaviz { };
         media-key = pkgs.callPackage ../pkgs/media-key { };
         sketchybar = pkgs.callPackage ../pkgs/sketchybar { };
+        terminal-browser = pkgs.callPackage ../pkgs/terminal-browser { };
         zmk-battery-center = pkgs.callPackage ../pkgs/zmk-battery-center { };
       };
     };
