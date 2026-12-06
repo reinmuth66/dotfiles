@@ -28,7 +28,7 @@ GitHub Actions のアクションは commit SHA で固定し、タグをコメ�
 
 追加先は、次の順に探して、最初に当てはまるものを使う。
 
-1. nixpkgs に `programs.*` がある — `modules/<tool>.nix` を新規作成し、`modules/home.nix` の `imports` に追加する
+1. nixpkgs に `programs.*` がある — `modules/<tool>.nix` を新規作成し、import は `modules/home-common.nix` (両方) か `modules/home.nix` (Mac だけ) に追加する
 2. nixpkgs にあるが `programs.*` が無い、設定不要な CLI ツール — `modules/home.nix` の `home.packages` に追加する
 3. nixpkgs にない GUI アプリ — `modules/darwin.nix` の `homebrew.casks` に追加する
 4. 上のどれにも当てはまらない場合は、固定して持つ。
