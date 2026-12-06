@@ -3,6 +3,8 @@
 {
   imports = [ ./home-common.nix ];
 
+  targets.genericLinux.enable = true;
+
   nix = {
     package = pkgs.nix;
     gc = {

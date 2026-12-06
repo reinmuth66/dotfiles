@@ -109,7 +109,7 @@ git clone git@github.com:reinmuth66/dotfiles.git ~/dotfiles && ~/dotfiles/script
    [ -f "$HOME/dotfiles/config/ubuntu-server/exec-zsh.sh" ] && . "$HOME/dotfiles/config/ubuntu-server/exec-zsh.sh"
    ```
 
-   対話の端末のときだけ zsh に切り替わる (`scp` や `ssh <host> 'cmd'` は bash のまま)。zsh が壊れたときは `NO_ZSH=1` を付けて入る (`ssh -t <host> 'NO_ZSH=1 bash -i'`)。
+   対話の端末のときだけ zsh に切り替わる (`scp` や `ssh <host> 'cmd'` は bash のまま。zsh の中から起動した bash は切り替えない)。zsh が壊れたときは `NO_ZSH=1` を付けて入る (`ssh -t <host> 'NO_ZSH=1 bash -i'`)。
 
 9. ログインする: `gh auth login`、`claude` を起動してログイン、`agy` を起動してログイン。
 10. 確かめる。

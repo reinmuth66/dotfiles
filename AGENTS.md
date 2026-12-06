@@ -2,7 +2,7 @@
 
 ## 概要
 
-nix-darwin + home-manager で macOS (aarch64) の環境を管理する dotfiles リポジトリ。Nix flake ベース。
+nix-darwin + home-manager で macOS (aarch64) の環境を管理する dotfiles リポジトリ。Ubuntu サーバー (x86_64-linux) の home-manager 設定 (`homeConfigurations.ubuntu-server`) も管理する。Nix flake ベース。
 
 - `flake.nix` — エントリポイント。inputs だけを書く
 - `flake/` — 出力を定義する flake-parts モジュール。`hosts.nix` が `darwinConfigurations.mac` と `homeConfigurations.ubuntu-server` を定義する (ユーザー名とホームは `flake/user.nix` が環境変数から読むので、評価に `--impure` が要る。リポジトリにユーザー名とホスト名を書かない)。`packages.nix` が自前パッケージ、`formatter.nix` が整形・lint・pre-commit フック、`apps.nix` が `nix run` のアプリを定義する

@@ -39,16 +39,16 @@ jobs:
             local url="$1"
             local bid
             bid=$(sed -n "s|^${BASE}/${VERSION}-\([0-9]*\)/.*|\1|p" <<< "$url")
-            [[ "$bid" =~ ^[0-9]+$ ]] || { echo "::error::buildId を取り出せなかった: ${url}"; exit 1; }
+            [[ "$bid" =~ ^[0-9]+$ ]] || { echo "::error::buildId を取り出せなかった: ${url}" >&2; exit 1; }
             echo "$bid"
           }
 
           to_sri_hash() {
             local sha512="$1"
             local hash
-            [[ "$sha512" =~ ^[0-9a-f]{128}$ ]] || { echo "::error::sha512 の形式が想定外: ${sha512}"; exit 1; }
+            [[ "$sha512" =~ ^[0-9a-f]{128}$ ]] || { echo "::error::sha512 の形式が想定外: ${sha512}" >&2; exit 1; }
             hash=$(nix hash convert --hash-algo sha512 --to sri "$sha512")
-            [[ "$hash" == sha512-* ]] || { echo "::error::hash を SRI に直せなかった"; exit 1; }
+            [[ "$hash" == sha512-* ]] || { echo "::error::hash を SRI に直せなかった" >&2; exit 1; }
             echo "$hash"
           }
 
