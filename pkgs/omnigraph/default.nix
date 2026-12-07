@@ -2,12 +2,12 @@
 
 stdenvNoCC.mkDerivation rec {
   pname = "omnigraph";
-  version = "0.17.1";
+  version = "0.18.0";
 
   # ソースからのビルドは重いので、GitHub Release のビルド済みのものを使う
   src = fetchurl {
     url = "https://github.com/ModernRelay/omnigraph/releases/download/v${version}/omnigraph-macos-arm64.tar.gz";
-    hash = "sha256-lvb1bIUg37QwMKg9pEfIV4I6m0GbxxALJ0obF08kal8=";
+    hash = "sha256-qPbI9W9RNNKmBRVmAXv+N5jEm9HwpbUrqSdz3SyLVZw=";
   };
 
   sourceRoot = ".";
