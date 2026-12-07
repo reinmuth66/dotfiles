@@ -17,7 +17,7 @@ let
   # update-mole.yaml が、タグと一緒にこの hash を書き換える
   helpers = fetchurl {
     url = "https://github.com/tw93/Mole/releases/download/V${moleVersion}/binaries-darwin-arm64.tar.gz";
-    hash = "sha256-0fHcVUpuUlzs8esPfUG+dVmkuCe3vWmOtNx1jJ01azk=";
+    hash = "sha256-D0w8Vrouzc/c2PirjYSXq5AJYiO2mbLWmJmVt4MMqSU=";
   };
 in
 stdenvNoCC.mkDerivation {
