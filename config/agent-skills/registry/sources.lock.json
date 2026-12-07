@@ -138,16 +138,16 @@
     "pins": {
       "claude-plugins-official": {
         "branch": "main",
-        "hash": "sha256-tOHJLgjW4AgqivlT13hDw1wzhG7OmV64HdqlaiTSRNQ=",
+        "hash": "sha256-Mr6NzJC0W4pDCQ6tcG+51D52Xx4HmGKksZkRKe4c6Ig=",
         "repository": {
           "owner": "anthropics",
           "repo": "claude-plugins-official",
           "type": "GitHub"
         },
-        "revision": "669039194fe272fe458c3c112cb6441b6dcc25a2",
+        "revision": "47b2221ef66c75c7595190e2271160123894f268",
         "submodules": false,
         "type": "Git",
-        "url": "https://github.com/anthropics/claude-plugins-official/archive/669039194fe272fe458c3c112cb6441b6dcc25a2.tar.gz"
+        "url": "https://github.com/anthropics/claude-plugins-official/archive/47b2221ef66c75c7595190e2271160123894f268.tar.gz"
       },
       "effective-html": {
         "branch": "main",
@@ -164,16 +164,16 @@
       },
       "i-have-adhd": {
         "branch": "main",
-        "hash": "sha256-5+QNIagok7mU0X+W1nOWjpq28aYsTjpKNWyyQ/ZRBnU=",
+        "hash": "sha256-8PoFoheXePJhC+0X72/RE7DnoL+G5mdz/2YthijkAWw=",
         "repository": {
           "owner": "ayghri",
           "repo": "i-have-adhd",
           "type": "GitHub"
         },
-        "revision": "96a92da5487826d419eaaedaec8dd533ddb72a9f",
+        "revision": "cac5dd3efd9edbc241056c5059e0d7cf6da89311",
         "submodules": false,
         "type": "Git",
-        "url": "https://github.com/ayghri/i-have-adhd/archive/96a92da5487826d419eaaedaec8dd533ddb72a9f.tar.gz"
+        "url": "https://github.com/ayghri/i-have-adhd/archive/cac5dd3efd9edbc241056c5059e0d7cf6da89311.tar.gz"
       },
       "imozuru": {
         "branch": "main",
@@ -190,29 +190,29 @@
       },
       "ui-ux-pro-max": {
         "branch": "main",
-        "hash": "sha256-Dd6uvMAwMCnwmxb29p+lLo+xjz9AISVmx9eWWvGoAy0=",
+        "hash": "sha256-j5bvgDJQ0KZT2cZ3+HPaxtkPixklIJZ6cknFzJYtcgc=",
         "repository": {
           "owner": "nextlevelbuilder",
           "repo": "ui-ux-pro-max-skill",
           "type": "GitHub"
         },
-        "revision": "d13dcbe5d2ebc8c31b9bc140614fe3ca55e2634f",
+        "revision": "ad81b313fe9708039bde40a286605540bab736e9",
         "submodules": false,
         "type": "Git",
-        "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/archive/d13dcbe5d2ebc8c31b9bc140614fe3ca55e2634f.tar.gz"
+        "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/archive/ad81b313fe9708039bde40a286605540bab736e9.tar.gz"
       },
       "vercel-skills": {
         "branch": "main",
-        "hash": "sha256-OE85DVorVd1lBySKZRdpucMp06Y913iPmAyAVjVXe5Y=",
+        "hash": "sha256-ZRg36bc5hAELvgh3Mx5tnGDEsTpOJDTKQK4vxmWPKBw=",
         "repository": {
           "owner": "vercel-labs",
           "repo": "skills",
           "type": "GitHub"
         },
-        "revision": "71e158fd4abf3aa2f1c9d51d06e83d74a1cfa862",
+        "revision": "fc1cc73bceaeba2ffa1d1d8f8a0096663f504c6b",
         "submodules": false,
         "type": "Git",
-        "url": "https://github.com/vercel-labs/skills/archive/71e158fd4abf3aa2f1c9d51d06e83d74a1cfa862.tar.gz"
+        "url": "https://github.com/vercel-labs/skills/archive/fc1cc73bceaeba2ffa1d1d8f8a0096663f504c6b.tar.gz"
       },
       "yomiyasu": {
         "branch": "main",
