@@ -24,13 +24,6 @@ import {
 test("GLYPH と STATUS の番号は glyphnames.json の値", () => {
   assert.equal(GLYPH.space.codePointAt(0), 0xf0a73);
   assert.equal(GLYPH.shell.codePointAt(0), 0xe795);
-  assert.equal(GLYPH.rootOpen.codePointAt(0), 0xf0dcf);
-  assert.equal(GLYPH.diffIgnored.codePointAt(0), 0xf474);
-  assert.equal(GLYPH.cloudOff.codePointAt(0), 0xf0164);
-  assert.equal(GLYPH.arrowUp.codePointAt(0), 0xf431);
-  assert.equal(GLYPH.arrowDown.codePointAt(0), 0xf433);
-  assert.equal(GLYPH.stack.codePointAt(0), 0xf51e);
-  assert.equal(GLYPH.commit.codePointAt(0), 0xf417);
   assert.equal(STATUS.working.glyph.codePointAt(0), 0xf07c3);
   assert.equal(PROCESS_ICONS.yazi, GLYPH.yazi);
 });

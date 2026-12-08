@@ -57,13 +57,6 @@
           "size": { "px": 48 },
           "min": 24,
           "content": { "mod": "agent-list" }
-        },
-        {
-          "id": "tree",
-          "type": "block",
-          "size": { "px": 336 },
-          "min": 96,
-          "content": { "mod": "tree" }
         }
       ]
     },

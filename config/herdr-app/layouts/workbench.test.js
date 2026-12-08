@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { LAYOUT, usageWidth } from "../mods/usage/logic.js";
 import { METRICS } from "../shared/ui.js";
-import { LIMITS, ROW } from "../mods/resize-mode/logic.js";
+import { ROW } from "../mods/resize-mode/logic.js";
 
 const layout = JSON.parse(readFileSync(new URL("./workbench.json", import.meta.url), "utf8"));
 
@@ -16,7 +16,7 @@ const nodes = walk(layout);
 const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
 
 // 窓を動かす場所は帯の一番上 (usage) だけ。帯の全体に付けると、同梱の spaces の並べ替えの
-// ドラッグや、ツリーのダブルクリックが窓の移動と最大化になる
+// ドラッグや、一覧のダブルクリックが窓の移動と最大化になる
 test("window_drag は usage のブロックだけ", () => {
   assert.deepEqual(
     nodes.filter((n) => n.window_drag).map((n) => n.id),
@@ -36,21 +36,18 @@ test("サイドバーの最小の幅は usage の横の並びが収まる幅", (
 });
 
 test("resize-mode が動かすブロックの id がある", () => {
-  for (const id of ["sidebar", "usage", "spaces", "agents", "tree", "agent-area"]) {
+  for (const id of ["sidebar", "usage", "spaces", "agents", "agent-area"]) {
     assert.ok(byId[id], `${id} がない`);
   }
 });
 
 // 一覧の高さと下限は 1 行の倍数 (行が途中で切れない)。resize-mode の ROW は ui.js の METRICS.row と同じ値
-test("agents と tree の px と下限は 1 行の倍数、spaces は weight 1", () => {
+test("agents の px と下限は 1 行の倍数、spaces は weight 1", () => {
   assert.equal(ROW, METRICS.row);
   assert.equal(byId.spaces.size.weight, 1);
   assert.equal(byId.spaces.min % ROW, 0);
-  for (const id of ["agents", "tree"]) {
-    assert.equal(byId[id].size.px % ROW, 0);
-    assert.equal(byId[id].min % ROW, 0);
-  }
-  assert.equal(byId.tree.size.px, LIMITS.tree.fallback);
+  assert.equal(byId.agents.size.px % ROW, 0);
+  assert.equal(byId.agents.min % ROW, 0);
 });
 
 // pane の上端に乗せると出る並べ替えのつまみを出さない (Issue #192)
@@ -64,6 +61,6 @@ test("枠の見出しは pane-header", () => {
 
 // mod の名前は herdr の同梱の mod (agents、spaces、files、tabs など) と被らないようにする。
 // 被ると herdr は同梱の方を残し、自分の mod を <名前>-edited に退かす
-test("帯の中は usage、space-list、agent-list、tree の 4 つの自分の mod", () => {
-  assert.deepEqual(byId.sidebar.children.map((c) => [c.id, c.content?.mod]), [["usage", "usage"], ["spaces", "space-list"], ["agents", "agent-list"], ["tree", "tree"]]);
+test("帯の中は usage、space-list、agent-list の 3 つの自分の mod", () => {
+  assert.deepEqual(byId.sidebar.children.map((c) => [c.id, c.content?.mod]), [["usage", "usage"], ["spaces", "space-list"], ["agents", "agent-list"]]);
 });

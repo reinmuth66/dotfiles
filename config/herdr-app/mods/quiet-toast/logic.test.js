@@ -26,11 +26,7 @@ test("エージェントの入力待ちの通知を消す (level は error だ�
   assert.equal(shouldSuppress(blocked), true);
 });
 
-test("サイドバーを隠しているときの tree.toggle の失敗の通知を消す", () => {
-  assert.equal(shouldSuppress({ title: "tree.toggle failed", body: "unknown command", level: "error", overlay: "o4" }), true);
-});
-
-test("ほかの命令の失敗の通知は消さない", () => {
+test("命令の失敗の通知は消さない", () => {
   assert.equal(shouldSuppress({ title: "pane.focus failed", body: "unknown pane", level: "error", overlay: "o5" }), false);
 });
 
