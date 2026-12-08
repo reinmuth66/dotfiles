@@ -1,12 +1,13 @@
 // cmd-n で開く、フォルダを指定して space を作る中央のダイアログ。
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { checking, closeOverlay, hc, home, props, run, settings, spaces, theme } from "herdr";
+import { checking, closeOverlay, hc, home, openOverlay, props, run, settings, spaces, theme } from "herdr";
 import {
   addHistory,
   browseRows,
   expandTilde,
   findSpace,
+  fuzzyScore,
   machineRows,
   nextSelection,
   parseInput,
@@ -20,6 +21,7 @@ import { isDir, listDirs, loadHistory, machineHome, saveHistory } from "./io.js"
 const FONT = "Moralerspace Neon HW";
 const ICON_FOLDER = "\u{f07b}";
 const ICON_MACHINE = "\u{f233}";
+const ADD_MACHINE = "Add a machine...";
 const ROW_H = 32;
 const MAX_LIST_H = 320;
 const KEY_CONTEXT = "SpacePicker";
@@ -250,11 +252,22 @@ export default class SpacePicker extends View {
         value: `${prefix}${label}`,
       };
     });
-    return [...mRows, ...pRows];
+    // 別のコンピューターをつなぐ窓は herdr 同梱の machine-add mod を開く (ssh の Host、hc machine add、
+    // パスワードやホスト鍵が要るときの案内まで、そちらが受け持つ)
+    const aRows =
+      !parsed.machine && fuzzyScore(this.text, ADD_MACHINE) !== null
+        ? [{ kind: "add-machine", label: ADD_MACHINE, value: "" }]
+        : [];
+    return [...mRows, ...pRows, ...aRows];
   }
 
   pickRow(row, cx) {
     if (!row) return;
+    if (row.kind === "add-machine") {
+      this.dismiss();
+      openOverlay({ mod: "machine-add", kind: "dialog", width: 560 });
+      return;
+    }
     this.at = null;
     this.error = null;
     this.text = row.value;
@@ -279,7 +292,7 @@ export default class SpacePicker extends View {
   // コンピューターの候補 (`名前:`) はフォルダではないので、入力欄を埋めるだけにする
   submit(cx) {
     const row = this.at !== null ? this.rows()[this.at] : null;
-    if (row?.kind === "machine") {
+    if (row?.kind === "machine" || row?.kind === "add-machine") {
       this.pickRow(row, cx);
       return;
     }
@@ -376,7 +389,7 @@ export default class SpacePicker extends View {
 
     const renderRow = (r, i) => {
       const on = i === this.at;
-      const icon = r.kind === "machine" ? ICON_MACHINE : ICON_FOLDER;
+      const icon = r.kind === "folder" || r.kind === "path" ? ICON_FOLDER : ICON_MACHINE;
       return h_flex()
         .id(`sp-row-${i}`)
         .mx(4)
