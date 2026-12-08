@@ -266,41 +266,13 @@ export function parseHcJson(stdout) {
 }
 
 /**
- * `hc get --json` の出力から `labels["herdr.space"]` を取り出す。
- * @param {Record<string, unknown> | null | undefined} terminalInfo
- * @returns {string | null}
- */
-export function extractSpaceId(terminalInfo) {
-  const labels = terminalInfo?.labels;
-  if (!labels || typeof labels !== "object" || Array.isArray(labels)) {
-    return null;
-  }
-  const id = labels["herdr.space"];
-  return typeof id === "string" && id.length > 0 ? id : null;
-}
-
-/**
- * 親ごとに子端末をまとめる tab の id。herdr は知らない id の tab を新しく作り、同じ id の端末を同じ tab に置く
- * @param {string} parent 親の端末の address
- * @returns {string}
- */
-export function peerTabId(parent) {
-  return `peer-${parent}`;
-}
-
-/**
- * `hc run` に渡す引数配列を組み立てる。
- * @param {{ name: string, cwd: string, spaceId: string | null, tabId?: string | null, argv: string[] }} opts
+ * `hc run` に渡す引数配列を組み立てる。herdr のラベル (`herdr.space`、`herdr.tab`) は付けない。
+ * 付けると herdr が子に pane を作るため。付けなければ、子は親のタブに属するサブエージェントになる
+ * @param {{ name: string, cwd: string, argv: string[] }} opts
  * @returns {string[]}
  */
-export function buildHcRunArgs({ name, cwd, spaceId, tabId = null, argv }) {
-  const args = ["run", "--bg", "--json", "--no-notify"];
-  if (spaceId) {
-    args.push("--label", `herdr.space=${spaceId}`);
-    if (tabId) args.push("--label", `herdr.tab=${tabId}`);
-  }
-  args.push("--name", name, "--cwd", cwd, "--", ...argv);
-  return args;
+export function buildHcRunArgs({ name, cwd, argv }) {
+  return ["run", "--bg", "--json", "--no-notify", "--name", name, "--cwd", cwd, "--", ...argv];
 }
 
 /**
