@@ -4,6 +4,12 @@ sort_by = "natural"
 show_hidden = false
 linemode = "size"
 
+# 画像のプレビューの上限 (既定は 600x900)。fit-image がこの大きさまで引き伸ばし、描くときに枠へ縮める
+[preview]
+max_width = 2400
+max_height = 2400
+image_quality = 90
+
 [opener]
 open = [{ run = "open %s", desc = "Open with default app", for = "macos", orphan = true }]
 reveal = [{ run = "open -R %s1", desc = "Reveal in Finder", for = "macos", orphan = true }]
@@ -83,6 +89,19 @@ run = "eza-preview"
 url = "*.{yml,yaml}"
 run = "code"
 
+# SVG は同梱の svg (resvg) のままにし、それ以外の画像 (TIFF を含む) は fit-image で枠に合わせる
 [[plugin.prepend_previewers]]
-mime = "image/tiff"
-run = "magick"
+mime = "image/svg+xml"
+run = "svg"
+
+[[plugin.prepend_previewers]]
+mime = "image/*"
+run = "fit-image"
+
+[[plugin.prepend_preloaders]]
+mime = "image/svg+xml"
+run = "svg"
+
+[[plugin.prepend_preloaders]]
+mime = "image/*"
+run = "fit-image"

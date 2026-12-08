@@ -31,6 +31,8 @@ in
     "yazi/plugins/toggle-pane.yazi".source = "${yazi-plugins}/toggle-pane.yazi";
     "yazi/plugins/git.yazi".source = "${yazi-plugins}/git.yazi";
     "yazi/plugins/smart-tab.yazi".source = ../config/yazi/plugins/smart-tab.yazi;
+    "yazi/plugins/cycle-ratio.yazi".source = ../config/yazi/plugins/cycle-ratio.yazi;
+    "yazi/plugins/fit-image.yazi".source = ../config/yazi/plugins/fit-image.yazi;
     "yazi/plugins/compress.yazi".source = compress-yazi;
     "yazi/plugins/eza-preview.yazi".source = eza-preview-patched;
   };

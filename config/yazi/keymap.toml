@@ -1,7 +1,7 @@
 [[mgr.prepend_keymap]]
 on = ["<Tab>"]
-run = "plugin toggle-pane max-preview"
-desc = "Toggle preview pane"
+run = "plugin cycle-ratio"
+desc = "Cycle pane ratio"
 
 [[mgr.prepend_keymap]]
 on = ["<S-Tab>"]
