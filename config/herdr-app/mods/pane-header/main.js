@@ -1,16 +1,15 @@
+// 元: herdr-app 0.1.20 sheet-pane/main.js
 // 枠の見出し。エージェントは、使用率の輪で囲んだアイコン、model (無ければプログラム名)、effort、右端に要約までの残り。
 // それ以外は記号とフォルダ (paneLabel)。中身の組み立ては logic.js、記号と色と寸法は ui.js にある。
-// 同梱の pane mod を元にした。props: { pane, terminal }。押すとその枠に移る
 import { View, div, image, svg, PathBuilder } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { checking, home, nextCommand, panes, props, run, shared } from "herdr";
+import { checking, home, nextCommand, panes, props, run, settings, shared } from "herdr";
 import { GLYPH, GLYPH_INK, METRICS, PALETTE, TONE, agentIconSpec, cells, arcSteps, glyphSizeOf, isRemoteAddress } from "./ui.js";
 import { WAKE_COMMAND, repoRootNow, taskStarter, watchJsonDir } from "./data.js";
 import { RESIZE_KEY, headerFor, isAgentPane, isResizeTarget } from "./logic.js";
 
 const FONT = "Moralerspace Neon HW";
-// 端末と同じ大きさ (settings.json の font_size)
-const TEXT = 13;
+const DEFAULT_TEXT = 13;
 // 記号の中心の位置を space の行と同じにする (輪の箱は space の記号の枠より広いので、その差の半分だけ左に寄せる)。
 // 整数 px に丸めて、輪の描画がサブピクセルにずれてガタつかないようにする
 const PAD_LEFT = Math.round(METRICS.padLeft - (METRICS.ring - cells(METRICS.slotCells)) / 2);
@@ -58,7 +57,7 @@ function agentIcon(program, color = null) {
   return image(spec.src).w(spec.size).h(spec.size);
 }
 
-export default class PaneHeader extends View {
+export default class Pane extends View {
   init(_props, cx) {
     this.sessions = {};
     this.roots = new Map(); // cwd → git のルート (repoRootNow が使う)
@@ -133,8 +132,9 @@ export default class PaneHeader extends View {
       .child(div().flex_1().min_w(0).truncate().text_color(c.name).child(h.text));
   }
 
-  render(cx) {
-    const p = panes().find((x) => x.pane === props()?.pane);
+  render() {
+    const pane = props()?.pane;
+    const p = panes().find((x) => x.pane === pane);
     if (!p) return div();
     // 別のコンピューターの枠では、このコンピューターのファイルと git を読まない (名前とフォルダ名だけ)
     const remote = isRemoteAddress(p.terminal);
@@ -144,8 +144,9 @@ export default class PaneHeader extends View {
       repoRoot: remote || isAgentPane(p) ? null : this.rootOf(p.cwd),
       home: home(),
     });
+    const textSize = Number(settings()?.font_size) || DEFAULT_TEXT;
     const el = h_flex()
-      .id(`pane-header-${p.pane}`)
+      .id(`pane-head-${pane}`)
       .size_full()
       .pl(PAD_LEFT)
       .pr(METRICS.padLeft)
@@ -154,9 +155,9 @@ export default class PaneHeader extends View {
       .border_b(1)
       .border_color(PALETTE.surface2)
       .font_family(FONT)
-      .text_size(TEXT)
+      .text_size(textSize)
       .text_color(PALETTE.text)
-      .on_click(() => run("pane.focus", { pane: p.pane }));
+      .on_click(() => run("pane.focus", { pane }));
     // resize-mode が動かしている pane は、地を暖色 (peach) にし、文字を濃い色 (crust) にする。
     // theme().background は透けることがあり、peach の上で読みにくい (Issue #171)。
     // キー入力が resize-mode にある間は herdr がフォーカスの枠を描かないので、その代わり

@@ -9,17 +9,20 @@ const global = keys.global ?? {};
 const terminal = keys.terminal ?? {};
 
 const expected = {
-  // pane の向きは ijkl (i 上、k 下、j 左、l 右)。space-list と agent-list の移動は y 上、h 下。
-  // space-list: 修飾なしが tab、shift が space、ctrl を足すと並べ替え。
-  // agent-list: alt がエージェント、alt-shift が状態の見出し、alt-u/i/o/p が状態ごとに一番古いものへ飛ぶ
+  // pane の向きは ijkl (i 上、k 下、j 左、l 右)。workbench-side の移動は y 上、h 下。
+  // workbench-side: 修飾なしが tabs、shift が spaces、ctrl を足すと並べ替え。
+  // alt が agents、alt-shift が状態の見出し、alt-u/i/o/p が状態ごとに一番古いものへ飛ぶ
   "cmd-j": "pane.go:left", "cmd-k": "pane.go:down", "cmd-i": "pane.go:up", "cmd-l": "pane.go:right",
   "cmd-ctrl-j": "pane.swap:left", "cmd-ctrl-k": "pane.swap:down", "cmd-ctrl-i": "pane.swap:up", "cmd-ctrl-l": "pane.swap:right",
   "cmd-d": "pane.split:right", "cmd-shift-d": "pane.split:down", "cmd-shift-w": "pane.close", "cmd-shift-enter": "pane.zoom",
-  "cmd-h": "space-list.next", "cmd-y": "space-list.prev", "cmd-shift-h": "space-list.next-group", "cmd-shift-y": "space-list.prev-group",
-  "cmd-ctrl-h": "space-list.move-down", "cmd-ctrl-y": "space-list.move-up",
-  "cmd-ctrl-shift-h": "space-list.move-group-down", "cmd-ctrl-shift-y": "space-list.move-group-up",
-  "cmd-alt-h": "agent-list.next", "cmd-alt-y": "agent-list.prev", "cmd-alt-shift-h": "agent-list.next-group", "cmd-alt-shift-y": "agent-list.prev-group",
-  "cmd-alt-u": "agent-list.jump-blocked", "cmd-alt-i": "agent-list.jump-done", "cmd-alt-o": "agent-list.jump-working", "cmd-alt-p": "agent-list.jump-idle",
+  "cmd-h": "workbench-side.tabs-next", "cmd-y": "workbench-side.tabs-prev",
+  "cmd-shift-h": "workbench-side.spaces-next", "cmd-shift-y": "workbench-side.spaces-prev",
+  "cmd-ctrl-h": "workbench-side.tabs-move-down", "cmd-ctrl-y": "workbench-side.tabs-move-up",
+  "cmd-ctrl-shift-h": "workbench-side.spaces-move-down", "cmd-ctrl-shift-y": "workbench-side.spaces-move-up",
+  "cmd-alt-h": "workbench-side.agents-next", "cmd-alt-y": "workbench-side.agents-prev",
+  "cmd-alt-shift-h": "workbench-side.agents-next-group", "cmd-alt-shift-y": "workbench-side.agents-prev-group",
+  "cmd-alt-u": "workbench-side.agents-jump-blocked", "cmd-alt-i": "workbench-side.agents-jump-done",
+  "cmd-alt-o": "workbench-side.agents-jump-working", "cmd-alt-p": "workbench-side.agents-jump-idle",
   "cmd-t": "tab.new", "cmd-w": "tab.close", "cmd-n": "mod.open:space-picker", "f2": "tab.rename", "shift-f2": "space.rename",
   "cmd-b": "layout.toggle:sidebar",
   "cmd-r": "resize-mode.toggle", "cmd-e": "layout.switch",
