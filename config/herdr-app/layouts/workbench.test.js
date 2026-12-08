@@ -53,6 +53,11 @@ test("agents と tree の px と下限は 1 行の倍数、spaces は weight 1",
   assert.equal(byId.tree.size.px, LIMITS.tree.fallback);
 });
 
+// pane の上端に乗せると出る並べ替えのつまみを出さない (Issue #192)
+test("pane をドラッグで並べ替えない", () => {
+  assert.equal(layout.movable, false);
+});
+
 test("枠の見出しは pane-header", () => {
   assert.equal(byId["agent-area"].content.pane.header.content.mod, "pane-header");
 });

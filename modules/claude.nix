@@ -43,13 +43,9 @@ let
       ];
       # peer の子端末として動いているとき、turn の終わりを親に返す
       Stop = [ { hooks = [ peerStopHook ]; } ];
-      # herdr の中では、サブエージェントを herdr-app の data/ に書き出す (外では何もしない)
-      SubagentStart = [ { hooks = [ herdrRecordHook ]; } ];
-      SubagentStop = [ { hooks = [ herdrRecordHook ]; } ];
       SessionStart = [
         {
           hooks = [
-            herdrRecordHook
             # i-have-adhd は disable-model-invocation なので、/i-have-adhd と打つ代わりにセッションの開始時に 1 回だけ中身を渡す
             {
               type = "command";
@@ -59,10 +55,6 @@ let
         }
       ];
     };
-  };
-  herdrRecordHook = {
-    type = "command";
-    command = "${pkgs.nodejs}/bin/node ${claudeDir}/hooks/herdr-record.mjs";
   };
   peerStopHook = {
     type = "command";
@@ -126,8 +118,6 @@ in
       config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/dotfiles/config/agents/CLAUDE.md";
     ".claude/statusline.sh".source =
       config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/statusline.sh";
-    ".claude/hooks/herdr-record.mjs".source =
-      config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/hooks/herdr-record.mjs";
     ".claude/peer".source = config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/peer";
     # Claude Code はこのフォルダを見張るので、テーマの編集は開いているセッションにも効く
     ".claude/themes".source = config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/themes";

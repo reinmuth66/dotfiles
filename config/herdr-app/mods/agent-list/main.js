@@ -6,6 +6,7 @@ import {
   agents,
   checking,
   focused,
+  home,
   nextCommand,
   panes,
   run,
@@ -25,6 +26,7 @@ import {
   cells,
   contextColor,
   contextPercent,
+  spaceLabel,
   tone,
 } from "./ui.js";
 import { WAKE_COMMAND, taskStarter, watchJsonDir } from "./data.js";
@@ -158,11 +160,6 @@ export default class Agents extends View {
       this.sessions = files;
       cx.notify();
     });
-    this.activity = {};
-    this.activityWatch = watchJsonDir(cx, "activity", (files) => {
-      this.activity = files;
-      cx.notify();
-    });
     if (checking()) return;
     cx.spawn(async (cx) => {
       for (;;) {
@@ -179,7 +176,6 @@ export default class Agents extends View {
 
   close() {
     this.watch?.cancel();
-    this.activityWatch?.cancel();
     this.tick?.cancel();
     this.tick = null;
   }
@@ -374,8 +370,9 @@ export default class Agents extends View {
     const c = tone(isFocusRow(r, ctx.focus));
     if (r.kind === "agent") {
       const t = AGENT_TONE[isFocusRow(r, ctx.focus) ? "on" : "off"];
-      const name = [div().flex_none().text_color(t.space).child(r.label)];
-      if (r.title) name.push(div().truncate().text_color(t.title).child(r.title));
+      // 狭いときは題から縮め (幅 0 から伸びる)、題が消えても入らなければ space の名前を … で切る (Issue #191)
+      const name = [div().min_w(0).truncate().text_color(t.space).child(r.label)];
+      if (r.title) name.push(div().flex_1().min_w(0).truncate().text_color(t.title).child(r.title));
       return {
         el: this.row(r, {
           ...base,
@@ -426,7 +423,8 @@ export default class Agents extends View {
     const spaceList = spaces();
     this.updateTimes(liveAgents, spaceList, now);
     const termList = terminals();
-    const subagents = collectSubagents(liveAgents, this.activity, termList, this.sessions, now);
+    const subagents = collectSubagents(liveAgents, termList);
+    const spaceNames = Object.fromEntries(spaceList.map((s) => [s.id, spaceLabel(s, home())]));
     const focus = focused();
     const focusOnly = focusContainers({ agents: liveAgents, terminals: termList, focus });
     const containers = [...new Set([...focusOnly, ...attentionContainers({ agents: liveAgents, terminals: termList })])];
@@ -443,6 +441,7 @@ export default class Agents extends View {
       collapsed,
       times: this.times,
       branches,
+      spaceNames,
     });
     setAgentOrder(agentOrder(rows));
     this.schedule(liveAgents, now);

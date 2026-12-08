@@ -1,7 +1,7 @@
 // statusline.sh: herdr の中では、利用制限とコンテキストを JSON に書き出して、何も表示しない
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, lutimesSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -236,4 +236,20 @@ test("書きかけの一時ファイルを残さない", () => {
     listFiles("app/data/limits").filter((f) => f.startsWith(".")),
     [],
   );
+});
+
+test("新しい端末の最初の書き出しで、7 日より古い他の端末の sessions を消す", () => {
+  const dir = join(tmp, "prune/data/sessions");
+  mkdirSync(dir, { recursive: true });
+  const old = Date.now() / 1000 - 8 * 24 * 60 * 60;
+  for (const name of ["gone.json", "keep.json", "note.txt"]) writeFileSync(join(dir, name), "{}");
+  utimesSync(join(dir, "gone.json"), old, old);
+  utimesSync(join(dir, "note.txt"), old, old);
+  writeFileSync(join(tmp, "outside.json"), "{}");
+  symlinkSync(join(tmp, "outside.json"), join(dir, "link.json"));
+  lutimesSync(join(dir, "link.json"), old, old);
+  const env = { PATH: process.env.PATH, HOME: tmp, HERDR_APP_HOME: join(tmp, "prune"), HC_TERMINAL_ID: "tnew" };
+  spawnSync("bash", [script], { input: JSON.stringify(fixture), env, encoding: "utf8" });
+  assert.deepEqual(readdirSync(dir).sort(), ["keep.json", "link.json", "note.txt", "tnew.json"]);
+  assert.equal(existsSync(join(tmp, "outside.json")), true);
 });

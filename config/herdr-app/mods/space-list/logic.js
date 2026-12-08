@@ -1,5 +1,5 @@
 // spaces mod の一覧の組み立て。herdr に依存しない (node --test で確かめる)。
-import { isRemoteSpace } from "./ui.js";
+import { isRemoteSpace, spaceLabel } from "./ui.js";
 
 // worktree の space (common が <top>/.git でない) を、元の space の直後に depth 1 で置く。
 // 別のコンピューターの space は入れ子にしない (main.js は git を呼ばない)
@@ -34,10 +34,10 @@ export function nestSpaces(spaces, repos) {
 // space → タブ。space もタブも畳まない。
 // タブは 1 行で、そのタブで最後に focus された pane (activePanes: タブ → pane、無ければ並びの最初) を代表にする。
 // panes は端末の pane ({ pane, tab }) を並び順で
-export function buildRows({ nested, panes = [], activePanes = new Map() }) {
+export function buildRows({ nested, panes = [], activePanes = new Map(), home = "" }) {
   const rows = [];
   for (const { space, depth } of nested) {
-    rows.push({ key: `space:${space.id}`, kind: "space", depth, label: space.name, spaceId: space.id });
+    rows.push({ key: `space:${space.id}`, kind: "space", depth, label: spaceLabel(space, home), spaceId: space.id });
     const td = depth + 1;
     for (const tab of space.tabs) {
       const tabPanes = panes.filter((p) => p.tab === tab.id);

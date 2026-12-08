@@ -7,37 +7,22 @@ export function contextFor(address, sessions) {
   return sessions[address] ?? null;
 }
 
-// data/activity の記録。agents() にない端末 (終わったセッションの残り) と別のコンピューターの端末では引かない。
-// data/sessions の session_id と食い違う記録 (--resume や同じ端末の別のセッションの残り) も使わない
-export function activityFor(address, activity, liveAgents, sessions = {}) {
-  if (isRemoteAddress(address)) return null;
-  if (!liveAgents.some((a) => a.address === address)) return null;
-  const rec = activity[address] ?? null;
-  const current = sessions[address]?.session_id;
-  if (rec?.session_id && current && rec.session_id !== current) return null;
-  return rec;
-}
+// peer (config/claude/peer) が起動する子の端末の名前 (`agy-<id>`、`claude-<id>`)。
+// 子は状態の報告を始めると agents() に入り、子のエージェントの行になる
+const PEER_CHILD_NAME = /^(?:agy|claude)-/;
 
-// Esc で止めると終わりが記録されないので、始まって 30 分を過ぎた記録は出さない
-export const SUBAGENT_STALE_MS = 30 * 60 * 1000;
-
-// エージェントごとのサブエージェント。hook が書いた作業中の Claude Code のサブエージェントと、
-// そのエージェントが hc run で起動して動いている端末 (parent がそのエージェント。エージェント自身は除く)。
-export function collectSubagents(liveAgents, activity, terminals, sessions = {}, now = Date.now()) {
+// エージェントごとのサブエージェント。そのエージェントが hc run で起動して動いている端末
+// (parent がそのエージェント。エージェント自身は除く)。Claude Code の Task のサブエージェントは
+// 入力欄の下に Claude Code が出すので、ここには出さない (Issue #186)。
+// peer の子は、状態の報告を始めるまで端末の名前の行で出てしまうので、出さない (Issue #187)
+export function collectSubagents(liveAgents, terminals) {
   const agentAddrs = new Set(liveAgents.map((a) => a.address));
   const out = {};
   for (const agent of liveAgents) {
     const list = [];
-    const subs = activityFor(agent.address, activity, liveAgents, sessions)?.subagents;
-    if (Array.isArray(subs)) {
-      for (const s of subs) {
-        if (s?.status === "working" && s.id != null && typeof s.started_at === "number" && now - s.started_at < SUBAGENT_STALE_MS) {
-          list.push({ id: String(s.id), type: String(s.type ?? "agent") });
-        }
-      }
-    }
     for (const t of terminals) {
       if (t.parent !== agent.address || t.state !== "live" || agentAddrs.has(t.address)) continue;
+      if (PEER_CHILD_NAME.test(t.name ?? "")) continue;
       list.push({ id: t.address, type: t.name ?? t.argv?.[0] ?? t.address });
     }
     if (list.length > 0) out[agent.address] = list;
@@ -95,13 +80,14 @@ export function agentTitle(agent) {
   return telling ? live : null;
 }
 
-const agentLabel = (agent) => agent.space_name || agent.program?.name || agent.tab_name;
+// spaceNames: space の ID → 出す名前 (ui.js の spaceLabel)
+const agentLabel = (agent, spaceNames) => spaceNames[agent.space] || agent.space_name || agent.program?.name || agent.tab_name;
 
-const agentRow = (agent, depth, extra = {}) => ({
+const agentRow = (agent, depth, spaceNames, extra = {}) => ({
   key: `agent:${agent.address}`,
   kind: "agent",
   depth,
-  label: agentLabel(agent),
+  label: agentLabel(agent, spaceNames),
   title: agentTitle(agent),
   program: agent.program ?? null,
   status: agent.status,
@@ -173,7 +159,7 @@ export function groupStatuses(agents, terminals = []) {
 // 親を持つエージェントは親の行の下に字下げで並べ、見出しと数には入れない。
 // 親のまとまりは groupStatuses で決める (親の行の印は親自身の状態)。
 // まとまりの中は since の古い順 (無いものは後ろ、同じなら今の順)
-export function buildGroups({ agents, terminals = [], subagents, collapsed, times = {}, branches = {} }) {
+export function buildGroups({ agents, terminals = [], subagents, collapsed, times = {}, branches = {}, spaceNames = {} }) {
   const roots = [];
   const childrenByParent = new Map();
   for (const agent of agents) {
@@ -192,7 +178,7 @@ export function buildGroups({ agents, terminals = [], subagents, collapsed, time
     const subs = subagents[agent.address] ?? [];
     const open = !collapsed.has(`agent:${agent.address}`);
     rows.push(
-      agentRow(agent, depth, {
+      agentRow(agent, depth, spaceNames, {
         spaceId: agent.space,
         branch: branches[agent.address] ?? null,
         hasChildren: kids.length > 0 || subs.length > 0,
