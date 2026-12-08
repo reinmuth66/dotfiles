@@ -1,3 +1,4 @@
+// 元: herdr-app 0.1.20 sheet-side/spaces.js
 // Workspace spaces adapted from Herdr's shipped spaces mod. Worktrees sit under their checkout,
 // grouped by machine when more than one is known. After a space's name, the repo
 // its first terminal is in now, only where unusual: branch, ahead/behind. Agent state lives in the agents list, not here. Click to
@@ -350,8 +351,10 @@ export class SpaceList {
   }
 
   menu(w) {
-    openOverlay({ mod: "sheet-side", kind: "popup", width: 216, height: 260, props: { menu: "space", space: w.id } });
+    openOverlay({ mod: "workbench-side", kind: "popup", width: 216, height: 260, props: { menu: "space", space: w.id } });
   }
+
+  handle(_action) {}
 
   orderingDue(now, ms) {
     return this.ordering && now - this.ordering.at >= 1000

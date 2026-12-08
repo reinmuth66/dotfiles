@@ -1,3 +1,4 @@
+// 元: herdr-app 0.1.20 sheet-side/menus.js
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { closeOverlay, exec, keys, machines, openOverlay, panes, props, run, setShared, shared, spaces, window } from "herdr";

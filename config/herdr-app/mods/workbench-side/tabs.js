@@ -1,7 +1,8 @@
-import { View, div, svg, image } from "gpui-kit";
+// 元: herdr-app 0.1.20 sheet-tabs/main.js
+import { div, svg, image } from "gpui-kit";
 import { Button, h_flex, Scrollbar, ScrollHandle } from "gpui-base";
-import { spaces, panes, checking, run, openOverlay, theme, window, shared, setShared, layout, settings } from "herdr";
-import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
+import { spaces, panes, checking, run, openOverlay, window, shared, layout, settings } from "herdr";
+import { SIDEBAR, findNode, toggleSidebar } from "./sidebar.js";
 
 
 // Same as the agents mod: drops a status glyph, keeps a leading bracket or quote.
@@ -49,12 +50,14 @@ function savedPanels() {
   return {};
 }
 
-export default class Tabs extends View {
-  init() {
+export class TabList {
+  constructor() {
     this.pressed = null;
     this.scroll = ScrollHandle.new();
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
   }
+
+  handle(_action) {}
 
   savePanel(space, value) {
     const panels = savedPanels();
@@ -82,24 +85,6 @@ export default class Tabs extends View {
   choosePanel(space, value, cx) {
     if (space) this.savePanel(space.id, value);
     this.showPanel(value, cx);
-  }
-
-  syncSidebar(sidebar) {
-    const previous = this.sidebarMode;
-    const mode = this.sidebarMode = sidebarMode();
-    if (!sidebar) return;
-
-    const width = sidebar.size?.px ?? DEFAULT_SIDEBAR_WIDTH;
-    // Only on a switch from rail, or while hidden: a visible sidebar being dragged narrow is the user's.
-    if (mode === "hide" && !expanded(width) && (previous === "rail" || sidebar.hidden)) {
-      if (previous === "rail" && !sidebar.hidden) hideSidebar();
-      const remembered = shared(sidebarWidthKey());
-      resizeSidebar(expanded(remembered) ? remembered : DEFAULT_SIDEBAR_WIDTH);
-    } else if (mode === "rail" && previous === "hide" && sidebar.hidden) {
-      if (expanded(width)) setShared(sidebarWidthKey(), width);
-      resizeSidebar(railWidth());
-      showSidebar();
-    }
   }
 
   // One tab per wheel notch. A touchpad or smooth-scrolling mouse sends many
@@ -149,20 +134,13 @@ export default class Tabs extends View {
     }
   }
 
-  render(cx) {
-    const t = theme();
+  render(t, cx) {
     const space = spaces().find(p => p.active);
     const shown = space?.tabs ?? [];
     const active = shown.findIndex(tab => tab.active);
     const selected = shown[active]?.id;
     const allPanes = panes();
     const root = layout(), sidebar = findNode(root, SIDEBAR.id), w = window();
-    rememberWidth(root, sidebar);
-    this.syncSidebar(sidebar);
-    // With the sidebar gone the sheet would touch the window's edge: give it the same margin as on the right.
-    const leftMargin = findNode(root, "sheet-left-margin");
-    if (leftMargin && Boolean(leftMargin.hidden) === Boolean(sidebar?.hidden))
-      run(sidebar?.hidden ? "layout.show" : "layout.hide", { id: "sheet-left-margin" });
     // Old saved rails and a dragged-narrow sidebar can be smaller than the window buttons.
     const lightsPadding = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && root?.traffic_lights
       ? Math.max(0, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))

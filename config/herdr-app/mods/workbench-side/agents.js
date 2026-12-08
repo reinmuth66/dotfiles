@@ -1,3 +1,4 @@
+// 元: herdr-app 0.1.20 sheet-side/agents.js
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, hc, run, shared, setAgentOrder, window, layoutOptions } from "herdr";
@@ -91,6 +92,8 @@ export class AgentList {
 
     if (persist) cx.timer.every(30000, cx => { if (window()?.visible && agents().length) cx.notify(); });
   }
+
+  handle(_action) {}
 
   restorePins(all) {
     const stored = localStorage.getItem("agents.pendingPins");
