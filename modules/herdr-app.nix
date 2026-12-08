@@ -12,6 +12,7 @@ let
     "keys.json"
     "themes/catppuccin-macchiato.json"
     "layouts/workbench.json"
+    "layouts/workbench-next.json"
   ];
 
   # 自分の mod。フォルダごと配る (herdr は mod のフォルダに jsconfig.json と gpui-kit.d.ts を書く。
@@ -24,6 +25,9 @@ let
     "agent-list"
     "pane-header"
     "space-picker"
+    "workbench-side"
+    "pane-header-next"
+    "space-picker-next"
   ];
 in
 {
