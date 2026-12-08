@@ -54,6 +54,11 @@ test("moveSpace: 元の space は worktree ごと隣のまとまりを越える�
   assert.deepEqual(moveSpace(buildSpaceRows([{ ...a, active: true }, r], [{ name: "srv", connected: true }]), order2, 1), { id: "a", index: 1 });
   // 端で回る: 先頭のまとまりを上へ動かすと、同じコンピューターの末尾へ
   assert.deepEqual(moveSpace(buildSpaceRows([{ ...a, active: true }, aw, b], []), order, -1), { id: "a", index: 3 });
+  // 別のコンピューターの space では何もしない
+  const r2 = { ...r, id: "r2", name: "gpu2" };
+  const order3 = [{ id: "a", machine: null }, { id: "r", machine: "srv" }, { id: "r2", machine: "srv" }];
+  assert.equal(moveSpace(buildSpaceRows([a, { ...r, active: true }, r2], [{ name: "srv", connected: true }]), order3, 1), null);
+  assert.equal(moveSpace(buildSpaceRows([a, { ...r, active: true }, r2], [{ name: "srv", connected: true }]), order3, -1), null);
 });
 
 test("agentsShown", () => {

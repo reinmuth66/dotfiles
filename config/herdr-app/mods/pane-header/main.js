@@ -28,7 +28,7 @@ function arcPath(from, to, outer, stroke) {
   return curves(outerEdge.line_to(...arc.inner.start), arc.inner.curves).close().build();
 }
 
-// コンテキストの使用率の輪。12 時から時計回りに使用分、残りを下地で描く (agent-list と同じ)。
+// コンテキストの使用率の輪。12 時から時計回りに使用分、残りを下地で描く (workbench-side/agents と同じ)。
 // 全周に下地を敷いて上から重ねると、stroke と fill の輪郭差で縁がにじむため区間を分ける
 function ringElement(fraction, color, track) {
   const layers = [];
@@ -48,7 +48,7 @@ function ringElement(fraction, color, track) {
   return div().relative().flex_none().w(METRICS.ring).h(METRICS.ring).children(layers);
 }
 
-// タブ (space-list) と同じロゴを出すため、model によるアイコン差し替えはしない
+// タブ (workbench-side/tabs) と同じロゴを出すため、model によるアイコン差し替えはしない
 function agentIcon(program, color = null) {
   const spec = agentIconSpec(program);
   if (!spec) return div().text_size(METRICS.agentIcon).text_color(color ?? PALETTE.overlay2).child(GLYPH.shell);

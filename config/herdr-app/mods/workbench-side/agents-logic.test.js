@@ -11,10 +11,16 @@ import {
   agentTitle,
   oldestWith,
   isFocusRow,
+  isHelpersFolded,
   agentOrder,
+  visibleAgentOrder,
   collectSubagents,
   stepAgent,
   stepGroup,
+  focusContainers,
+  attentionContainers,
+  effectiveCollapsed,
+  pruneHeld,
   highlightKey,
   fitHeight,
 } from "./agents-logic.js";
@@ -248,6 +254,89 @@ test("agentOrder と stepAgent は子を含み、stepGroup は見出しの先頭
   assert.deepEqual(agentOrder(rows), ["t1", "t2", "t3"]);
   assert.equal(stepAgent(rows, { terminal: "t1" }, 1), "t2");
   assert.equal(stepGroup(rows, { terminal: "t2" }, 1), "t3");
+});
+
+test("isHelpersFolded: blocked の子があれば常に開き、無ければ選択または既定に従う", () => {
+  assert.equal(isHelpersFolded([{ status: "blocked" }], true, true), false);
+  assert.equal(isHelpersFolded([{ status: "working" }], true, false), true);
+  assert.equal(isHelpersFolded([{ status: "working" }], false, true), false);
+  assert.equal(isHelpersFolded([{ status: "working" }], undefined, true), true);
+  assert.equal(isHelpersFolded([{ status: "working" }], undefined, false), false);
+});
+
+test("visibleAgentOrder と stepAgent: 畳んだ親の子は飛ばし、開いた親の子には止まる", () => {
+  const agents = [ag("t1", "working"), ag("t2", "working"), ag("t3", "working"), ag("t4", "idle"), ag("t5", "idle")];
+  const terms = [
+    { address: "t2", parent: "t1", state: "live" },
+    { address: "t3", parent: "t2", state: "live" },
+    { address: "t5", parent: "t4", state: "live" },
+  ];
+  const rows = buildGroups({ agents, terminals: terms, subagents: {}, collapsed: new Set(), times: {} });
+  const folded = new Set(["t1"]);
+  assert.deepEqual(visibleAgentOrder(rows, folded), ["t1", "t4", "t5"]);
+  assert.equal(stepAgent(rows, { terminal: "t1" }, 1, folded), "t4");
+  assert.equal(stepAgent(rows, { terminal: "t4" }, -1, folded), "t1");
+  assert.equal(stepAgent(rows, { terminal: "t4" }, 1, folded), "t5");
+});
+
+test("focusContainers: 親なしはまとまりの鍵、子は外から内の順でまとまりと親たちの鍵", () => {
+  const agents = [ag("t1", "working"), ag("t2", "blocked"), ag("t3", "idle")];
+  const terms = [
+    { address: "t2", parent: "t1", state: "live" },
+    { address: "t3", parent: "t2", state: "live" },
+  ];
+  const focus = { space: "s1", tab: "a", pane: "p1", terminal: "t1" };
+  // まとまりは親と子孫で一番急ぐ状態 (t2 の blocked)
+  assert.deepEqual(focusContainers({ agents, terminals: terms, focus }), ["group:blocked"]);
+  assert.deepEqual(focusContainers({ agents, terminals: terms, focus: { ...focus, terminal: "t2" } }), ["group:blocked", "agent:t1"]);
+  assert.deepEqual(focusContainers({ agents, terminals: terms, focus: { ...focus, terminal: "t3" } }), ["group:blocked", "agent:t1", "agent:t2"]);
+  assert.deepEqual(focusContainers({ agents, terminals: terms, focus: { ...focus, terminal: "other" } }), []);
+});
+
+test("focusContainers: focus が null なら []", () => {
+  assert.deepEqual(focusContainers({ agents: [ag("t1", "working")], focus: null }), []);
+});
+
+test("effectiveCollapsed: focus のまとまりは開き、held は閉じたまま、他はそのまま", () => {
+  const collapsed = new Set(["group:working", "group:idle"]);
+  const opened = effectiveCollapsed(collapsed, ["group:working"], new Set());
+  assert.equal(opened.has("group:working"), false);
+  assert.equal(opened.has("group:idle"), true);
+  // 元の collapsed は変えない
+  assert.equal(collapsed.has("group:working"), true);
+  const kept = effectiveCollapsed(collapsed, ["group:working"], new Set(["group:working"]));
+  assert.equal(kept.has("group:working"), true);
+});
+
+test("pruneHeld: 離れた鍵を捨てる", () => {
+  const held = new Set(["group:working", "group:idle"]);
+  const next = pruneHeld(held, ["group:working"]);
+  assert.deepEqual([...next], ["group:working"]);
+  assert.equal(held.size, 2);
+});
+
+test("attentionContainers: 入力待ちか完了の子は、親の見出しと親の行の鍵を返す", () => {
+  const agents = [ag("t1", "idle"), ag("t2", "blocked"), ag("t3", "working"), ag("t4", "done")];
+  const terms = [
+    { address: "t2", parent: "t1", state: "live" },
+    { address: "t4", parent: "t3", state: "live" },
+  ];
+  assert.deepEqual(attentionContainers({ agents, terminals: terms }), ["group:blocked", "agent:t1", "group:done", "agent:t3"]);
+});
+
+test("attentionContainers: working と idle の子、親を持たないエージェントは何も返さない", () => {
+  const agents = [ag("t1", "idle"), ag("t2", "working"), ag("t5", "blocked")];
+  const terms = [{ address: "t2", parent: "t1", state: "live" }];
+  assert.deepEqual(attentionContainers({ agents, terminals: terms }), []);
+});
+
+test("attentionContainers: 孫は一番上の親の見出しと、親たち全部の鍵", () => {
+  const agents = [ag("t1", "idle"), ag("t2", "working"), ag("t3", "blocked")];
+  const terms = [
+    { address: "t2", parent: "t1", state: "live" },
+    { address: "t3", parent: "t2", state: "live" },
+  ];
+  assert.deepEqual(attentionContainers({ agents, terminals: terms }), ["group:blocked", "agent:t1", "agent:t2"]);
 });
 
 test("oldestWith: 子は飛ばし、親はまとまりの状態で選ぶ", () => {

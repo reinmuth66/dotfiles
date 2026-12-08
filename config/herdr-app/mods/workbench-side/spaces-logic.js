@@ -75,12 +75,13 @@ export function stepSpace(rows, dir) {
 }
 
 // space.move の引数 ({ id, index })。index は herdrOrder の 1 始まり。
-// 元の space は worktree ごと隣のまとまりを越える。worktree では何もしない。コンピューターを越えない。
+// 元の space は worktree ごと隣のまとまりを越える。worktree と別のコンピューターの space では何もしない。コンピューターを越えない。
 export function moveSpace(rows, herdrOrder, dir) {
   const cur = rows.find((r) => (r.kind === "space" || r.kind === "worktree") && r.active);
   if (!cur || cur.kind !== "space") return null;
 
   const machine = cur.machine ?? null;
+  if (machine !== null) return null;
   const groups = [];
   for (const r of rows) {
     if (r.kind === "space" && (r.machine ?? null) === machine) {

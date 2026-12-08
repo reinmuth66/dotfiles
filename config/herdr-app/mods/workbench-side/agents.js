@@ -5,18 +5,23 @@ import { agents, checking, focused, home, layoutOptions, run, setAgentOrder, spa
 import { GLYPH, GLYPH_INK, METRICS, PALETTE, STATUS, agentIconSpec, arcSteps, contextColor, contextPercent, spaceLabel } from "./ui.js";
 import { watchJsonDir } from "./data.js";
 import {
-  agentOrder,
   agentTime,
+  attentionContainers,
   buildGroups,
   collectSubagents,
   contextFor,
+  effectiveCollapsed,
+  focusContainers,
   highlightKey,
   isFocusRow,
+  isHelpersFolded,
   nextTick,
   oldestWith,
+  pruneHeld,
   stepAgent,
   stepGroup,
   trackAgentTimes,
+  visibleAgentOrder,
 } from "./agents-logic.js";
 
 const rank = { blocked: 4, done: 3, working: 2, idle: 1 };
@@ -125,6 +130,7 @@ export class AgentList {
     this.persist = persist;
     const collapsed = loadJson("agents.collapsed", null);
     this.collapsed = new Set(Array.isArray(collapsed) ? collapsed : []);
+    this.held = new Set(); // focus や注意が必要な子のために自動で開いた後に自分で閉じた鍵
     const times = loadJson("agents.times", {});
     this.times = times && typeof times === "object" && !Array.isArray(times) ? times : {};
     this.seenAgents = false;
@@ -156,10 +162,50 @@ export class AgentList {
     this.tick = null;
   }
 
-  toggleGroup(key) {
-    if (this.collapsed.has(key)) this.collapsed.delete(key);
-    else this.collapsed.add(key);
+  // 自動で開いた行を閉じる場合もあるため、開閉は反転ではなく明示的に設定する
+  setOpen(key, open, containers = []) {
+    if (open) {
+      this.collapsed.delete(key);
+      this.held.delete(key);
+    } else {
+      this.collapsed.add(key);
+      if (containers.includes(key)) this.held.add(key);
+    }
     if (this.persist) saveJson("agents.collapsed", [...this.collapsed]);
+  }
+
+  buildHelpers(list, all, subagents) {
+    const listed = new Map(list.map((a) => [a.address, a.status]));
+    const subAddrs = new Set(Object.values(subagents).flat().map((s) => s.id));
+    const families = new Map();
+    for (const k of all) {
+      if (!k.parent || k.state !== "live") continue;
+      if (!listed.has(k.address) && !subAddrs.has(k.address) && (!k.status || k.status === "unknown")) continue;
+      if (!families.has(k.parent)) families.set(k.parent, []);
+      families.get(k.parent).push(k);
+    }
+    const tree = (parent, lead = [], seen = new Set([parent])) => {
+      const members = (families.get(parent) ?? []).filter((k) => !seen.has(k.address));
+      return members.flatMap((k, i) => {
+        const last = i === members.length - 1;
+        const status = listed.get(k.address) ?? (k.status === "error" ? "blocked" : k.status === "done" ? "idle" : k.status);
+        const nextSeen = new Set(seen);
+        nextSeen.add(k.address);
+        return [{ terminal: k, status, lines: [...lead, last ? "└" : "├"] }, ...tree(k.address, [...lead, last ? "" : "│"], nextSeen)];
+      });
+    };
+    return new Map(list.map((a) => [a.address, tree(a.address)]));
+  }
+
+  foldedParents(list, helpers, choices = helperChoices(), defaultFolded = layoutOptions().helpers === "folded") {
+    const out = new Set();
+    for (const a of list) {
+      const kids = helpers.get(a.address) ?? [];
+      if (kids.length > 0 && isHelpersFolded(kids, choices[a.address], defaultFolded)) {
+        out.add(a.address);
+      }
+    }
+    return out;
   }
 
   handle(action, cx) {
@@ -168,9 +214,10 @@ export class AgentList {
       return;
     }
     const liveAgents = agents();
+    const all = terminals();
     const status = JUMP_STATUS[action];
     if (status) {
-      const terminal = oldestWith(liveAgents, this.times, status, terminals());
+      const terminal = oldestWith(liveAgents, this.times, status, all);
       if (terminal != null) run("agent.focus", { terminal });
       return;
     }
@@ -178,7 +225,7 @@ export class AgentList {
     const groups = () =>
       buildGroups({
         agents: liveAgents,
-        terminals: terminals(),
+        terminals: all,
         subagents: {},
         collapsed: new Set(),
         times: this.times,
@@ -186,7 +233,10 @@ export class AgentList {
 
     if (action === "next" || action === "prev") {
       const dir = action === "next" ? 1 : -1;
-      const terminal = stepAgent(groups(), focus, dir);
+      const subagents = collectSubagents(liveAgents, all);
+      const helpers = this.buildHelpers(liveAgents, all, subagents);
+      const folded = this.foldedParents(liveAgents, helpers);
+      const terminal = stepAgent(groups(), focus, dir, folded);
       if (terminal != null) run("agent.focus", { terminal });
       return;
     }
@@ -389,47 +439,36 @@ export class AgentList {
     const byAddr = new Map(list.map((a) => [a.address, a]));
     const listed = new Map(list.map((a) => [a.address, a.status]));
     const subagents = collectSubagents(list, all);
-    const subAddrs = new Set(Object.values(subagents).flat().map((s) => s.id));
-    const families = new Map();
-    for (const k of all) {
-      if (!k.parent || k.state !== "live") continue;
-      if (!listed.has(k.address) && !subAddrs.has(k.address) && (!k.status || k.status === "unknown")) continue;
-      if (!families.has(k.parent)) families.set(k.parent, []);
-      families.get(k.parent).push(k);
-    }
-    const tree = (parent, lead = [], seen = new Set([parent])) => {
-      const members = (families.get(parent) ?? []).filter((k) => !seen.has(k.address));
-      return members.flatMap((k, i) => {
-        const last = i === members.length - 1;
-        const status = listed.get(k.address) ?? (k.status === "error" ? "blocked" : k.status === "done" ? "idle" : k.status);
-        const nextSeen = new Set(seen);
-        nextSeen.add(k.address);
-        return [{ terminal: k, status, lines: [...lead, last ? "└" : "├"] }, ...tree(k.address, [...lead, last ? "" : "│"], nextSeen)];
-      });
-    };
-    const helpers = new Map(list.map((a) => [a.address, tree(a.address)]));
+    const helpers = this.buildHelpers(list, all, subagents);
+
+    const focus = focused();
+    const focusOnly = focusContainers({ agents: list, terminals: all, focus });
+    const containers = [...new Set([...focusOnly, ...attentionContainers({ agents: list, terminals: all })])];
+    this.held = pruneHeld(this.held, containers);
+    const collapsed = effectiveCollapsed(this.collapsed, containers, this.held);
 
     const spaceNames = Object.fromEntries(spaceList.map((s) => [s.id, spaceLabel(s, home())]));
     const modelRows = buildGroups({
       agents: list,
       terminals: all,
       subagents,
-      collapsed: this.collapsed,
+      collapsed,
       times: this.times,
       spaceNames,
     });
-    setAgentOrder(agentOrder(modelRows));
-
-    const focus = focused();
-    const highlight = highlightKey(modelRows, focus);
-    const shown = focus?.terminal ?? focus?.agent ?? null;
     const choices = helperChoices();
+    const defaultFolded = layoutOptions().helpers === "folded";
+    setAgentOrder(visibleAgentOrder(modelRows, this.foldedParents(list, helpers, choices, defaultFolded)));
+
+    const highlight = highlightKey(modelRows, focus, focusOnly);
+    const shown = focus?.terminal ?? focus?.agent ?? null;
     const children = [];
     let contentHeight = 0;
     this.activeAt = -1;
 
     for (const r of modelRows) {
       if (r.kind === "group") {
+        if (r.key === highlight) this.activeAt = children.length;
         contentHeight += GROUP_ROW_HEIGHT;
         children.push(
           h_flex()
@@ -447,7 +486,7 @@ export class AgentList {
             .hover((s) => s.bg(t.hover))
             .cursor_pointer()
             .on_click((_e, cx) => {
-              this.toggleGroup(r.key);
+              this.setOpen(r.key, !r.open, containers);
               cx.notify();
             })
             .child(div().font_medium().truncate().child(r.label))
@@ -465,7 +504,7 @@ export class AgentList {
       const kids = helpers.get(r.address) ?? [];
       const forced = kids.some((k) => k.status === "blocked");
       // Until the person chooses, the layout's option decides; a helper that needs you always shows.
-      const folded = (choices[r.address] ?? layoutOptions().helpers === "folded") && !forced;
+      const folded = isHelpersFolded(kids, choices[r.address], defaultFolded);
       contentHeight += r.title ? AGENT_TWO_LINE_HEIGHT : AGENT_ROW_HEIGHT;
       children.push(this.row(t, r, agent, kids, now, folded, forced, on));
       if (!folded) {

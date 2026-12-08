@@ -6,8 +6,9 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
+import { agents, spaces, machines, panes, home, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
 import { agentsShown, buildSpaceRows, moveSpace, stepSpace } from "./spaces-logic.js";
+import { spaceLabel } from "./ui.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).
@@ -361,9 +362,10 @@ export class SpaceList {
 
   spaceRows(sp, ms) {
     const orderedRows = this.ordered(sp, ms);
+    const homeDir = home();
     const flat = orderedRows.map(({ w, g, tree }) => ({
       id: w.id,
-      name: w.name,
+      name: spaceLabel(w, homeDir),
       machine: w.machine ?? null,
       active: w.active,
       g,

@@ -18,7 +18,7 @@ import { repoRootNow } from "./data.js";
 import { stepTab, tabRows } from "./tabs-logic.js";
 
 // Claude Code と agy は、herdr 同梱のロゴを形だけ使い、タブの記号の色 1 色で塗る。
-// 大きさは、ほかの記号の見た目の幅 (defaultGlyphInk) に揃える (space-list と同じ)。
+// 大きさは、ほかの記号の見た目の幅 (defaultGlyphInk) に揃える。
 const LOGOS = new Set(["icons/claude.svg", "icons/antigravity.svg"]);
 
 function logoIcon(program, color) {

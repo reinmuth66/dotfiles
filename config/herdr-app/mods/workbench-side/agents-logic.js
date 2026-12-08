@@ -221,15 +221,41 @@ export function isFocusRow(row, focus) {
 
 export const agentOrder = (rows) => rows.filter((r) => r.kind === "agent").map((r) => r.address);
 
+// 親エージェントの補助エージェントを畳むか。blocked の子が 1 つでもあれば強制的に開く
+export function isHelpersFolded(kids, choice, defaultFolded) {
+  if (kids.some((k) => k.status === "blocked")) return false;
+  return Boolean(choice ?? defaultFolded);
+}
+
+// 畳んだ親エージェントの子を除いた agent の address 一覧。
+// foldedParents: 補助エージェントを畳んでいる親 (depth 1) の address の Set
+export function visibleAgentOrder(rows, foldedParents = new Set()) {
+  const out = [];
+  let skip = false;
+  for (const r of rows) {
+    if (r.kind === "group") {
+      skip = false;
+    } else if (r.kind === "agent") {
+      if (r.depth === 1) {
+        skip = foldedParents.has(r.address);
+        out.push(r.address);
+      } else if (!skip) {
+        out.push(r.address);
+      }
+    }
+  }
+  return out;
+}
+
 function stepInList(list, idx, dir) {
   if (list.length === 0) return null;
   if (idx === -1) return dir === 1 ? list[0] : list.at(-1);
   return list[(idx + dir + list.length) % list.length];
 }
 
-// まとまりの行から agent だけを数えて次 / 前の address を返す
-export function stepAgent(groups, focus, dir) {
-  const addrs = agentOrder(groups);
+// まとまりの行から実際に描いている agent だけを数えて次 / 前の address を返す
+export function stepAgent(groups, focus, dir, foldedParents = new Set()) {
+  const addrs = visibleAgentOrder(groups, foldedParents);
   return stepInList(addrs, focus?.terminal != null ? addrs.indexOf(focus.terminal) : -1, dir);
 }
 
@@ -248,6 +274,50 @@ export function stepGroup(groups, focus, dir) {
   const nonEmpty = buckets.filter((b) => b.first != null);
   const idx = focus?.terminal != null ? nonEmpty.findIndex((b) => b.members.includes(focus.terminal)) : -1;
   return stepInList(nonEmpty, idx, dir)?.first ?? null;
+}
+
+// focus 中のエージェントを含む、閉じうるまとまりと親の鍵 (外から内の順)
+export function focusContainers({ agents = [], terminals = [], focus }) {
+  if (!focus || focus.terminal == null) return [];
+  const agent = agents.find((a) => a.address === focus.terminal);
+  if (!agent) return [];
+  const chain = ancestorsOf(agent.address, agents, terminals);
+  const top = chain[0] ?? agent;
+  const status = groupStatuses(agents, terminals).get(top.address);
+  if (!status) return [];
+  return [`group:${status}`, ...chain.map((a) => `agent:${a.address}`)];
+}
+
+// 入力待ちか完了の子のエージェントを含む、閉じうるまとまりと親の鍵 (外から内の順、重複なし)
+export function attentionContainers({ agents = [], terminals = [] }) {
+  const keys = new Set();
+  const groupOf = groupStatuses(agents, terminals);
+  for (const agent of agents) {
+    if (agent.status !== "blocked" && agent.status !== "done") continue;
+    const chain = ancestorsOf(agent.address, agents, terminals);
+    if (chain.length === 0) continue;
+    const status = groupOf.get(chain[0].address);
+    if (status) keys.add(`group:${status}`);
+    for (const parent of chain) keys.add(`agent:${parent.address}`);
+  }
+  return [...keys];
+}
+
+// collapsed を写し、held に無い containers の鍵を開いた状態にする
+export function effectiveCollapsed(collapsed, containers, held = new Set()) {
+  const next = new Set(collapsed);
+  for (const key of containers) if (!held.has(key)) next.delete(key);
+  return next;
+}
+
+// containers に無い鍵を held から捨てる
+export function pruneHeld(held, containers) {
+  const active = new Set(containers);
+  const next = new Set();
+  for (const key of held) {
+    if (active.has(key)) next.add(key);
+  }
+  return next;
 }
 
 // ハイライトする行の鍵。表に出ている focus のエージェントの行、無ければ containers を内から外へ

@@ -104,7 +104,9 @@ export default class WorkbenchSide extends View {
       this.lastAgentsHeight = px;
       run("layout.resize", { id: "agents", px });
     }
-    if (this.agents.activeAt >= 0 && this.agents.activeAt !== this.revealedAgentAt) {
+    if (this.agents.activeAt < 0) {
+      this.revealedAgentAt = -1;
+    } else if (this.agents.activeAt !== this.revealedAgentAt) {
       this.revealedAgentAt = this.agents.activeAt;
       this.agentScroll.scroll_to_item(this.agents.activeAt);
     }
