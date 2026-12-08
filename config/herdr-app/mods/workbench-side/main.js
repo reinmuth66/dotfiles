@@ -1,13 +1,17 @@
 // 元: herdr-app 0.1.20 sheet-side/main.js
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { agents, checking, nextCommand, openOverlay, props, run, spaces } from "herdr";
-import { AgentList, groupedBySpace } from "./agents.js";
+import { agents, checking, nextCommand, props, run, spaces } from "herdr";
+import { AgentList } from "./agents.js";
+import { fitHeight } from "./agents-logic.js";
 import { routeCommand } from "./command-logic.js";
 import { SidebarMenu, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
 import { TabList } from "./tabs.js";
 import { wbTheme } from "./theme.js";
+
+const AGENTS_HEADING_HEIGHT = 36; // heading h(30) + mt(6)
+const AGENTS_ROW_HEIGHT = 30;
 
 export default class WorkbenchSide extends View {
   init(_props, cx) {
@@ -22,6 +26,7 @@ export default class WorkbenchSide extends View {
       this.tabs = new TabList();
     } else if (this.part === "agents") {
       this.agents = new AgentList(cx, persist);
+      this.agentScroll = ScrollHandle.new();
     }
     if (checking()) return;
     cx.spawn(async (cx) => {
@@ -33,6 +38,10 @@ export default class WorkbenchSide extends View {
         cx.notify();
       }
     });
+  }
+
+  close() {
+    this.agents?.close();
   }
 
   handleCommand(action, cx) {
@@ -47,14 +56,10 @@ export default class WorkbenchSide extends View {
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(action).child(icon(glyph, 15));
   }
 
-  // "Agents 12": the window has no status row to count them. Grouped by space, no
-  // "Needs you" group says how many need you, so the heading does.
   agentsTitle(t) {
     const list = agents();
-    const needs = groupedBySpace() ? list.filter(a => a.status === "blocked").length : 0;
     return h_flex().gap(6).items_center().child("Agents")
-      .when(list.length > 0, el => el.child(div().text_color(t.dim).opacity(0.8).child(String(list.length))))
-      .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`${needs} ${needs === 1 ? "needs" : "need"} you`)));
+      .when(list.length > 0, el => el.child(div().text_color(t.dim).opacity(0.8).child(String(list.length))));
   }
 
   heading(t, title) {
@@ -89,17 +94,30 @@ export default class WorkbenchSide extends View {
   }
 
   agentList(t) {
-    const grouped = groupedBySpace();
-    const sort = this.button(t, "sheet-agent-sort", grouped ? "layers" : "clock",
-      `Sort agents: ${grouped ? "Grouped by space" : "Priority"}`,
-      () => openOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }));
+    const agentRows = this.agents.rows(t);
+    const px = fitHeight(AGENTS_HEADING_HEIGHT + this.agents.contentHeight, {
+      row: 1,
+      min: AGENTS_HEADING_HEIGHT,
+      max: AGENTS_HEADING_HEIGHT + 20 * AGENTS_ROW_HEIGHT,
+    });
+    if (!checking() && px !== this.lastAgentsHeight) {
+      this.lastAgentsHeight = px;
+      run("layout.resize", { id: "agents", px });
+    }
+    if (this.agents.activeAt >= 0 && this.agents.activeAt !== this.revealedAgentAt) {
+      this.revealedAgentAt = this.agents.activeAt;
+      this.agentScroll.scroll_to_item(this.agents.activeAt);
+    }
     return v_flex().size_full().min_h(0).text_size(13)
-      .child(this.heading(t, this.agentsTitle(t)).mx(8).mt(6).child(sort))
-      .when(agents().length === 0, el => el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
-        .tooltip("Older versions and agents inside tmux may not report it.")
-        .child("Agents show up here once they report their status.")))
+      .child(this.heading(t, this.agentsTitle(t)).mx(8).mt(6))
       .child(v_flex().id("sheet-agents").flex_1().min_h(0).px(8)
-        .overflow_y_scrollbar().mode("hover").children(this.agents.rows(t, false)));
+        .overflow_y_scrollbar().mode("hover").track_scroll(this.agentScroll)
+        .on_size_change((_size, cx) => {
+          if (this.agents.activeAt < 0) return;
+          this.agentScroll.scroll_to_item(this.agents.activeAt);
+          cx.notify();
+        })
+        .children(agentRows));
   }
 
   render(cx) {
