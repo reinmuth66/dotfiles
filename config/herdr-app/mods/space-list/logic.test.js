@@ -37,7 +37,7 @@ test("nestSpaces: 別のコンピューターの space は入れ子にしない"
 });
 
 test("buildRows: tab の行はエージェントの tab でも tab の行で、状態も model もサブエージェントも持たない", () => {
-  const nested = [{ space: { id: "s1", name: "dotfiles", tabs: [{ id: "tb1", named: false }, { id: "tb2", named: true, name: "logs" }] }, depth: 0 }];
+  const nested = [{ space: { id: "s1", name: "dotfiles", folder: "/r/dotfiles", tabs: [{ id: "tb1", named: false }, { id: "tb2", named: true, name: "logs" }] }, depth: 0 }];
   const panes = [{ pane: "p1", tab: "tb1" }, { pane: "p2", tab: "tb1" }, { pane: "p3", tab: "tb2" }];
   const rows = buildRows({ nested, panes, activePanes: new Map([["tb1", "p2"]]) });
   assert.deepEqual(rows, [
@@ -60,6 +60,11 @@ test("buildRows: worktree は字下げ、activePanes が無ければ並びの最
     { key: "space:s2", kind: "space", depth: 1, label: "s2", spaceId: "s2" },
     { key: "tab:tb2", kind: "tab", depth: 2, label: null, paneId: null, tabId: "tb2", spaceId: "s2" },
   ]);
+});
+
+test("buildRows: 名前を付けていない space は、端末の今の場所 (name) ではなく space のフォルダで出す (Issue #189)", () => {
+  const nested = [{ space: sp("s1", [], { name: "Downloads", folder: "/r/dotfiles" }), depth: 0 }];
+  assert.equal(buildRows({ nested, home: "/h" })[0].label, "dotfiles");
 });
 
 test("isFocusRow: focus のタブと space だけ", () => {

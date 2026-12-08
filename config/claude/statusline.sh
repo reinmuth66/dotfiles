@@ -166,7 +166,14 @@ if [ -n "${HC_TERMINAL_ID+x}" ]; then
         } end),
         updated_at: (now | floor)
       }' 2>/dev/null)
-      [ -n "$session_json" ] && write_atomic "$data_dir/sessions/$HC_TERMINAL_ID.json" "$session_json"
+      if [ -n "$session_json" ]; then
+        # 端末の ID は使い回されないので、終わった端末の分は残り続ける。
+        # この端末の最初の書き出しのときに、7 日より古い他の端末の分を消す (リンクはたどらず消さない)
+        if [ ! -e "$data_dir/sessions/$HC_TERMINAL_ID.json" ]; then
+          find "$data_dir/sessions" -maxdepth 1 -type f -name '*.json' -mmin +$((7 * 24 * 60)) -delete 2>/dev/null
+        fi
+        write_atomic "$data_dir/sessions/$HC_TERMINAL_ID.json" "$session_json"
+      fi
 
       # 5h の窓はリセット後、次に使うまで値が来ない。ほかの窓が来ていれば、5h は使用率 0 で残す。
       # 止まっているセッションも、描き直すたびに最後に受けた古い値を送ってくる。そのため、

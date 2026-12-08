@@ -141,7 +141,7 @@ export function agyWorkArgs(workDir) {
   return ["--dangerously-skip-permissions", "--settings", JSON.stringify({ trustedWorkspaces: [workDir] })];
 }
 
-// herdr-app の data のフォルダ。statusline.sh と herdr-record.mjs と同じ決め方
+// herdr-app の data のフォルダ。statusline.sh と同じ決め方
 export function dataDirFrom(env) {
   return env.HERDR_APP_HOME ? `${env.HERDR_APP_HOME}/data` : `${env.HOME}/.config/herdr-app/data`;
 }

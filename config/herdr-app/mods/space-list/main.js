@@ -212,7 +212,7 @@ export default class Spaces extends View {
     for (const p of allPanes) if (p.focused && p.terminal) this.activePane.set(p.tab, p.pane);
     const nested = nestSpaces(spaceList, this.repos);
     const focus = focused();
-    const rows = buildRows({ nested, panes: termPanes, activePanes: this.activePane });
+    const rows = buildRows({ nested, panes: termPanes, activePanes: this.activePane, home: home() });
     const highlight = highlightKey(rows, focus);
     const highlightIndex = highlight == null ? -1 : rows.findIndex((r) => r.key === highlight);
     if (highlightIndex >= 0 && highlightIndex !== this.lastHighlightIndex) {

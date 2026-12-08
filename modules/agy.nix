@@ -35,10 +35,6 @@ let
   };
   settingsFile = (pkgs.formats.json { }).generate "agy-settings.json" settings;
 
-  herdrRecordHook = {
-    type = "command";
-    command = "${pkgs.nodejs}/bin/node ${config.home.homeDirectory}/.claude/hooks/herdr-record.mjs";
-  };
   peerStopHook = {
     type = "command";
     command = "${pkgs.nodejs}/bin/node ${config.home.homeDirectory}/.claude/peer/stop.mjs";
@@ -48,9 +44,6 @@ let
     command = "${pkgs.nodejs}/bin/node ${config.home.homeDirectory}/.claude/peer/guard.mjs";
   };
   hooks = {
-    herdr-record = {
-      SessionStart = [ herdrRecordHook ];
-    };
     peer = {
       Stop = [ peerStopHook ];
       PreToolUse = [

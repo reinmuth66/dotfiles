@@ -267,6 +267,15 @@ export function paneLabel({ processName, shell, cwd, repoRoot, home }) {
   return { icon, text: baseName(dir) };
 }
 
+// space の名前。名前を付けていない space の herdr の name は、最初の端末の今の場所で変わる
+// (yazi で cd すると変わる) ので、space のフォルダ (作ったときの場所。空ならホーム) で決める
+export function spaceLabel(space, home) {
+  if (space.named) return space.name;
+  const folder = space.folder ? (space.folder.length > 1 ? space.folder.replace(/\/+$/, "") : space.folder) : "";
+  if (!folder || (!isRemoteSpace(space) && folder === home.replace(/\/+$/, ""))) return "~";
+  return baseName(folder);
+}
+
 export const REMOTE_LABEL = "Other Computer";
 
 // 別のコンピューターの space は machine が null でない

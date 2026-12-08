@@ -16,6 +16,7 @@ import {
   arcSteps,
   agentIconSpec,
   paneLabel,
+  spaceLabel,
   isRemoteSpace,
   isRemoteAddress,
 } from "./ui.js";
@@ -132,6 +133,15 @@ test("paneLabel", () => {
   assert.deepEqual(paneLabel({ programKey: "shell", processName: "zsh", shell: true, cwd: "/Users/x/Downloads", repoRoot: null, home }), { icon: GLYPH.shell, text: "Downloads" });
   assert.equal(paneLabel({ programKey: "shell", processName: "zsh", shell: true, cwd: home, repoRoot: null, home }).text, "~");
   assert.equal(paneLabel({ programKey: "program", processName: "htop", shell: false, cwd: null, repoRoot: null, home }).icon, GLYPH.shell);
+});
+test("spaceLabel: 名前を付けた space は name、それ以外は space のフォルダ (Issue #189)", () => {
+  const home = "/Users/x";
+  assert.equal(spaceLabel({ named: true, name: "work", folder: "/Users/x/dotfiles", machine: null }, home), "work");
+  assert.equal(spaceLabel({ named: false, name: "Downloads", folder: "/Users/x/dotfiles/", machine: null }, home), "dotfiles");
+  assert.equal(spaceLabel({ named: false, name: "dotfiles", folder: "/Users/x", machine: null }, home), "~");
+  assert.equal(spaceLabel({ named: false, name: "dotfiles", folder: "", machine: "laptop" }, home), "~");
+  assert.equal(spaceLabel({ named: false, name: "x", folder: "/Users/x", machine: "laptop" }, home), "x");
+  assert.equal(spaceLabel({ named: false, name: "/", folder: "/", machine: null }, home), "/");
 });
 test("別のコンピューターの判断", () => {
   // Review Focus 6

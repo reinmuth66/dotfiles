@@ -12,8 +12,6 @@ import {
   isFocusRow,
   agentOrder,
   collectSubagents,
-  activityFor,
-  SUBAGENT_STALE_MS,
   stepAgent,
   stepGroup,
   focusContainers,
@@ -175,30 +173,19 @@ test("buildGroups: 親の行を畳むと子 (エージェントもサブエー�
   assert.deepEqual(rows.map((r) => r.key), ["group:working", "agent:t1"]);
 });
 
-test("collectSubagents: 作業中の Claude Code のサブエージェントと hc run の端末", () => {
-  const now = 10_000_000;
+test("collectSubagents: hc run の端末だけ (Claude Code のサブエージェントは出さない)", () => {
   const live = [ag("t1", "working"), ag("t2"), ag("laptop/t3")];
-  const activity = {
-    t1: {
-      subagents: [
-        { id: "a1", type: "Explore", status: "working", started_at: now },
-        { id: "a2", type: "Plan", status: "done", started_at: now },
-      ],
-    },
-    t3: { subagents: [{ id: "x", type: "Explore", status: "working", started_at: now }] }, // 別のコンピューターの t3 と結ばない
-    gone: { subagents: [{ id: "y", type: "Explore", status: "working", started_at: now }] }, // agents() にない端末
-  };
   const terms = [
     { address: "t9", parent: "t1", state: "live", name: "lint", argv: ["npm"] },
     { address: "t10", parent: "t2", state: "live", argv: ["pytest", "-x"] },
     { address: "t11", parent: "t2", state: "finished", argv: ["old"] },
     { address: "t12", parent: "t5", state: "live", argv: ["x"] },
   ];
-  assert.deepEqual(collectSubagents(live, activity, terms, {}, now), {
-    t1: [{ id: "a1", type: "Explore" }, { id: "t9", type: "lint" }],
+  assert.deepEqual(collectSubagents(live, terms), {
+    t1: [{ id: "t9", type: "lint" }],
     t2: [{ id: "t10", type: "pytest" }],
   });
-  assert.deepEqual(collectSubagents(live, {}, [], {}, now), {});
+  assert.deepEqual(collectSubagents(live, []), {});
 });
 
 test("collectSubagents: エージェントである子の端末は sub に入れない", () => {
@@ -207,44 +194,17 @@ test("collectSubagents: エージェントである子の端末は sub に入れ
     { address: "t2", parent: "t1", state: "live" },
     { address: "t5", parent: "t1", state: "live", name: "build" },
   ];
-  assert.deepEqual(collectSubagents(agents, {}, terms, {}, 0), { t1: [{ id: "t5", type: "build" }] });
+  assert.deepEqual(collectSubagents(agents, terms), { t1: [{ id: "t5", type: "build" }] });
 });
 
-test("activityFor: agents() にない端末と別のコンピューターの端末は引かない", () => {
-  const activity = { t1: { actions: [] }, t3: { actions: [] } };
-  const live = [ag("t1"), ag("laptop/t3")];
-  assert.deepEqual(activityFor("t1", activity, live), { actions: [] });
-  assert.equal(activityFor("laptop/t3", activity, live), null);
-  assert.equal(activityFor("t3", activity, live), null);
-});
-
-test("activityFor: セッションが変わった記録は使わない (Review Focus 4)", () => {
-  const live = [ag("t1")];
-  const activity = { t1: { session_id: "old", actions: [] } };
-  assert.equal(activityFor("t1", activity, live, { t1: { session_id: "new" } }), null);
-  assert.deepEqual(activityFor("t1", activity, live, { t1: { session_id: "old" } }), activity.t1);
-  assert.deepEqual(activityFor("t1", activity, live, {}), activity.t1); // セッションが分からなければ使う
-  assert.deepEqual(activityFor("t1", { t1: { actions: [] } }, live, { t1: { session_id: "new" } }), { actions: [] });
-});
-
-test("collectSubagents: 親の状態によらず、始まって 30 分までの作業中のサブエージェントを出す", () => {
-  const now = 10_000_000;
-  const fresh = { id: "a1", type: "agy:worker", status: "working", started_at: now - SUBAGENT_STALE_MS + 1 };
-  const stale = { id: "a2", type: "Explore", status: "working", started_at: now - SUBAGENT_STALE_MS };
-  const old = { id: "a3", type: "Explore", status: "working" }; // started_at のない古い記録
-  const live = [ag("t1", "idle"), ag("t2", "done")];
-  const activity = { t1: { subagents: [fresh, stale, old] }, t2: { subagents: [fresh] } };
-  assert.deepEqual(collectSubagents(live, activity, [], {}, now), {
-    t1: [{ id: "a1", type: "agy:worker" }],
-    t2: [{ id: "a1", type: "agy:worker" }],
-  });
-});
-
-test("collectSubagents: セッションが変わった記録のサブエージェントは出さない", () => {
-  const now = 10_000_000;
-  const live = [ag("t1", "working")];
-  const activity = { t1: { session_id: "old", subagents: [{ id: "a1", type: "Explore", status: "working", started_at: now }] } };
-  assert.deepEqual(collectSubagents(live, activity, [], { t1: { session_id: "new" } }, now), {});
+test("collectSubagents: 状態の報告を始める前の peer の子は出さない (Issue #187)", () => {
+  const agents = [ag("t1", "working")];
+  const terms = [
+    { address: "t6", parent: "t1", state: "live", name: "agy-3f9a1c" },
+    { address: "t7", parent: "t1", state: "live", name: "claude-0b2e4d" },
+    { address: "t8", parent: "t1", state: "live", name: "agyle" },
+  ];
+  assert.deepEqual(collectSubagents(agents, terms), { t1: [{ id: "t8", type: "agyle" }] });
 });
 
 test("stepAgent / stepGroup: 空なら null", () => {
@@ -413,4 +373,7 @@ test("buildGroups: エージェントの行は space 名、題、ブランチを
   const [, bare] = buildGroups({ agents: [{ ...agent, title: "" }], subagents: {}, collapsed: new Set() });
   assert.equal(bare.title, null);
   assert.equal(bare.branch, null);
+  // spaceNames (space のフォルダで決めた名前) があればそれを使う (Issue #189)
+  const [, fixed] = buildGroups({ agents: [{ ...agent, space_name: "Downloads" }], subagents: {}, collapsed: new Set(), spaceNames: { s1: "dotfiles" } });
+  assert.equal(fixed.label, "dotfiles");
 });
