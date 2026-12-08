@@ -7,21 +7,6 @@ export const GLYPH = {
   yazi: "\u{f01e5}",
   shell: "\u{e795}", // nf-dev-terminal
   chevronRight: "\u{f0142}",
-  chevronDown: "\u{f0140}",
-  folder: "\u{f07b}",
-  folderOpen: "\u{f07c}",
-  rootClosed: "\u{f069d}",
-  rootOpen: "\u{f0dcf}",
-  diffModified: "\u{f459}",
-  diffAdded: "\u{f457}",
-  diffRemoved: "\u{f458}",
-  diffIgnored: "\u{f474}",
-  branch: "\u{f418}",
-  cloudOff: "\u{f0164}",
-  arrowUp: "\u{f431}",
-  arrowDown: "\u{f433}",
-  stack: "\u{f51e}",
-  commit: "\u{f417}",
 };
 
 // WezTerm の process_icons から。yazi だけ md_duck
@@ -49,15 +34,9 @@ export const STATUS_ORDER = ["blocked", "done", "working", "idle"];
 
 // 記号の見た目の幅 (px)。記号は送り幅 (8.4px) より広く、左端から右へはみ出して描かれるので、
 // 送り幅のまま中央に寄せると右にずれる。この幅の箱に入れてから寄せる。フォント (Moralerspace Neon HW) で描いて測った値
-// (space は spaceGlyphSize=18px、rootClosed は rootGlyphSize=19px、shell は shellGlyphSize=18.5px、その他は glyphSize=16px の実寸)
+// (space は spaceGlyphSize=18px、shell は shellGlyphSize=18.5px、その他は glyphSize=16px の実寸)
 export const GLYPH_INK = {
   [GLYPH.space]: 13.4,
-  [GLYPH.rootClosed]: 15.8,
-  [GLYPH.folder]: 14.8,
-  [GLYPH.folderOpen]: 16.9,
-  [GLYPH.branch]: 12,
-  [GLYPH.commit]: 16,
-  "\u{f0214}": 10.7,
   [GLYPH.shell]: 13.4,
   [GLYPH.yazi]: 13.3,
   [PROCESS_ICONS.git]: 12.7,
@@ -115,13 +94,12 @@ export const METRICS = {
   cell: 6.9,
   glyphSize: 16,
   spaceGlyphSize: 18,
-  rootGlyphSize: 19,
   shellGlyphSize: 18.5, // nf-dev-terminal は 16px だと他の記号より一回り小さいので、見た目の大きさ (13.4px 四方) を揃える
   defaultGlyphInk: 13.3,
   indentCells: 2,
   gapCells: 0.7,
   slotCells: 2,
-  row: 24, // spaces と agents と tree の 1 行の高さ。resize-mode の ROW と同じ値
+  row: 24, // spaces と agents の 1 行の高さ。resize-mode の ROW と同じ値
   padLeft: 10,
   glyphCol: 20,
   ring: 16,
@@ -275,8 +253,6 @@ export function spaceLabel(space, home) {
   if (!folder || (!isRemoteSpace(space) && folder === home.replace(/\/+$/, ""))) return "~";
   return baseName(folder);
 }
-
-export const REMOTE_LABEL = "Other Computer";
 
 // 別のコンピューターの space は machine が null でない
 export const isRemoteSpace = (space) => Boolean(space) && space.machine != null;

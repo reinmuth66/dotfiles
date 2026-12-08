@@ -21,7 +21,7 @@ const expected = {
   "cmd-alt-h": "agent-list.next", "cmd-alt-y": "agent-list.prev", "cmd-alt-shift-h": "agent-list.next-group", "cmd-alt-shift-y": "agent-list.prev-group",
   "cmd-alt-u": "agent-list.jump-blocked", "cmd-alt-i": "agent-list.jump-done", "cmd-alt-o": "agent-list.jump-working", "cmd-alt-p": "agent-list.jump-idle",
   "cmd-t": "tab.new", "cmd-w": "tab.close", "cmd-n": "mod.open:space-picker", "f2": "tab.rename", "shift-f2": "space.rename",
-  "cmd-b": "layout.toggle:sidebar", "cmd-shift-b": "resize-mode.cycle-sidebar", "cmd-alt-b": "tree.toggle",
+  "cmd-b": "layout.toggle:sidebar",
   "cmd-r": "resize-mode.toggle", "cmd-e": "layout.switch",
   "cmd-p": "mod.open:picker", "cmd-shift-p": "app.palette", "cmd-,": "app.settings", "cmd-/": "app.help",
   "cmd-=": "app.zoom_in", "cmd--": "app.zoom_out", "cmd-0": "app.zoom_reset", "cmd-q": "app.quit", "cmd-m": "window.minimize",

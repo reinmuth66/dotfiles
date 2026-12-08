@@ -1,4 +1,4 @@
-// 通知の表示の差し替え。エージェントの終了と入力待ち、tree.toggle の失敗の通知は表示せずに閉じる (音は settings.json の
+// 通知の表示の差し替え。エージェントの終了と入力待ちの通知は表示せずに閉じる (音は settings.json の
 // sounds が鳴らす)。それ以外は、同梱の toast と同じ見た目 (view.js は同梱の mods/toast/main.js の写し) で出す
 import { div } from "gpui-kit";
 import { props, closeOverlay, checking } from "herdr";

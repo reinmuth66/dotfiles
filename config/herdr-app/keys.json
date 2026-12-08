@@ -34,8 +34,6 @@
     "f2": "tab.rename",
     "shift-f2": "space.rename",
     "cmd-b": "layout.toggle:sidebar",
-    "cmd-shift-b": "resize-mode.cycle-sidebar",
-    "cmd-alt-b": "tree.toggle",
     "cmd-r": "resize-mode.toggle",
     "cmd-e": "layout.switch",
     "cmd-p": "mod.open:picker",

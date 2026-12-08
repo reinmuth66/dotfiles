@@ -339,7 +339,7 @@ export default class SpacePicker extends View {
           await saveHistory(this.history);
         }
 
-        // 窓を閉じてから space を開く。開いた直後にほかの mod (tree など) が走らせる exec が、
+        // 窓を閉じてから space を開く。開いた直後にほかの mod (space-list など) が走らせる exec が、
         // 窓を閉じる瞬間に重なると herdr に捨てられ、成功も失敗も時間切れも返さない (herdr-app 0.1.18)
         const existingId = findSpace(spaces(), path, machine, targetHome);
         this.dismiss();
