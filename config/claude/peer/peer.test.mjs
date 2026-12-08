@@ -69,21 +69,13 @@ test("peer ask: HC_TERMINAL_ID が無ければ no-herdr", async () => {
   assert.equal(calls.length, 0);
 });
 
-test("peer ask: 新規子起動で herdr.space を引き継ぎ、PEER_NAME を渡し、idle を飛ばして結果を返す", async () => {
+test("peer ask: 新規子起動で herdr のラベルを付けず、PEER_NAME を渡し、idle を飛ばして結果を返す", async () => {
   let waitCount = 0;
   const resultPath = "/Users/u/.config/herdr-app/data/peer/agy-abc123/result.json";
   const pendingPath = "/Users/u/.config/herdr-app/data/peer/agy-abc123/pending";
 
   const { io, calls, files } = makeMockIo({
     onRun(argv) {
-      if (argv[0] === "hc" && argv[1] === "get" && argv[2] === "t1") {
-        return {
-          status: 0,
-          stdout: JSON.stringify({ address: "t1", labels: { "herdr.space": "sp99" } }),
-          stderr: "",
-          error: null,
-        };
-      }
       if (argv[0] === "hc" && argv[1] === "run") {
         return {
           status: 0,
@@ -145,50 +137,16 @@ test("peer ask: 新規子起動で herdr.space を引き継ぎ、PEER_NAME を�
   assert.equal(res.childStatus, "done");
   assert.equal(waitCount, 2);
 
-  // hc run の引数に --label herdr.space=sp99 と PEER_NAME=agy-abc123 が入っている
+  // hc run の引数に PEER_NAME=agy-abc123 が入り、herdr のラベルは入らない (子に pane を作らない)
   const runCall = calls.find((c) => c.argv[0] === "hc" && c.argv[1] === "run");
   assert.ok(runCall);
-  assert.ok(runCall.argv.includes("herdr.space=sp99"));
+  assert.ok(!runCall.argv.includes("--label"));
   assert.ok(runCall.argv.includes("PEER_NAME=agy-abc123"));
   assert.ok(runCall.argv.includes("PEER_ROLE=review"));
   assert.ok(runCall.argv.includes("PEER_DEPTH=1"));
   assert.equal(files.has(pendingPath), false);
-});
-
-test("peer ask: 親の herdr.space が取れなければ terminal.keep で tab に出す", async () => {
-  const resultPath = "/Users/u/.config/herdr-app/data/peer/c1/result.json";
-  const { io, calls } = makeMockIo({
-    onRun(argv, ctx) {
-      if (argv[0] === "hc" && argv[1] === "get") {
-        return { status: 0, stdout: JSON.stringify({ address: "t1", labels: {} }), stderr: "", error: null };
-      }
-      if (argv[0] === "hc" && argv[1] === "run") {
-        return { status: 0, stdout: JSON.stringify({ address: "t9", name: "c1", turn: 0 }), stderr: "", error: null };
-      }
-      if (argv[0] === "herdr-app") {
-        return { status: 0, stdout: "", stderr: "", error: null };
-      }
-      if (argv[0] === "hc" && argv[1] === "wait") {
-        ctx.files.set(resultPath, JSON.stringify({ status: "ok", text: "ok" }));
-        return { status: 0, stdout: JSON.stringify({ ended: true, reason: "status", status: "done", turn: 1 }), stderr: "", error: null };
-      }
-      throw new Error(`unexpected: ${argv.join(" ")}`);
-    },
-  });
-
-  const res = await runPeer(
-    ["ask", "claude", "--task-file", "/t/a.md", "--name", "c1"],
-    { HC_TERMINAL_ID: "t1", HOME: "/Users/u" },
-    io,
-  );
-  assert.equal(res.status, "ok");
-  const keepCall = calls.find((c) => c.argv[0] === "herdr-app");
-  assert.deepEqual(keepCall?.argv, [
-    "herdr-app",
-    "do",
-    "terminal.keep",
-    JSON.stringify({ terminal: "t9", place: "tab" }),
-  ]);
+  // 子を pane やタブに出す命令は呼ばない
+  assert.ok(!calls.some((c) => c.argv[0] === "herdr-app"));
 });
 
 test("peer ask: 続きの依頼は自分の子でなければ not-child", async () => {
@@ -266,9 +224,6 @@ test("peer ask: 起動の直後に一瞬 blocked になっても待ち続け、�
   let waitCount = 0;
   const { io } = makeMockIo({
     onRun(argv, { files }) {
-      if (argv[0] === "hc" && argv[1] === "get") {
-        return { status: 0, stdout: JSON.stringify({ address: "t1", labels: { "herdr.space": "sp1" } }), stderr: "", error: null };
-      }
       if (argv[0] === "hc" && argv[1] === "run") {
         return { status: 0, stdout: JSON.stringify({ address: "t5", name: "agy-abc123", turn: 0 }), stderr: "", error: null };
       }
@@ -322,9 +277,6 @@ test("peer ask: 子が blocked のまま 10 秒たったら pending を消して
   const pendingPath = "/Users/u/.config/herdr-app/data/peer/agy-abc123/pending";
   const { io, files } = makeMockIo({
     onRun(argv) {
-      if (argv[0] === "hc" && argv[1] === "get") {
-        return { status: 0, stdout: JSON.stringify({ address: "t1", labels: { "herdr.space": "sp1" } }), stderr: "", error: null };
-      }
       if (argv[0] === "hc" && argv[1] === "run") {
         return { status: 0, stdout: JSON.stringify({ address: "t5", name: "agy-abc123", turn: 0 }), stderr: "", error: null };
       }
@@ -350,9 +302,6 @@ test("peer ask: hc run が失敗したら spawn-failed で pending を掃除す�
   const pendingPath = "/Users/u/.config/herdr-app/data/peer/agy-abc123/pending";
   const { io, files } = makeMockIo({
     onRun(argv) {
-      if (argv[0] === "hc" && argv[1] === "get") {
-        return { status: 0, stdout: JSON.stringify({ address: "t1", labels: {} }), stderr: "", error: null };
-      }
       if (argv[0] === "hc" && argv[1] === "run") {
         return { status: 1, stdout: "", stderr: "name already exists", error: null };
       }

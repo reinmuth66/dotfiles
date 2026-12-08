@@ -10,10 +10,8 @@ import {
   childArgv,
   childEnv,
   classifyWait,
-  extractSpaceId,
   makePeerOutput,
   parseHcJson,
-  peerTabId,
   readResult,
   stateDir,
 } from "./logic.mjs";
@@ -101,7 +99,8 @@ async function waitForResultFile(io, resultFile, maxWaitMs) {
 }
 
 /**
- * 新しい子端末を起動する。state のフォルダを用意し、親の space の peer の tab に `hc run` する。
+ * 新しい子端末を起動する。state のフォルダを用意し、`hc run` する。
+ * herdr のラベルを付けないので、子は pane を持たず、親のタブに属するサブエージェントになる (エージェントの一覧から peek で見る)。
  * @param {typeof defaultIo} io
  * @param {{ parent: string, home: string, target: "agy" | "claude", name: string, model: string | null,
  *   cwd: string, prompt: string, env?: Record<string, string>, prefix?: string[], extraArgs?: string[] }} opts
@@ -117,9 +116,6 @@ export function startChild(io, { parent, home, target, name, model, cwd, prompt,
   io.removeFile(resultFile);
   io.writeFile(pendingFile, "");
 
-  const parentGet = io.run(["hc", "get", parent, "--json"]);
-  const spaceId = parentGet.status === 0 ? extractSpaceId(parseHcJson(parentGet.stdout)) : null;
-
   const childCmd = childArgv({
     program: target,
     model,
@@ -130,7 +126,7 @@ export function startChild(io, { parent, home, target, name, model, cwd, prompt,
   });
   const runRes = io.run([
     "hc",
-    ...buildHcRunArgs({ name: childName, cwd, spaceId, tabId: peerTabId(parent), argv: childCmd }),
+    ...buildHcRunArgs({ name: childName, cwd, argv: childCmd }),
   ]);
   const runJson = runRes.status === 0 ? parseHcJson(runRes.stdout) : null;
   if (!runJson || typeof runJson.address !== "string" || !runJson.address) {
@@ -144,12 +140,8 @@ export function startChild(io, { parent, home, target, name, model, cwd, prompt,
     };
   }
 
-  const terminal = runJson.address;
-  if (!spaceId) {
-    io.run(["herdr-app", "do", "terminal.keep", JSON.stringify({ terminal, place: "tab" })]);
-  }
   return {
-    terminal,
+    terminal: runJson.address,
     childName,
     resultFile,
     pendingFile,

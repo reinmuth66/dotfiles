@@ -26,7 +26,6 @@ function makeIo({ delegation, refsAfter = null, childExits = false, onWait = nul
         if (sub === "ls-files") return ok("");
         return ok("");
       }
-      if (cmd === "hc" && sub === "get") return ok(JSON.stringify({ address: "t1", labels: { "herdr.space": "sp1" } }));
       if (cmd === "hc" && sub === "run") {
         started = true;
         return ok(JSON.stringify({ address: "t9", name: "agy-abc123", turn: 0 }));
