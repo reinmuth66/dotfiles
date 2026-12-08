@@ -470,7 +470,7 @@ export class AgentList {
       children.push(this.row(t, r, agent, kids, now, folded, forced, on));
       if (!folded) {
         for (const k of kids) {
-          if (k.address === shown) this.activeAt = children.length;
+          if (k.terminal.address === shown) this.activeAt = children.length;
           contentHeight += SUB_ROW_HEIGHT;
           children.push(this.subRow(t, r.address, k, shown, listed));
         }
