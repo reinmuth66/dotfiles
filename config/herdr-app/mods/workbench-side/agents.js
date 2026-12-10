@@ -478,8 +478,8 @@ export class AgentList {
               cx.notify();
             })
             .child(div().font_medium().truncate().child(r.label))
-            .child(div().text_color(t.dim).child(String(r.count)))
             .child(div().flex_1())
+            .child(div().flex_none().text_color(t.dim).child(String(r.count)))
             .when(!r.open, (el) => el.child(svg("mods/workspace-chrome/chevron-right.svg").size(13).text_color(t.dim))),
         );
         continue;
