@@ -2,7 +2,7 @@
 import { div, image, svg, PathBuilder } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, checking, focused, home, layoutOptions, run, setAgentOrder, spaces, terminals } from "herdr";
-import { GLYPH, GLYPH_INK, METRICS, PALETTE, STATUS, agentIconSpec, arcSteps, contextColor, contextPercent, spaceLabel } from "./ui.js";
+import { GLYPH, METRICS, PALETTE, STATUS, agentIconSpec, arcSteps, contextColor, contextPercent, spaceLabel } from "./ui.js";
 import { watchJsonDir } from "./data.js";
 import {
   agentTime,
@@ -71,15 +71,8 @@ function statusGlyph(status) {
   const s = STATUS[status];
   const box = div().flex_none().w(METRICS.glyphSize).flex().items_center().justify_center();
   if (!s) return box;
-  const w = GLYPH_INK[s.glyph];
-  return box.child(
-    div()
-      .flex_none()
-      .when(w != null, (el) => el.w(w))
-      .text_size(METRICS.glyphSize)
-      .text_color(PALETTE[s.color])
-      .child(s.glyph),
-  );
+  // machine の接続の点と同じ、状態の色の丸
+  return box.child(div().flex_none().size(METRICS.statusSize).rounded(METRICS.statusSize / 2).bg(PALETTE[s.color]));
 }
 
 function arcPath(from, to, outer, stroke) {
@@ -351,7 +344,7 @@ export class AgentList {
               .gap(6)
               .child(div().min_w(0).truncate().text_color(on ? t.foreground : t.muted).child(r.label))
               .when(Boolean(r.machine), (el) =>
-                el.child(div().flex_none().text_size(11).text_color(t.dim).child(r.machine)),
+                el.child(div().flex_none().text_size(METRICS.smallFontSize).text_color(t.dim).child(r.machine)),
               ),
           )
           .when(members.length > 0, (el) =>
@@ -361,7 +354,7 @@ export class AgentList {
                 .gap(2)
                 .flex_none()
                 .items_center()
-                .text_size(11.5)
+                .text_size(METRICS.smallFontSize)
                 .text_color(folded ? t[helperStatus] ?? t.dim : t.dim)
                 .when(!forced, (btn) =>
                   btn
@@ -377,12 +370,12 @@ export class AgentList {
                 .when(folded, (btn) => btn.child(String(members.length))),
             ),
           )
-          .when(Boolean(duration), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(duration)))
+          .when(Boolean(duration), (el) => el.child(div().flex_none().text_size(METRICS.smallFontSize).text_color(t.dim).child(duration)))
           .child(statusGlyph(r.status)),
       )
       .when(hasTitle, (el) =>
         el.child(
-          div().h(METRICS.row).flex_none().flex().items_center().pl(24).text_size(11.5).text_color(on ? t.muted : t.dim)
+          div().h(METRICS.row).flex_none().flex().items_center().pl(24).text_size(METRICS.smallFontSize).text_color(on ? t.muted : t.dim)
             .child(div().min_w(0).truncate().child(r.title)),
         ),
       );
@@ -476,7 +469,7 @@ export class AgentList {
             .gap(7)
             .flex_none()
             .items_center()
-            .text_size(11.5)
+            .text_size(METRICS.smallFontSize)
             .text_color(r.status === "idle" ? t.muted : t[r.status] ?? t.dim)
             .when(r.key === highlight, (el) => el.bg(t.hover))
             .cursor_pointer()

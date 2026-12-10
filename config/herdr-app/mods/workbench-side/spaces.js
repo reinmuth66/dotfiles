@@ -66,6 +66,10 @@ export const DEFAULT_COLOR = PALETTE[0][0];
 // too pale under a letter, so color names map to one strong color per hue, light and dark alike.
 const STRONG = { ansi6: "#1b8a7e", ansi3: "#c8653a", ansi4: "#3f74d9", ansi5: "#7461e0", ansi2: "#2f8f55", ansi1: "#c24f84" };
 const lettersOn = () => layoutOptions().space_marks === "letter";
+// machine の見出しのアイコンの枠と、space のアイコンの見た目の大きさ。machine のアイコン (monitor.svg、server.svg) は
+// 24 四方のうち線を含めて幅 19.5 を描くので、space のアイコンはその見た目の幅に揃える
+const MACHINE_ICON = 13;
+const SPACE_MARK = (MACHINE_ICON * 19.5) / 24;
 // The color a space shows: the swatches in its menu use the same one.
 export const markFill = (t, color) => lettersOn() && STRONG[color ?? DEFAULT_COLOR] || colorFill(t, color);
 const luminance = hex => {
@@ -73,7 +77,7 @@ const luminance = hex => {
     .map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
-const letterMark = (name, fill, size, text) => h_flex().size(size).flex_none().rounded(5).bg(fill)
+const letterMark = (name, fill, size, text) => h_flex().size(size).flex_none().rounded(3).bg(fill)
   .items_center().justify_center().text_size(text).font_bold()
   // White on the strong colors; on a custom color, whichever of white or near-black reads better.
   .text_color(/^#[0-9a-f]{6}$/i.test(fill) && !Object.values(STRONG).includes(fill) && luminance(fill) > 0.18 ? "#1b1b1b" : "#ffffff")
@@ -447,7 +451,7 @@ export class SpaceList {
     return h_flex()
       .gap(5)
       .items_center()
-      .text_size(11.5)
+      .text_size(METRICS.smallFontSize)
       .text_color(active ? t.foreground : t.dim)
       .child(div().flex_1().min_w(0).truncate().child(branch))
       .when(ahead > 0, (el) => el.child(div().flex_none().child(`\u2191${ahead}`)))
@@ -458,7 +462,7 @@ export class SpaceList {
     const on = row.active;
     const emoji = EMOJI.exec(row.name)?.[0];
     const letters = lettersOn();
-    const indent = letters ? 27 : 24;
+    const indent = METRICS.ring + 9;
     return v_flex()
       .id(`space-${row.spaceId}`)
       .px(METRICS.padLeft)
@@ -475,9 +479,9 @@ export class SpaceList {
         h_flex()
           .gap(9)
           .items_center()
-          .when(letters, (el) => el.child(letterMark(row.name, fill, 18, 10.5)))
-          .when(!letters, (el) => el.child(h_flex().w(15).flex_none().items_center().justify_center()
-            .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill))))
+          .child(h_flex().w(METRICS.ring).flex_none().items_center().justify_center()
+            .when(letters, (el) => el.child(letterMark(row.name, fill, SPACE_MARK, 7.5)))
+            .when(!letters, (el) => el.child(emoji ? div().text_size(SPACE_MARK).child(emoji) : div().size(SPACE_MARK).rounded(3).bg(fill))))
           .child(div().flex_1().min_w(0).truncate().text_color(on ? t.foreground : t.muted)
             .child(emoji ? row.name.slice(emoji.length).trimStart() : row.name)),
       )
@@ -488,7 +492,7 @@ export class SpaceList {
 
   worktreeRow(row, t) {
     const on = row.active;
-    const indent = lettersOn() ? 27 : 24;
+    const indent = METRICS.ring + 9;
     return h_flex()
       .id(`space-${row.spaceId}`)
       .px(METRICS.padLeft)
@@ -509,8 +513,8 @@ export class SpaceList {
     const machine = this.machines.find((k) => k.name === m) ?? repair?.machine;
     const rebuilt = this.rebuilt(machine) || !!repair;
     const login = machine?.state === "needs_login" ? `hc machine login ${m}` : null;
-    const icon = svg(`mods/workspace-chrome/${m ? "server" : "monitor"}.svg`).size(13).flex_none();
-    const head = h_flex().id(`machine-${m ?? "local"}`).h(METRICS.row).flex_none().px(METRICS.padLeft).gap(7).items_center().text_size(11).text_color(t.dim)
+    const icon = svg(`mods/workspace-chrome/${m ? "server" : "monitor"}.svg`).size(MACHINE_ICON).flex_none();
+    const head = h_flex().id(`machine-${m ?? "local"}`).h(METRICS.row).flex_none().px(METRICS.padLeft).gap(7).items_center().text_size(METRICS.smallFontSize).text_color(t.dim)
       .when(machine?.keeps_running_after_logout === false, (el) => el.child(div().id(`machine-logout-${m}`)
         .flex_none().text_color(t.blocked).tooltip("Agents stop when you disconnect. Click for the fix.")
         .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "machine-add", kind: "dialog", width: 560 }); }).child("⚠")))
@@ -523,13 +527,13 @@ export class SpaceList {
           .tooltip(repair?.error || "This machine was rebuilt or replaced. Click to connect to the new one.")
           .on_click((_e, cx) => { cx.stop_propagation(); this.reconnect(machine, cx); })
           .child(repair?.busy ? "Connecting…" : "Connect"))))
-      .child(div().size(6).rounded(3).flex_none().bg(connected ? t.ansi2 : t.dim));
+      .child(div().size(METRICS.statusSize).rounded(METRICS.statusSize / 2).flex_none().bg(connected ? t.ansi2 : t.dim));
     const guidance = login ? [v_flex().px(METRICS.padLeft).pb(6).gap(3).flex_none()
-      .child(div().text_size(11).text_color(t.blocked).child("needs a login: run"))
+      .child(div().text_size(METRICS.smallFontSize).text_color(t.blocked).child("needs a login: run"))
       .child(h_flex().gap(5).items_center()
-        .child(div().flex_1().min_w(0).truncate().tooltip(login).text_size(11).text_color(t.muted).child(login))
+        .child(div().flex_1().min_w(0).truncate().tooltip(login).text_size(METRICS.smallFontSize).text_color(t.muted).child(login))
         .child(div().id(`machine-login-copy-${m}`).flex_none().px(5).py(2).rounded(4)
-          .text_size(11).text_color(t.foreground).bg(t.raised).cursor_pointer().hover((s) => s.bg(t.hover))
+          .text_size(METRICS.smallFontSize).text_color(t.foreground).bg(t.raised).cursor_pointer().hover((s) => s.bg(t.hover))
           .on_click((_e, cx) => { cx.stop_propagation(); cx.write_to_clipboard(login); this.copiedLogin = login; cx.notify(); })
           .child(this.copiedLogin === login ? "Copied" : "Copy")))] : [];
     return { head, rebuilt, guidance };
@@ -546,7 +550,7 @@ export class SpaceList {
       return layout === "loading" || (!layout && this.machines.some((k) => k.name === m && k.state === "connected"))
         || sp.some((s) => (s.machine ?? null) === m && !this.shown.has(s.id));
     };
-    const loadingRow = (m) => h_flex().id(`machine-loading-${m ?? "local"}`).h(METRICS.row).flex_none().px(METRICS.padLeft).items_center().text_size(12).text_color(t.dim).child("Loading…");
+    const loadingRow = (m) => h_flex().id(`machine-loading-${m ?? "local"}`).h(METRICS.row).flex_none().px(METRICS.padLeft).items_center().text_size(METRICS.smallFontSize).text_color(t.dim).child("Loading…");
     if (!modelRows.length && loading(null)) return [loadingRow(null)];
 
     const children = [];

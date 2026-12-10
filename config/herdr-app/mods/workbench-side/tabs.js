@@ -125,7 +125,7 @@ export class TabList {
       })
       .child(
         h_flex()
-          .w(cells(METRICS.slotCells))
+          .w(METRICS.ring)
           .h_full()
           .flex_none()
           .items_center()

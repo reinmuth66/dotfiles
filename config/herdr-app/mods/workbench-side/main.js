@@ -9,6 +9,7 @@ import { SidebarMenu } from "./menus.js";
 import { SpaceList } from "./spaces.js";
 import { TabList } from "./tabs.js";
 import { wbTheme } from "./theme.js";
+import { METRICS } from "./ui.js";
 
 const AGENTS_ROW_HEIGHT = 24;
 
@@ -62,7 +63,7 @@ export default class WorkbenchSide extends View {
       this.revealedAt = this.spaces.activeAt;
       this.revealSpace();
     }
-    return v_flex().size_full().min_h(0).text_size(13)
+    return v_flex().size_full().min_h(0).text_size(METRICS.fontSize)
       .child(v_flex().id("sheet-spaces").flex_1().min_h(0)
         .overflow_y_scroll().track_scroll(this.scroll)
         .on_size_change((_size, cx) => {
@@ -90,7 +91,7 @@ export default class WorkbenchSide extends View {
       this.revealedAgentAt = this.agents.activeAt;
       this.agentScroll.scroll_to_item(this.agents.activeAt);
     }
-    return v_flex().size_full().min_h(0).text_size(13)
+    return v_flex().size_full().min_h(0).text_size(METRICS.fontSize)
       .child(v_flex().id("sheet-agents").flex_1().min_h(0)
         .overflow_y_scroll().track_scroll(this.agentScroll)
         .on_size_change((_size, cx) => {

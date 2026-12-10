@@ -90,7 +90,8 @@ export const dim = (color) => `${color}99`;
 export const toneColor = (color, on) => (on || !color ? color : dim(color));
 
 export const METRICS = {
-  fontSize: 13,
+  fontSize: 13, // 名前 (space、tab、agent) の文字
+  smallFontSize: 11.5, // 補助の文字 (branch、machine、経過時間、見出し、案内)
   cell: 6.9,
   glyphSize: 16,
   spaceGlyphSize: 18,
@@ -103,6 +104,7 @@ export const METRICS = {
   padLeft: 10,
   glyphCol: 20,
   ring: 16,
+  statusSize: 7, // 状態の丸 (machine の接続、agent の状態) の直径
   ringStroke: 1.5,
   agentIcon: 9,
   claudeIcon: 10,
