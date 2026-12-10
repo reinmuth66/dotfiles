@@ -11,7 +11,6 @@ export function tabRows(space, panes = [], activePanes = new Map()) {
       label: tab.named === false ? null : (tab.name ?? null),
       paneId: rep?.pane ?? null,
       active: Boolean(tab.active),
-      status: tab.status ?? null,
     };
   });
 }

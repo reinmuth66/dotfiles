@@ -5,8 +5,8 @@ import { stepTab, tabRows } from "./tabs-logic.js";
 test("tabRows: 今の space のタブだけ。名前が無ければ代表の pane", () => {
   const space = {
     tabs: [
-      { id: "t1", active: true, status: "working" },
-      { id: "t2", name: "logs", active: false, status: null },
+      { id: "t1", active: true },
+      { id: "t2", name: "logs", active: false },
     ],
   };
   const panes = [
@@ -16,10 +16,10 @@ test("tabRows: 今の space のタブだけ。名前が無ければ代表の pan
   ];
   const rows = tabRows(space, panes, new Map([["t1", "p2"]]));
   assert.deepEqual(
-    rows.map((r) => [r.tabId, r.label, r.paneId, r.active, r.status]),
+    rows.map((r) => [r.tabId, r.label, r.paneId, r.active]),
     [
-      ["t1", null, "p2", true, "working"],
-      ["t2", "logs", "p3", false, null],
+      ["t1", null, "p2", true],
+      ["t2", "logs", "p3", false],
     ],
   );
 });
@@ -33,16 +33,16 @@ test("tabRows: タブが無い space と、端末の無いタブ", () => {
 test("tabRows: named が false のときは自動の名前を無視して label を null にする", () => {
   const space = {
     tabs: [
-      { id: "t1", name: "1", named: false, active: true, status: null },
-      { id: "t2", name: "build", named: true, active: false, status: "done" },
+      { id: "t1", name: "1", named: false, active: true },
+      { id: "t2", name: "build", named: true, active: false },
     ],
   };
   const rows = tabRows(space, [], new Map());
   assert.deepEqual(
-    rows.map((r) => [r.tabId, r.label, r.status]),
+    rows.map((r) => [r.tabId, r.label]),
     [
-      ["t1", null, null],
-      ["t2", "build", "done"],
+      ["t1", null],
+      ["t2", "build"],
     ],
   );
 });

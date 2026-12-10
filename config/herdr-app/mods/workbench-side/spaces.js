@@ -8,7 +8,7 @@ import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, spaces, machines, panes, home, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
 import { agentsShown, buildSpaceRows, moveSpace, stepSpace } from "./spaces-logic.js";
-import { spaceLabel } from "./ui.js";
+import { METRICS, spaceLabel } from "./ui.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).
@@ -449,7 +449,6 @@ export class SpaceList {
       .items_center()
       .text_size(11.5)
       .text_color(active ? t.foreground : t.dim)
-      .child(svg("mods/workspace-chrome/branch.svg").size(12).flex_none().text_color(active ? t.muted : t.dim))
       .child(div().flex_1().min_w(0).truncate().child(branch))
       .when(ahead > 0, (el) => el.child(div().flex_none().child(`\u2191${ahead}`)))
       .when(behind > 0, (el) => el.child(div().flex_none().child(`\u2193${behind}`)));
@@ -462,16 +461,14 @@ export class SpaceList {
     const indent = letters ? 27 : 24;
     return v_flex()
       .id(`space-${row.spaceId}`)
-      .px(8)
+      .px(METRICS.padLeft)
       .py(row.git ? 5 : 0)
-      .when(!row.git, (el) => el.h(30))
+      .when(!row.git, (el) => el.h(METRICS.row))
       .flex_none()
       .justify_center()
       .gap(2)
-      .rounded(7)
       .cursor_pointer()
-      .when(on, (el) => el.bg(t.selected))
-      .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
+      .when(on, (el) => el.bg(t.hover))
       .on_click(() => run("space.select", { id: row.spaceId }))
       .on_mouse_down("right", () => this.menu(row.spaceId))
       .child(
@@ -494,16 +491,14 @@ export class SpaceList {
     const indent = lettersOn() ? 27 : 24;
     return h_flex()
       .id(`space-${row.spaceId}`)
-      .px(8)
-      .pl(8 + indent)
-      .h(26)
+      .px(METRICS.padLeft)
+      .pl(METRICS.padLeft + indent)
+      .h(METRICS.row)
       .flex_none()
       .items_center()
-      .rounded(7)
       .cursor_pointer()
       .tooltip(row.name)
-      .when(on, (el) => el.bg(t.selected))
-      .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
+      .when(on, (el) => el.bg(t.hover))
       .on_click(() => run("space.select", { id: row.spaceId }))
       .on_mouse_down("right", () => this.menu(row.spaceId))
       .child(div().flex_1().min_w(0).child(this.branchLine(row.branch, row.ahead, row.behind, t, on)));
@@ -515,7 +510,7 @@ export class SpaceList {
     const rebuilt = this.rebuilt(machine) || !!repair;
     const login = machine?.state === "needs_login" ? `hc machine login ${m}` : null;
     const icon = svg(`mods/workspace-chrome/${m ? "server" : "monitor"}.svg`).size(13).flex_none();
-    const head = h_flex().id(`machine-${m ?? "local"}`).h(26).flex_none().px(8).gap(7).items_center().text_size(11).text_color(t.dim)
+    const head = h_flex().id(`machine-${m ?? "local"}`).h(METRICS.row).flex_none().px(METRICS.padLeft).gap(7).items_center().text_size(11).text_color(t.dim)
       .when(machine?.keeps_running_after_logout === false, (el) => el.child(div().id(`machine-logout-${m}`)
         .flex_none().text_color(t.blocked).tooltip("Agents stop when you disconnect. Click for the fix.")
         .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "machine-add", kind: "dialog", width: 560 }); }).child("⚠")))
@@ -529,7 +524,7 @@ export class SpaceList {
           .on_click((_e, cx) => { cx.stop_propagation(); this.reconnect(machine, cx); })
           .child(repair?.busy ? "Connecting…" : "Connect"))))
       .child(div().size(6).rounded(3).flex_none().bg(connected ? t.ansi2 : t.dim));
-    const guidance = login ? [v_flex().px(8).pb(6).gap(3).flex_none()
+    const guidance = login ? [v_flex().px(METRICS.padLeft).pb(6).gap(3).flex_none()
       .child(div().text_size(11).text_color(t.blocked).child("needs a login: run"))
       .child(h_flex().gap(5).items_center()
         .child(div().flex_1().min_w(0).truncate().tooltip(login).text_size(11).text_color(t.muted).child(login))
@@ -551,7 +546,7 @@ export class SpaceList {
       return layout === "loading" || (!layout && this.machines.some((k) => k.name === m && k.state === "connected"))
         || sp.some((s) => (s.machine ?? null) === m && !this.shown.has(s.id));
     };
-    const loadingRow = (m) => h_flex().id(`machine-loading-${m ?? "local"}`).h(28).flex_none().px(8).items_center().text_size(12).text_color(t.dim).child("Loading…");
+    const loadingRow = (m) => h_flex().id(`machine-loading-${m ?? "local"}`).h(METRICS.row).flex_none().px(METRICS.padLeft).items_center().text_size(12).text_color(t.dim).child("Loading…");
     if (!modelRows.length && loading(null)) return [loadingRow(null)];
 
     const children = [];

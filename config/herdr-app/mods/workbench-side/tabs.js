@@ -6,9 +6,8 @@ import {
   GLYPH,
   GLYPH_INK,
   METRICS,
-  PALETTE,
-  STATUS,
   agentIconSpec,
+  cells,
   glyphSizeOf,
   isRemoteAddress,
   isRemoteSpace,
@@ -17,9 +16,11 @@ import {
 import { repoRootNow } from "./data.js";
 import { stepTab, tabRows } from "./tabs-logic.js";
 
-// Claude Code と agy は、herdr 同梱のロゴを形だけ使い、タブの記号の色 1 色で塗る。
-// 大きさは、ほかの記号の見た目の幅 (defaultGlyphInk) に揃える。
+// 記号の色は herdr 同梱の sheet-tabs を元にした。記号も、Claude Code と agy のロゴ (herdr 同梱のものを形だけ使う) も、
+// 名前と同じ色 1 色で塗る。選んでいないタブの記号は薄くする。
+// ロゴの大きさは、ほかの記号の見た目の幅 (defaultGlyphInk) に揃える。
 const LOGOS = new Set(["icons/claude.svg", "icons/antigravity.svg"]);
+const OFF_OPACITY = 0.6;
 
 function logoIcon(program, color) {
   const spec = agentIconSpec(program);
@@ -36,26 +37,6 @@ function glyph(text, color, size = METRICS.glyphSize) {
     .text_size(size)
     .text_color(color)
     .child(text);
-}
-
-function statusGlyph(status) {
-  const s = STATUS[status];
-  if (!s) return null;
-  const w = GLYPH_INK[s.glyph];
-  return div()
-    .flex_none()
-    .w(METRICS.glyphSize)
-    .flex()
-    .items_center()
-    .justify_center()
-    .child(
-      div()
-        .flex_none()
-        .when(w != null, (el) => el.w(w))
-        .text_size(METRICS.glyphSize)
-        .text_color(PALETTE[s.color])
-        .child(s.glyph),
-    );
 }
 
 export class TabList {
@@ -119,18 +100,15 @@ export class TabList {
   tabRow(row, space, allPanes, t) {
     const on = row.active;
     const label = this.tabLabel(row, space, allPanes);
-    const status = statusGlyph(row.status);
+    const ink = on ? t.foreground : t.muted;
     return h_flex()
       .id(`tab-${row.tabId}`)
-      .h(30)
-      .px(8)
-      .gap(9)
+      .h(METRICS.row)
+      .px(METRICS.padLeft)
       .flex_none()
       .items_center()
-      .rounded(7)
       .cursor_pointer()
-      .when(on, (el) => el.bg(t.selected))
-      .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
+      .when(on, (el) => el.bg(t.hover))
       .on_mouse_down("left", (e, cx) => {
         cx.stop_propagation();
         if (e.click_count === 2) run("tab.rename", { id: row.tabId });
@@ -147,21 +125,23 @@ export class TabList {
       })
       .child(
         h_flex()
-          .w(15)
+          .w(cells(METRICS.slotCells))
+          .h_full()
           .flex_none()
           .items_center()
           .justify_center()
-          .child(logoIcon(label.program, t.accent) ?? glyph(label.icon, t.accent, glyphSizeOf(label.icon))),
+          .when(!on, (el) => el.opacity(OFF_OPACITY))
+          .child(logoIcon(label.program, ink) ?? glyph(label.icon, ink, glyphSizeOf(label.icon))),
       )
+      .child(div().flex_none().w(cells(METRICS.gapCells)))
       .child(
         div()
           .flex_1()
           .min_w(0)
           .truncate()
-          .text_color(on ? t.foreground : t.muted)
+          .text_color(ink)
           .child(label.text),
-      )
-      .when(Boolean(status), (el) => el.child(status));
+      );
   }
 
   render(t, _cx) {
@@ -180,10 +160,8 @@ export class TabList {
       .id("sheet-tabs")
       .size_full()
       .min_h(0)
-      .px(8)
       .text_size(METRICS.fontSize)
-      .overflow_y_scrollbar()
-      .mode("hover")
+      .overflow_y_scroll()
       .track_scroll(this.scroll)
       .on_size_change((_size, cx) => {
         if (active >= 0) {

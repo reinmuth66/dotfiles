@@ -28,10 +28,10 @@ const rank = { blocked: 4, done: 3, working: 2, idle: 1 };
 const urgency = (status) => rank[status] ?? 0;
 
 // 各行の実際の高さ (px)。layout.resize の計算に使う
-const GROUP_ROW_HEIGHT = 30; // mt(4) + h(26)
-const AGENT_ROW_HEIGHT = 30; // 1 段の行 h(30)
-const AGENT_TWO_LINE_HEIGHT = 50; // 2 段の行 py(5) + 1 段目 + gap(2) + 2 段目
-const SUB_ROW_HEIGHT = 26; // 補助エージェント行 h(26)
+const GROUP_ROW_HEIGHT = METRICS.row;
+const AGENT_ROW_HEIGHT = METRICS.row; // 1 段の行
+const AGENT_TWO_LINE_HEIGHT = 2 * METRICS.row; // 2 段の行 (1 段目 + 題)
+const SUB_ROW_HEIGHT = METRICS.row; // 補助エージェント行
 
 const JUMP_STATUS = {
   "jump-blocked": "blocked",
@@ -323,20 +323,17 @@ export class AgentList {
     const hasTitle = Boolean(r.title);
     return v_flex()
       .id(`agent-${r.address}`)
-      .px(8)
-      .py(hasTitle ? 5 : 0)
-      .when(!hasTitle, (el) => el.h(AGENT_ROW_HEIGHT))
+      .px(METRICS.padLeft)
+      .h(hasTitle ? AGENT_TWO_LINE_HEIGHT : AGENT_ROW_HEIGHT)
       .flex_none()
-      .justify_center()
-      .gap(2)
-      .rounded(7)
       .cursor_pointer()
-      .when(on, (el) => el.bg(t.selected))
-      .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
+      .when(on, (el) => el.bg(t.hover))
       .tooltip([r.label, r.title, r.machine].filter(Boolean).join(" · "))
       .on_click(() => run("pane.focus", { pane: agent.pane }))
       .child(
         h_flex()
+          .h(METRICS.row)
+          .flex_none()
           .gap(8)
           .items_center()
           .child(
@@ -384,7 +381,10 @@ export class AgentList {
           .child(statusGlyph(r.status)),
       )
       .when(hasTitle, (el) =>
-        el.child(div().pl(24).text_size(11.5).text_color(on ? t.muted : t.dim).truncate().child(r.title)),
+        el.child(
+          div().h(METRICS.row).flex_none().flex().items_center().pl(24).text_size(11.5).text_color(on ? t.muted : t.dim)
+            .child(div().min_w(0).truncate().child(r.title)),
+        ),
       );
   }
 
@@ -394,13 +394,11 @@ export class AgentList {
     return h_flex()
       .id(`helper-${parent}-${k.address}`)
       .h(SUB_ROW_HEIGHT)
-      .pl(28)
-      .pr(8)
-      .rounded(7)
+      .pl(METRICS.padLeft + 20)
+      .pr(METRICS.padLeft)
       .flex_none()
       .items_center()
-      .when(on, (el) => el.bg(t.selected))
-      .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
+      .when(on, (el) => el.bg(t.hover))
       .cursor_pointer()
       .on_click(() => run(listed.has(k.address) ? "pane.focus" : "terminal.peek", { terminal: k.address }))
       .children(
@@ -409,7 +407,7 @@ export class AgentList {
             .self_start()
             .mt(-4)
             .w(9)
-            .h(17)
+            .h(SUB_ROW_HEIGHT / 2 + 4)
             .mr(4)
             .flex_none()
             .when(Boolean(line), (el) => el.border_l(1.5).border_color(t.input))
@@ -473,17 +471,14 @@ export class AgentList {
         children.push(
           h_flex()
             .id(`agent-section-${r.status}`)
-            .mt(4)
-            .h(26)
-            .px(8)
+            .h(GROUP_ROW_HEIGHT)
+            .px(METRICS.padLeft)
             .gap(7)
             .flex_none()
             .items_center()
             .text_size(11.5)
             .text_color(r.status === "idle" ? t.muted : t[r.status] ?? t.dim)
-            .rounded(7)
-            .when(r.key === highlight, (el) => el.bg(t.selected))
-            .hover((s) => s.bg(t.hover))
+            .when(r.key === highlight, (el) => el.bg(t.hover))
             .cursor_pointer()
             .on_click((_e, cx) => {
               this.setOpen(r.key, !r.open, containers);
