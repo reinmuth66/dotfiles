@@ -2,7 +2,7 @@
 import { layout, run } from "herdr";
 
 export const SIDEBAR = { id: "sidebar" };
-export const DEFAULT_SIDEBAR_WIDTH = 240;
+export const DEFAULT_SIDEBAR_WIDTH = 210;
 export const hideSidebar = () => run("layout.hide", SIDEBAR);
 export const showSidebar = () => run("layout.show", SIDEBAR);
 

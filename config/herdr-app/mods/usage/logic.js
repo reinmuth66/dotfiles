@@ -1,22 +1,29 @@
 // 利用制限の表示の組み立て。herdr に依存しない (node --test で試す)
-import { PALETTE, METRICS, cells } from "./ui.js";
+import { PALETTE, METRICS } from "./ui.js";
 
-// 横の並びの寸法 (px)。左右の余白と 2 組の間は同じ幅で、余った幅を 3 つに均等に配る (space はその最小)。
+// 横の並びの寸法 (px)。2 組の間は決まった幅で、余った幅は左右の余白に等しく配る (edge はその最小)。
 // サイドバーの幅は、ここから計算した usageWidth() 以上にする
+// 数字の行 (使用率と残り時間。単位も含む) の文字の大きさ。帯の補足の文字 (ブランチ名、題) と同じ
+const NUMBER_SIZE = 11.5;
+// 数字の行の 1 文字の幅 (METRICS.cell は fontSize の文字の幅)
+const numberCells = (n) => (n * METRICS.cell * NUMBER_SIZE) / METRICS.fontSize;
+
 export const LAYOUT = {
   ring: 36, // 円 (5h の外側の輪) の直径
   ringGap: 4, // 円と数字の間
-  percent: cells(3), // 使用率の欄 ("99%"。100% 以上は "MAX" と出して 3 文字に収める)
-  numberGap: cells(METRICS.gapCells), // 使用率と残り時間の間
-  remaining: cells(5), // 残り時間の欄 ("4h59m")
-  space: 8, // 左右の余白と、Claude Code の組と agy の組の間の最小
+  numberSize: NUMBER_SIZE,
+  percent: numberCells(3), // 使用率の欄 ("99%"。100% 以上は "MAX" と出して 3 文字に収める)
+  numberGap: numberCells(METRICS.gapCells), // 使用率と残り時間の間
+  remaining: numberCells(5), // 残り時間の欄 ("4h59m")
+  groupGap: 8, // Claude Code の組と agy の組の間
+  edge: 4, // 左右の余白の最小
   border: 1, // サイドバーの枠線 (workbench.json の border.width)
 };
 
 export const groupWidth = () => LAYOUT.ring + LAYOUT.ringGap + LAYOUT.percent + LAYOUT.numberGap + LAYOUT.remaining;
 
 // 余白 + 組 + 間 + 組 + 余白 と、左右の枠線
-export const usageWidth = () => 2 * LAYOUT.border + 3 * LAYOUT.space + 2 * groupWidth();
+export const usageWidth = () => 2 * LAYOUT.border + 2 * LAYOUT.edge + LAYOUT.groupGap + 2 * groupWidth();
 
 export function pickAgyPool(pools, nowSec) {
   const gemini = Array.isArray(pools?.gemini) ? pools.gemini : [];

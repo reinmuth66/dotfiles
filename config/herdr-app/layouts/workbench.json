@@ -39,9 +39,9 @@
       "id": "sidebar",
       "type": "column",
       "size": {
-        "px": 240
+        "px": 210
       },
-      "min": 240,
+      "min": 210,
       "max": 480,
       "background": "chrome",
       "border": {

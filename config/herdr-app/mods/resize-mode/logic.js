@@ -11,8 +11,8 @@ export const CELL = 6.825;
 // 動かすブロックと、下限と上限、レイアウトに px の値がないときの大きさ
 export const LIMITS = {
   // 帯の幅を変えると、隣の pane の幅も変わるので、端末の 1 文字ずつ動かす (delta が CELL)。
-  // 幅は倍数にそろえない (下限 240 が CELL の倍数でなく、そろえると縮めたときに広がる)
-  sidebar: { id: "sidebar", min: 160, max: 480, fallback: 240 },
+  // 幅は倍数にそろえない (下限 210 が CELL の倍数でなく、そろえると縮めたときに広がる)
+  sidebar: { id: "sidebar", min: 160, max: 480, fallback: 210 },
 };
 
 // u / a / o / i は、focus していた pane の境目を上 / 下 / 左 / 右へ動かす (pane.resize。縦は 1 行、横は 1 文字)。

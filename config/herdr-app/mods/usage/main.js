@@ -88,6 +88,7 @@ export default class Usage extends View {
       h_flex()
         .h(15)
         .items_center()
+        .text_size(LAYOUT.numberSize)
         .gap(LAYOUT.numberGap)
         // 左に使用率 (3 文字の幅)、右に残り時間 ("4h59m" の幅)。どちらも右寄せにして、行ごとに位置を揃える。
         // 使用率が主で窓の色 (超過なら超過の色)、残り時間は補足なので無彩色
@@ -128,9 +129,10 @@ export default class Usage extends View {
         if (e.click_count >= 2) cx.stop_propagation();
       })
       .size_full()
-      // 左右の余白と 2 組の間を同じ幅に配る。サイドバーの最小の幅で、どれも LAYOUT.space 以上になる
+      // 2 組の間は LAYOUT.groupGap に決め、余った幅を左右の余白に等しく配る (中央に寄せる)
       .items_center()
-      .justify_evenly()
+      .justify_center()
+      .gap(LAYOUT.groupGap)
       .overflow_hidden()
       .font_family(FONT)
       .text_size(METRICS.fontSize)
