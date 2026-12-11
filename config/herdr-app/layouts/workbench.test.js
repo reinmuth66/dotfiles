@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LAYOUT, usageWidth } from "../mods/usage/logic.js";
+import { LAYOUT, usageHeight, usageWidth } from "../mods/usage/logic.js";
 import { METRICS } from "../shared/ui.js";
 import { ROW } from "../mods/resize-mode/logic.js";
 
@@ -33,6 +33,12 @@ test("エージェントの枠に最小の幅がある", () => {
 test("サイドバーの最小の幅は usage の横の並びが収まる幅", () => {
   assert.equal(byId.sidebar.border.width, LAYOUT.border);
   assert.ok((byId.sidebar.min ?? 0) >= Math.ceil(usageWidth()));
+});
+
+// usage を縮めても円が切れない。初期値は下限以上
+test("usage の高さの下限は円が収まる高さ", () => {
+  assert.ok((byId.usage.min ?? 0) >= Math.ceil(usageHeight()));
+  assert.ok(byId.usage.size.px >= byId.usage.min);
 });
 
 test("resize-mode が動かすブロックの id がある", () => {

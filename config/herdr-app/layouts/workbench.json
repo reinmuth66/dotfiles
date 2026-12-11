@@ -58,8 +58,9 @@
           "type": "block",
           "window_drag": true,
           "size": {
-            "px": 56
+            "px": 50
           },
+          "min": 50,
           "content": {
             "mod": "usage"
           }

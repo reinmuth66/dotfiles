@@ -25,6 +25,9 @@ export const groupWidth = () => LAYOUT.ring + LAYOUT.ringGap + LAYOUT.percent + 
 // 余白 + 組 + 間 + 組 + 余白 と、左右の枠線
 export const usageWidth = () => 2 * LAYOUT.border + 2 * LAYOUT.edge + LAYOUT.groupGap + 2 * groupWidth();
 
+// 上の枠線と円。usage の高さがこれを割ると円が切れる (数字の 2 行は円より低い)
+export const usageHeight = () => LAYOUT.border + LAYOUT.ring;
+
 export function pickAgyPool(pools, nowSec) {
   const gemini = Array.isArray(pools?.gemini) ? pools.gemini : [];
   return gemini.some((w) => windowView(w, nowSec).used >= 100) ? "other" : "gemini";
