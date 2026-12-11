@@ -125,7 +125,7 @@ export default class Pane extends View {
               .flex_none()
               .when(ink != null, (g) => g.w(ink))
               .text_size(glyphSizeOf(h.icon))
-              .text_color(c.glyph ?? PALETTE.blue)
+              .text_color(c.glyph ?? c.name)
               .child(h.icon),
           ),
       )

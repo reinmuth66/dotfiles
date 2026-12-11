@@ -17,10 +17,9 @@ import { repoRootNow } from "./data.js";
 import { stepTab, tabRows } from "./tabs-logic.js";
 
 // 記号の色は herdr 同梱の sheet-tabs を元にした。記号も、Claude Code と agy のロゴ (herdr 同梱のものを形だけ使う) も、
-// 名前と同じ色 1 色で塗る。選んでいないタブの記号は薄くする。
+// 1 色で塗る。選んでいるタブは名前と同じ foreground、選んでいないタブは名前 (muted) より一段薄い dim。
 // ロゴの大きさは、ほかの記号の見た目の幅 (defaultGlyphInk) に揃える。
 const LOGOS = new Set(["icons/claude.svg", "icons/antigravity.svg"]);
-const OFF_OPACITY = 0.6;
 
 function logoIcon(program, color) {
   const spec = agentIconSpec(program);
@@ -101,6 +100,7 @@ export class TabList {
     const on = row.active;
     const label = this.tabLabel(row, space, allPanes);
     const ink = on ? t.foreground : t.muted;
+    const mark = on ? t.foreground : t.dim;
     return h_flex()
       .id(`tab-${row.tabId}`)
       .h(METRICS.row)
@@ -130,8 +130,7 @@ export class TabList {
           .flex_none()
           .items_center()
           .justify_center()
-          .when(!on, (el) => el.opacity(OFF_OPACITY))
-          .child(logoIcon(label.program, ink) ?? glyph(label.icon, ink, glyphSizeOf(label.icon))),
+          .child(logoIcon(label.program, mark) ?? glyph(label.icon, mark, glyphSizeOf(label.icon))),
       )
       .child(div().flex_none().w(cells(METRICS.gapCells)))
       .child(
