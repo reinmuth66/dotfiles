@@ -415,7 +415,8 @@ export class SpaceList {
       const key = locations[i].key;
       if (!this.shown.has(w.id) && (key in this.git || now - (this.born[w.id] ??= now) > 1500))
         this.shown.add(w.id);
-      const g = gitFor(this.git, key, this.lastGit[w.id]);
+      // フォルダの分からない場所は読まない (due) ので、前の git を引き継がない
+      const g = locations[i].cwd ? gitFor(this.git, key, this.lastGit[w.id]) : null;
       lastGit[w.id] = g;
       return { w, i, g };
     });

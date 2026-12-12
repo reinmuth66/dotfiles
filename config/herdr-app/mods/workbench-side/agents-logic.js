@@ -234,6 +234,9 @@ export function isFocusRow(row, focus) {
   return false;
 }
 
+// 表に出る親のエージェント (depth 1) の address を上から。閉じた見出しの下のものは buildGroups が出さない
+export const topAgentOrder = (rows) => rows.filter((r) => r.kind === "agent" && r.depth === 1).map((r) => r.address);
+
 export const agentOrder = (rows) => rows.filter((r) => r.kind === "agent").map((r) => r.address);
 
 // 親エージェントの補助エージェントを畳むか。blocked の子が 1 つでもあれば強制的に開く

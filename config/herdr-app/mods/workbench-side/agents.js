@@ -22,6 +22,7 @@ import {
   realAgents,
   stepAgent,
   stepGroup,
+  topAgentOrder,
   trackAgentTimes,
   visibleAgentOrder,
 } from "./agents-logic.js";
@@ -142,7 +143,6 @@ export class AgentList {
     this.tick = null;
     this.tickAt = null;
     this.activeAt = -1;
-    this.topOrder = []; // 描いている親のエージェントの address (上から。cmd-alt-<数字> の飛び先)
     this.contentHeight = 0;
     this.jobs = [];
     this.tasks = {
@@ -220,10 +220,20 @@ export class AgentList {
     }
     const liveAgents = realAgents(agents());
     const all = terminals();
-    // cmd-alt-<数字>: 表示の上から数えて n 番目の親のエージェント (Issue #214)
+    // cmd-alt-<数字>: 表示の上から数えて n 番目の親のエージェント (Issue #214)。
+    // 枠が描かれていない (隠れている) ときも今の agents() から、rows() と同じ開閉で並べる
     const select = /^select-([1-9])$/.exec(action);
     if (select) {
-      const terminal = this.topOrder?.[Number(select[1]) - 1];
+      const focusNow = focused();
+      const containers = [
+        ...new Set([
+          ...focusContainers({ agents: liveAgents, terminals: all, focus: focusNow }),
+          ...attentionContainers({ agents: liveAgents, terminals: all }),
+        ]),
+      ];
+      const collapsed = effectiveCollapsed(this.collapsed, containers, pruneHeld(this.held, containers));
+      const rows = buildGroups({ agents: liveAgents, terminals: all, subagents: {}, collapsed, times: this.times });
+      const terminal = topAgentOrder(rows)[Number(select[1]) - 1];
       if (terminal != null) run("agent.focus", { terminal });
       return;
     }
@@ -483,7 +493,6 @@ export class AgentList {
     let contentHeight = 0;
     let afterAgent = false; // 直前に描いたのが親のエージェント (とその補助) の行
     this.activeAt = -1;
-    this.topOrder = [];
 
     for (const r of modelRows) {
       if (r.kind === "group") {
@@ -523,7 +532,6 @@ export class AgentList {
         contentHeight += GROUP_GAP;
       }
       afterAgent = true;
-      this.topOrder.push(r.address);
       const on = r.key === highlight || isFocusRow(r, focus);
       if (on) this.activeAt = children.length;
       const kids = helpers.get(r.address) ?? [];

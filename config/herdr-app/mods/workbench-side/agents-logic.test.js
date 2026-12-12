@@ -25,6 +25,7 @@ import {
   fitHeight,
   realAgents,
   peerChildLabel,
+  topAgentOrder,
 } from "./agents-logic.js";
 
 const ag = (address, status = "idle", extra = {}) => ({
@@ -97,6 +98,13 @@ test("buildGroups と agentOrder: 入力待ちが先、Idle は畳める", () =>
   assert.equal(rows.at(-1).count, 1);
   assert.equal(rows.at(-1).open, false);
   assert.deepEqual(agentOrder(rows), ["t2", "t1"]);
+});
+
+test("topAgentOrder: 開いた見出しの下の親のエージェントだけを上から (子と閉じた見出しの下は数えない)", () => {
+  const agents = [ag("t1", "working"), ag("t2", "blocked"), ag("t3", "idle"), ag("t4", "working")];
+  const terminals = [{ address: "t4", parent: "t1", state: "live" }];
+  const rows = buildGroups({ agents, terminals, subagents: {}, collapsed: new Set(["group:idle"]) });
+  assert.deepEqual(topAgentOrder(rows), ["t2", "t1"]);
 });
 
 test("buildGroups: サブエージェントは depth 2、エージェントのいないまとまりは出さない", () => {
