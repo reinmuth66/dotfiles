@@ -2,7 +2,7 @@
 // 委任の行を確かめ、前後の git を写し、sandbox (macOS は sandbox-exec、Linux は landrun) の中の子の agy に渡して待ち、DIGEST/META の文を返す。
 // 判断の部分は ./work-logic.mjs、子の起動と待ちは ./child.mjs (peer ask と共有)。
 import { fileURLToPath } from "node:url";
-import { forwardEnv, refuseDepth, taskPrompt } from "./logic.mjs";
+import { forwardEnv, parseHcJson, refuseDepth, taskPrompt } from "./logic.mjs";
 import { startChild, waitChild } from "./child.mjs";
 import {
   agyWorkArgs,
@@ -12,9 +12,11 @@ import {
   fromPeer,
   gitHooksEnv,
   isAllowedDir,
+  isLiveTerminal,
   modelFrom,
   outsideWrites,
   parseWorktrees,
+  pendingBackgroundTasks,
   refsChanged,
   refsSnapshot,
   reportFileFrom,
@@ -133,7 +135,7 @@ export async function runWork(argv, env, io, state = { terminal: null }) {
       parent,
       home,
       target: "agy",
-      // 役を名前に入れる。herdr のエージェントの枠が `agy · implement` のように出す (workbench-side の peerChildLabel)
+      // 役を名前に入れる。herdr のエージェントの枠が役 (`implement` など) を出す (workbench-side の peerChildLabel)
       name: `agy-${role}-${io.randomId()}`,
       model: chosen.model,
       cwd: workDir,
@@ -158,8 +160,32 @@ export async function runWork(argv, env, io, state = { terminal: null }) {
 
     // 子を閉じるまで消さない。止められて hc wait が失敗したときも、後で走るシグナルの処理が子を止められるように
     state.terminal = started.terminal;
-    const out = await waitChild(io, { ...started, deadlineMs: null });
-    const r = { ...fromPeer(out, home), refsChanged: [], outsideWrites: [], treeChanged: [], role };
+    let initialTurn = started.initialTurn;
+    let out;
+    let r;
+    while (true) {
+      out = await waitChild(io, { ...started, initialTurn, deadlineMs: null });
+      r = { ...fromPeer(out, home), refsChanged: [], outsideWrites: [], treeChanged: [], role };
+      if (out.status !== "ok" || !isLiveTerminal(out) || !r.transcriptPath) break;
+
+      // 結果を取りこぼさないよう、transcript を読む前に次の turn の待ちの準備をする
+      io.removeFile(started.resultFile);
+      io.writeFile(started.pendingFile, "");
+      const text = io.readFile(r.transcriptPath);
+      const tail = text !== null && text.length > READ_LIMIT ? text.slice(-READ_LIMIT) : text;
+      if (tail === null || pendingBackgroundTasks(tail).length === 0) {
+        io.removeFile(started.pendingFile);
+        break;
+      }
+      const getRes = io.run(["hc", "get", started.terminal, "--json"]);
+      const info = getRes.status === 0 ? parseHcJson(getRes.stdout) : null;
+      if (typeof info?.turn !== "number" || !Number.isFinite(info.turn)) {
+        io.removeFile(started.pendingFile);
+        break;
+      }
+      initialTurn = info.turn;
+    }
+
     // 結果を受け取ったら子を閉じる (子は依頼 1 つで終わる)
     if (shouldClose(out)) {
       io.run(["hc", "kill", out.terminal]);
