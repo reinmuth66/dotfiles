@@ -17,11 +17,11 @@ export const realAgents = (list) => list.filter((a) => !NOT_AGENT_APPS.has(a.app
 // 子は状態の報告を始めると agents() に入り、子のエージェントの行になる
 const PEER_CHILD_NAME = /^(?:agy|claude)-/;
 
-// 補助の行に出す peer の子の名前。`agy-<役>-<id>` (peer work) は `agy · implement` / `agy · review`、
+// 補助の行に出す peer の子の名前。`agy-<役>-<id>` (peer work) は役だけ (`implement` / `review`。agy であることはアイコンで分かる)、
 // `agy-<id>` と `claude-<id>` (peer ask) は `agy` / `claude`。ほかの名前はそのまま (Issue #211)
 export function peerChildLabel(name) {
   const work = /^agy-(implement|review)-[0-9a-f]+$/.exec(name ?? "");
-  if (work) return `agy · ${work[1]}`;
+  if (work) return work[1];
   const ask = /^(agy|claude)-[0-9a-f]+$/.exec(name ?? "");
   return ask ? ask[1] : name;
 }

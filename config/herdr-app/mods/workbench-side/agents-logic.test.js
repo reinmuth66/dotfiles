@@ -234,9 +234,9 @@ test("collectSubagents: 報告前の peer の子は出さない", () => {
   assert.deepEqual(out.t1.map((s) => s.id), ["t6", "t8"]);
 });
 
-test("peerChildLabel: peer work の子は agy · 役、peer ask の子は相手の名前、ほかはそのまま", () => {
-  assert.equal(peerChildLabel("agy-implement-abc123"), "agy · implement");
-  assert.equal(peerChildLabel("agy-review-0b2e4d"), "agy · review");
+test("peerChildLabel: peer work の子は役だけ、peer ask の子は相手の名前、ほかはそのまま", () => {
+  assert.equal(peerChildLabel("agy-implement-abc123"), "implement");
+  assert.equal(peerChildLabel("agy-review-0b2e4d"), "review");
   assert.equal(peerChildLabel("agy-abc123"), "agy");
   assert.equal(peerChildLabel("claude-0b2e4d"), "claude");
   assert.equal(peerChildLabel("helper"), "helper");
