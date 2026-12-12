@@ -49,41 +49,31 @@ GitHub Actions のアクションは commit SHA で固定し、タグをコメ�
 
 モジュールの一覧は持たない (`ls modules/` で分かる)。コードから分からないことだけを、ここに書く。
 
-- `darwin.nix`: 公式より古い版に固定する cask は、`pkgs/homebrew-tap/Casks/` に homebrew-cask の古い版の `.rb` を写し、`homebrew.casks` に `reinmuth66/pinned/<名前>` で書く (今は `karabiner-elements` の 16.3.0)。brew は tap を一度しか clone しないので、`.rb` を変えたら switch の前に `brew untap --force reinmuth66/pinned` する。固定を外すときは、`.rb` を消して名前を公式のものに戻す
-- `zsh.nix`: zsh のほかに、zoxide、direnv、fzf の設定も含む
-- `git.nix`: git のほかに、delta と lazygit の設定も含む
-- `spicetify.nix`: Spotify と spicetify-cli は nixpkgs-spotify の rev で固定し、`update-spotify.yaml` が、猶予期間・互換性・ビルドを確認してから PR で更新する
-- `cavaviz.nix`: Spotify ポップアップの背景と棒グラフを描くサウンドビジュアライザ。`pkgs/cavaviz/` の CavaViz.app と、cava の設定とシェーダーからなる
-- `mole.nix`: シェルスクリプトの本体はタグ固定の `flake = false` の input から、Go のヘルパー 2 本は Release のビルド済みのものを `pkgs/mole/` が取る (ソースからビルドしない)。`update-mole.yaml` が新しいリリースで、タグとヘルパーの hash を書き換えて PR を作る
-- `zettelist.nix`: `zl` は reinmuth66/zettelist の Release のビルド済みのものを `pkgs/zettelist/` が取り、omnigraph-server の起動に使う schema は、同じタグの `flake = false` の input から取る。zettelist の変更は、zettelist のリポジトリで版を上げてタグを push すると、`update-zettelist.yaml` が PR にする。omnigraph は `pkgs/omnigraph/` (Release のビルド済み、`update-omnigraph.yaml`)
-- `headroom.nix`: PyPI の `headroom-ai` を、`pkgs/headroom/` で版を固定して `uvx` で起動する (Nix ではビルドしない。初回の実行時に依存を取る)。`update-headroom.yaml` が PyPI の新しい版で PR を作る。使うときだけ `headroom wrap claude` で起動する
-- `marp.nix`: テーマ `modern` は手で書かず、`pkgs/marp-theme/` がデザインシステムから組み立てる (`nix build .#marp-theme` で確認できる)
-  - 連結の順は、`tokens.json` から作る変数、`components/bundle.css` (部品)、`config/marp/layout.css` (marp 固有のレイアウト)
-  - 色、文字サイズ、余白、角丸、線の値は `config/design-system/project/tokens.json` にだけ書く。CSS では変数で指す。色の直書きは `nix flake check` (`checks.marp-theme`) が止める
-  - 色は OKLCH の法則から計算した 16 進の値。法則は `tokens.json` の `meta` と `README.md` にある。計算は `config/design-system/tools/color.py` が行う (`python3 color.py ladder <色相の角度>` で 7 段の値が出る)。色相を足すときは、`meta.colorRule.hue` に名前と角度を足し、`python3 color.py check <tokens.json>` が出す値を書く。`nix flake check` (`checks.design-system-colors`) が、全ての色が法則どおりかを確かめる
-  - 部品 (目次、card、box、配置、図) の見た目は `components/bundle.css` に 1 か所だけ書く。React の部品 (`config/design-system/src/index.jsx`) は、その class を付けた HTML を出すだけにする
-  - marp では、エンジンの拡張 (`config/marp/engine/`、`pkgs/marp-engine/` がまとめて `~/.config/marp/engine/` に配る) が、`:::` の記法、章の番号とフッターの自動反映、図の線を足す。外部のパッケージは使わない。図の線を描く `config/design-system/src/connector.js` は、拡張と React の部品が共有する
-  - `marp` コマンドは marp-cli を包んだもの (`pkgs/marp/`)。`~/.marprc.yml` を必ず読み、端末以外から呼ばれたときは標準入力を待たない。シェルの関数にしない (`timeout` やエージェント越しでは関数を通らず、拡張が効かないまま変換が成功してしまう)
-  - 書き方の説明は `config/marp/README.md`。記法や部品を変えたら、この README、`config/marp/skill/SKILL.md` (AI エージェント用の skill `marp-modern`。`~/.claude/skills/marp-modern/` に配る)、デザインシステムの `components/<部品>/README.md` を合わせて直す
-  - skill `marp-modern` は、テーマと拡張の記法の一覧だけを書く。それ 1 つで足りるようにし、書き方は例ではなく形 (`<名前>` や `[省ける部分]`) で示し、「する」ことだけを書く。スライドの作り方 (構成、文章、枚数) は書かない (別の skill にする。Issue #74)。試験は `config/marp/skill/evals/` にある
-  - 拡張と線の試験は `node --test` で書き、`nix flake check` (`checks.marp-engine`) が走らせる。`checks.design-system` は、React の部品をまとめた `bundle.js` を確かめる
-  - デザインシステムは <https://claude.ai/artifact/LvnvWfqkhouGZxRA2cieud> にある。`config/design-system/` を変えたら publish する。`bundle.js` はリポジトリに置かないので、`nix build .#design-system` の結果 (`result/project/`) をスクラッチパッドにコピーし、それを `root` にして Artifact ツールで同じ URL に送る。`index.d.ts` は `contentType: text/plain` を付ける。索引 `design-system.json` は、直前に読み直してから最後に送る
-- `czg.nix`: conventional commit の TUI。`importNpmLock` で `pkgs/czg/` から作る
-- `claude.nix`: Claude Code 本体は `nix-claude-code` input の overlay (`darwin.nix`) で入れる。`update-claude-code.yaml` が、この input だけを毎日更新して PR を作る。MCP サーバーは `mcp.nix` から `enableMcpIntegration` で入る
-  - 外部のプラグインは、タグ固定の `flake = false` input にし、`home.file.".claude/skills/<名前>".source` でフォルダ全体を 1 本のリンクにして置く (個人のプラグインとして読まれ、hooks も効く)。`programs.claude-code.plugins` は中身を 1 つずつリンクするので、Claude Code が hooks を「プラグインの外」と見なして拒む。フックが PATH の `node` や `python3` を呼ぶものは、`pkgs/<名前>/` で絶対パスに書き換える。外すときは、flake input (`nix flake lock` で lock からも消える)、`flake/packages.nix`、`pkgs/<名前>/`、`home.file` の行、`update-<名前>.yaml` を消す
-  - `settings.json` は丸ごと置き換えず、activation で jq マージする。Nix に書いたキーが勝ち、`enabledPlugins` や `permissions.allow` など Claude Code が書き込むものは残る。`hooks` だけは Nix の内容で置き換える
-  - agy への実装と確認の委任は、親が Bash の背景実行で `peer work <依頼ファイル>` (`config/claude/peer/work.mjs`) を呼ぶ。Claude Code のサブエージェントや mod は使わない。`peer work` は委任の行を確かめ、子の端末の対話の agy に渡し、前後の git を比べて DIGEST/META を返し、子を閉じる。子は `sandbox-exec` (書き込みを作業ディレクトリなどに絞る) の中で、`--dangerously-skip-permissions` と、作業ディレクトリを信頼済みにする `--settings` を付けて起動し、承認待ちをさせない。待ち時間の上限は無い。相談の `peer ask` の子はこの形にしない。子は herdr のラベル (`herdr.space`、`herdr.tab`) を付けずに `hc run` で起動するので、pane もタブも持たず、親のタブに属するサブエージェントになる (エージェントの一覧から `terminal.peek` で見る)。peer は `peer.mjs` (`peer ask` と CLI の入口)、`work.mjs` (`peer work`)、`stop.mjs` (Stop hook)、`guard.mjs` (PreToolUse hook。子では承認を求めず deny にする)、`logic.mjs` と `work-logic.mjs` (判断) からなり、hook は `modules/claude.nix` と `modules/agy.nix` が両方に配る (agy は guard の答えが無いと deny になるため、何も無いとき `{ decision: "allow" }` を返す)。agy の Auto mode は terminal sandbox を必ず使い (`enableTerminalSandbox: false` は効かない)、`modules/agy.nix` の `permissions.allow` の `read_file(...)` で `/nix`、`/etc/profiles`、`/run/current-system`、`~/.config/git`、`~/.config/nix` を読ませてシェル、git、nix を動かす (nix daemon の socket は許せないため、`nix shell` などは一度失敗してから sandbox の外で走り直す)。(この段落の Auto mode と sandbox の話は、利用者が開く agy と `peer ask` の子のもの。`peer work` の子は上の sandbox-exec の形で動く。) git の書き込みと作業ディレクトリ外への書き込みは `guard.mjs` が止め、さらに `peer work` は `GIT_CONFIG_*` で `core.hooksPath` (`config/claude/peer/git-hooks/`) と空の `pushInsteadOf` を渡し、前後の HEAD、refs、index の比較で気づく。判断の部分は `config/claude/peer/logic.mjs` と `work-logic.mjs` にあり、`checks.claude-scripts` が試す。sandbox-exec の実際の動きは Nix のビルドの中では試せない
-  - `CLAUDE.md`、`statusline.sh`、テーマ (`config/claude/themes/`、`~/.claude/themes/` に置き、`settings.theme` の `custom:<名前>` で選ぶ) は `mkOutOfStoreSymlink` で dotfiles を直接指すので、編集は switch なしで反映される
-- `herdr-app.nix`: herdr アプリの設定と自前の mod (`config/herdr-app/`)
-  - mod は自分のフォルダの外を `import` できない。共通の部品は `config/herdr-app/shared/` の正本を、使う mod のフォルダへ `cp` で同じ中身に写す。`shared/shared.test.js` が一致を確かめる
-  - Claude Code から mod へは `~/.config/herdr-app/data/` で渡す。`config/claude/statusline.sh` が `limits/` と `sessions/` を書き、mod が `watchJsonDir` で読む。herdr の外 (`HC_TERMINAL_ID` がない) では何も書かない。Claude Code の Task のサブエージェントは入力欄の下に Claude Code が出すので、`workbench-side` の `agents` の枠に出す子は、エージェントが `hc run` で起動した端末だけにする。peer の子 (名前が `agy-` か `claude-` で始まる) は、状態の報告を始めて子のエージェントの行になるまで出さない
-  - space の名前は、herdr の `name` (名前を付けていない space は、最初の端末の今の場所で変わる) ではなく、`shared/ui.js` の `spaceLabel` で space のフォルダから決める
-  - usage mod は `statusline.sh` が書く `limits/claude-code.json` と `limits/agy.json` を読む。agy は Gemini と、Claude と GPT の 2 つの枠を持ち、Gemini の 5h か 7d が尽きたら、Claude と GPT の枠を青い Claude のマークで描く
-  - mod の名前は、herdr の同梱の mod (`~/.config/herdr-app/installed.json` にある `agents`、`spaces`、`files`、`tabs` など) と被らないようにする。被ると herdr は同梱の方を残し、自分の mod を `<名前>-edited` に退かす
-  - エージェントがいないときは、`workbench-side` の `spaces` の枠がエージェントの枠 (`agents`) を `layout.hide` で隠し、現れたら `layout.show` で戻す (隠した mod は描かれないので、`agents` の枠自身では戻せない)
-  - `workbench-side` mod は帯の 4 つの枠を `props.part` (`spaces`、`tabs`、`agents`、`git`) で描き分け、focus を受けない。`git` の枠 (帯の一番下) は、focus のある端末のフォルダの repo の変更の数と ahead/behind を出す (branch の名前は spaces の行が出す)。移動と並べ替えは global のキーから `workbench-side.<part>-<命令>` (`spaces-*`、`tabs-*`、`agents-*`。`agents-jump-<状態>` は状態ごとに一番古いものへ飛び、子のエージェントは飛ばす) で受け、各コピーは自分の `part` の命令だけを処理する。親のまとまりは、親と子孫のうち一番急ぐ状態 (Waiting、Done、Working、Idle の順) で決める
-  - 同梱の mod を写して作り変えたもの (`workbench-side`、`pane-header`、`space-picker`) は、元の版をリポジトリに置かず git の履歴で控える。写すときは最初の commit で同梱のファイルを手を加えずにそのまま入れ (メッセージに元の mod と herdr の版を書く)、次の改造の commit で各ファイルの先頭に `// 元: herdr-app <版> <元の mod>/<元のファイル>` を足す。herdr を更新したら `git show <元の版の commit>:config/herdr-app/mods/<mod>/<ファイル> | diff - ~/.config/herdr-app/mods/<元の mod>/<元のファイル>` で herdr の変更だけを比べる (名前を変えたファイルは `git log --follow` で元の版の commit を探す。なお、`pane-header` と `space-picker` の 0.1.20 の元の版は `4978587` の `config/herdr-app/mods/pane-header-next/` と `config/herdr-app/mods/space-picker-next/` にあるため、そこを直接指す)。取り込むときは、新しい同梱のファイルをそのまま入れた commit を先に作って改造を当て直し、先頭の 1 行の版を新しくする
-  - `space-picker` mod: `cmd-n` で開く、space を作る窓 (`cmd-p` と同じく上に出し、周りを暗くしない)。候補は space の履歴 (`data/space-picker/history.json`、コンピューターごと) だけ。`/` か `~` で始まる入力はフォルダを 1 段ずつたどる。先頭の `名前:` で別のコンピューター。候補の末尾の `Add a machine...` は herdr 同梱の `machine-add` の窓を開き、ssh の Host をつなぐ (接続の処理は同梱の mod に任せる)。Tab は選んだ候補で入力欄を埋め、Enter は選んだ候補 (無ければ入力欄) のフォルダを開く。Tab は窓の文脈 `SpacePicker` で自前の action に結ぶ (`on_key_down` では入力欄や窓の action に先を越される)
-  - `keys.json` の global のキーは、`cmd` を含むか F キーにする (AeroSpace は `cmd` を含まないキーだけを使うので被らない)。`keys.test.js` が確かめる
-  - mod のフォルダは dotfiles への out-of-store のリンク。中のファイルの編集はレイアウトを読み直せば効く (`layout.switch` で別のレイアウトへ移ってから戻す)。新しい mod や新しくリンクするファイルは switch が要る
-- `agent-skills.nix`: ユーザー全体の skill を agent-skills-nix で `~/.claude/skills` に配る。取得元は flake input ではなく `config/agent-skills/registry/sources/*.nix` で固定し、`nix run .#skills-sources-lock -- --manifest-dir config/agent-skills/registry/sources --lock-file config/agent-skills/registry/sources.lock.json` で更新する (`update-agent-skills.yaml` が週次で実行)。hooks や agents を含むプラグインは skill として配らず、`claude.nix` の方法で置く (superpowers など、前から `/plugin` で入れているものはそのまま)
+- `darwin.nix`: 公式より古い版に固定する cask は、`pkgs/homebrew-tap/Casks/` に古い `.rb` を写し、`reinmuth66/pinned/<名前>` で書く。`.rb` を変えたら switch の前に `brew untap --force reinmuth66/pinned` する (brew は tap を一度しか clone しない)
+- `zsh.nix` は zoxide、direnv、fzf を、`git.nix` は delta、lazygit を含む
+- `zettelist.nix`: zettelist の変更は、zettelist のリポジトリでタグを push すると `update-zettelist.yaml` が PR にする
+- `headroom.nix`: Nix ではビルドせず、`uvx` で起動する。使うときだけ `headroom wrap claude` で起動する
+- `marp.nix`: テーマ `modern` は手で書かず、`pkgs/marp-theme/` がデザインシステムから組み立てる
+  - 色、文字サイズ、余白、角丸、線の値は `config/design-system/project/tokens.json` にだけ書く。色は OKLCH の法則から `config/design-system/tools/color.py` で計算する (色相を足すときは `meta.colorRule.hue` に足し、`python3 color.py check <tokens.json>` の値を書く)
+  - 部品の見た目は `components/bundle.css` にだけ書く。React の部品はその class を付けた HTML を出すだけにする
+  - `marp` コマンド (`pkgs/marp/`) をシェルの関数にしない (`timeout` やエージェント越しでは関数を通らず、拡張が効かないまま変換が成功してしまう)
+  - 記法や部品を変えたら、`config/marp/README.md`、`config/marp/skill/SKILL.md` (skill `marp-modern`)、`components/<部品>/README.md` を合わせて直す
+  - skill `marp-modern` は記法の一覧だけを、例ではなく形 (`<名前>`、`[省ける部分]`) で書く。スライドの作り方は書かない (Issue #74)
+  - `config/design-system/` を変えたら <https://claude.ai/artifact/LvnvWfqkhouGZxRA2cieud> に publish する。`nix build .#design-system` の `result/project/` をスクラッチパッドにコピーして `root` にする。`index.d.ts` は `contentType: text/plain`。索引 `design-system.json` は直前に読み直して最後に送る
+- `claude.nix`
+  - 外部のプラグインは、タグ固定の `flake = false` input にし、`home.file.".claude/skills/<名前>".source` でフォルダごと 1 本のリンクにする (`programs.claude-code.plugins` は 1 ファイルずつリンクするので、hooks が拒まれる)。フックが PATH の `node` や `python3` を呼ぶものは、`pkgs/<名前>/` で絶対パスに書き換える
+  - `settings.json` は activation で jq マージする。Claude Code が書き込むキーは残り、`hooks` だけは Nix の内容で置き換える
+  - `CLAUDE.md`、`statusline.sh`、テーマは `mkOutOfStoreSymlink` なので、編集は switch なしで反映される
+- peer (`config/claude/peer/`): agy への委任 (`peer work`) と相談 (`peer ask`)
+  - `peer work` の子は `sandbox-exec` の中で承認なしに動く。git の書き込みは `guard.mjs`、`git-hooks/`、前後の HEAD・refs・index の比較で防ぐ。sandbox-exec の動きは Nix のビルドの中では試せない
+  - agy は hook の答えが無いと deny するので、`guard.mjs` は何も無いとき `{ decision: "allow" }` を返す
+  - 利用者が開く agy と `peer ask` の子は、Auto mode の terminal sandbox を必ず使う (切れない)。`modules/agy.nix` の `permissions.allow` の `read_file(...)` で `/nix` などを読ませる。nix daemon の socket は許せないので、`nix shell` などは一度失敗してから sandbox の外で走り直す
+- `herdr-app.nix` (`config/herdr-app/`)
+  - mod は自分のフォルダの外を `import` できない。共通の部品は `shared/` の正本を使う mod へ `cp` で写す (`shared/shared.test.js` が一致を確かめる)
+  - mod の名前は同梱の mod (`~/.config/herdr-app/installed.json`) と被らないようにする (被ると自分の mod が `<名前>-edited` に退かされる)
+  - 隠した mod (`layout.hide`) は描かれないので、自分で `layout.show` できない
+  - 窓の中のキーは、`on_key_down` ではなく窓の文脈 (例: `SpacePicker`) で結ぶ (`on_key_down` は先を越される)
+  - global のキーは `cmd` を含むか F キーにする (AeroSpace と被らないため)
+  - 同梱の mod を写して作り変えるときは、最初の commit で同梱のファイルをそのまま入れ (メッセージに元の mod と herdr の版)、次の commit で各ファイルの先頭に `// 元: herdr-app <版> <元の mod>/<元のファイル>` を足して改造する。herdr を更新したら、元の版の commit と新しい同梱のファイルを `diff` して herdr の変更だけを見て、新しい同梱のファイルを入れた commit の上に改造を当て直す (`pane-header` と `space-picker` の 0.1.20 の元の版は `4978587` の `mods/*-next/`)
+  - mod の編集はレイアウトを読み直せば効く (`layout.switch` で移って戻す)。新しい mod やファイルは switch が要る
+- `agent-skills.nix`: 取得元は `config/agent-skills/registry/sources/*.nix` で固定し、`nix run .#skills-sources-lock -- --manifest-dir config/agent-skills/registry/sources --lock-file config/agent-skills/registry/sources.lock.json` で更新する。hooks や agents を含むプラグインは skill として配らず、`claude.nix` の方法で置く
