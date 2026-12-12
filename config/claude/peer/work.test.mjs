@@ -316,3 +316,24 @@ test("runWork: hc get が失敗するか turn が数でなければ 1 回目の�
     assert.equal(io.files.has("/Users/u/.config/herdr-app/data/peer/agy-implement-abc123/pending"), false);
   }
 });
+
+test("runWork: 背景のタスクが残っていても、1 回目の digest に Status: DONE があれば 1 回で返り、hc get を呼ばず、pending が残らない", async () => {
+  const transcript = "/logs/c5.jsonl";
+  const pendingLine = JSON.stringify({ type: "GENERIC", content: "Tool is running as a background task with task id: c5/task-1\n" });
+  const io = makeIo({
+    onWait({ files, childName }) {
+      files.set(transcript, pendingLine);
+      files.set(
+        `/Users/u/.config/herdr-app/data/peer/${childName}/result.json`,
+        JSON.stringify({ status: "ok", text: "Status: DONE\nサーバーは起動したまま", conversationId: "c5", transcriptPath: transcript }),
+      );
+      return { ended: true, reason: "status", status: "done", turn: 1 };
+    },
+  });
+  const out = await runWork([TASK], ENV, io);
+  assert.match(out, /^===DIGEST===\nStatus: DONE\nサーバーは起動したまま/);
+  assert.equal(io.calls.filter((c) => c.argv[0] === "hc" && c.argv[1] === "wait").length, 1);
+  assert.equal(io.calls.filter((c) => c.argv[0] === "hc" && c.argv[1] === "get").length, 0);
+  assert.equal(io.calls.filter((c) => c.argv[0] === "hc" && c.argv[1] === "kill").length, 1);
+  assert.equal(io.files.has("/Users/u/.config/herdr-app/data/peer/agy-implement-abc123/pending"), false);
+});

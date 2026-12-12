@@ -14,6 +14,7 @@ import {
   modelFrom,
   outsideWrites,
   pendingBackgroundTasks,
+  shouldWaitNextTurn,
   resolvePath,
   sandboxProfile,
   sandboxPrefix,
@@ -383,4 +384,15 @@ test("pendingBackgroundTasks: 背景に回った id を返し、finished と can
   ].join("\n");
   assert.deepEqual(pendingBackgroundTasks(jsonl), [id1]);
   assert.deepEqual(pendingBackgroundTasks(""), []);
+});
+
+test("shouldWaitNextTurn: 実装役は Status: の行があれば待たず、確認役は背景のタスクがあれば待つ", () => {
+  const tasks = ["c1/task-1"];
+  assert.equal(shouldWaitNextTurn({ role: "implement", digest: "途中", pendingTasks: [] }), false);
+  assert.equal(shouldWaitNextTurn({ role: "review", digest: "APPROVE", pendingTasks: [] }), false);
+  assert.equal(shouldWaitNextTurn({ role: "implement", digest: "Status: DONE\n完了", pendingTasks: tasks }), false);
+  assert.equal(shouldWaitNextTurn({ role: "implement", digest: "前置き\nStatus: BLOCKED\n理由", pendingTasks: tasks }), false);
+  assert.equal(shouldWaitNextTurn({ role: "implement", digest: "途中 (Status: DONE ではない)", pendingTasks: tasks }), true);
+  assert.equal(shouldWaitNextTurn({ role: "implement", digest: "テスト待ち", pendingTasks: tasks }), true);
+  assert.equal(shouldWaitNextTurn({ role: "review", digest: "Status: DONE", pendingTasks: tasks }), true);
 });

@@ -284,6 +284,13 @@ export function pendingBackgroundTasks(transcriptJsonl) {
   return [...pending];
 }
 
+// 実装役は Status: の行が返っていれば開発サーバー等が背景に残っていても待ち直さない
+export function shouldWaitNextTurn({ role, digest, pendingTasks }) {
+  if (!Array.isArray(pendingTasks) || pendingTasks.length === 0) return false;
+  if (role === "implement" && /^Status:/m.test(digest ?? "")) return false;
+  return true;
+}
+
 export function transcriptPath(home, conversationId) {
   return `${home}/.gemini/antigravity-cli/brain/${conversationId}/.system_generated/logs/transcript.jsonl`;
 }

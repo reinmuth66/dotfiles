@@ -24,6 +24,7 @@ import {
   roleFrom,
   sandboxPrefix,
   shouldClose,
+  shouldWaitNextTurn,
   treeChanged,
   treeSnapshot,
   workDirFrom,
@@ -173,7 +174,7 @@ export async function runWork(argv, env, io, state = { terminal: null }) {
       io.writeFile(started.pendingFile, "");
       const text = io.readFile(r.transcriptPath);
       const tail = text !== null && text.length > READ_LIMIT ? text.slice(-READ_LIMIT) : text;
-      if (tail === null || pendingBackgroundTasks(tail).length === 0) {
+      if (tail === null || !shouldWaitNextTurn({ role, digest: r.digest, pendingTasks: pendingBackgroundTasks(tail) })) {
         io.removeFile(started.pendingFile);
         break;
       }
