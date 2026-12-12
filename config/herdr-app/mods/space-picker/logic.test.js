@@ -13,6 +13,7 @@ import {
   addHistory,
   pruneHistory,
   findSpace,
+  newSpaceFolder,
 } from "./logic.js";
 
 test("trimSlash, tildify, expandTilde", () => {
@@ -140,4 +141,11 @@ test("findSpace は末尾の / と ~ をそろえ、コンピューターも比�
   assert.equal(findSpace(spaces, "~/dotfiles/", null, "/Users/x"), "s1");
   assert.equal(findSpace(spaces, "/Users/x/dotfiles", "srv", "/Users/x"), "s2");
   assert.equal(findSpace(spaces, "/Users/x/other", null, "/Users/x"), null);
+});
+
+test("newSpaceFolder: ホームは空で渡し、それ以外はそのまま (Issue #204)", () => {
+  assert.equal(newSpaceFolder("/home/u", "/home/u"), "");
+  assert.equal(newSpaceFolder("/home/u", "/home/u/"), "");
+  assert.equal(newSpaceFolder("/home/u/dotfiles", "/home/u"), "/home/u/dotfiles");
+  assert.equal(newSpaceFolder("/home/u", ""), "/home/u");
 });

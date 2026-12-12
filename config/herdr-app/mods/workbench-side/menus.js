@@ -97,7 +97,7 @@ export class SidebarMenu {
     }
     return [
       ...[...next].map(([name, space]) => ({
-        label: name ?? "This computer", icon: name ? "server" : "monitor", checked: name === active,
+        label: name ?? "mac", icon: name ? "server" : "monitor", checked: name === active,
         action: () => {
           close();
           if (space) run("space.select", { id: space.id });

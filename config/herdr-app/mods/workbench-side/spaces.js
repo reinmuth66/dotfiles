@@ -528,7 +528,7 @@ export class SpaceList {
         .flex_none().text_color(t.blocked).tooltip("Agents stop when you disconnect. Click for the fix.")
         .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "machine-add", kind: "dialog", width: 560 }); }).child("⚠")))
       .child(slot)
-      .child(div().flex_1().truncate().child(m ?? "This computer"))
+      .child(div().flex_1().truncate().child(m ?? "mac"))
       .when(rebuilt, (el) => el.child(h_flex().flex_none().gap(SPACE.sm).items_center()
         .child(div().max_w(140).truncate().child(repair?.error || "rebuilt ·"))
         .child(div().id(`machine-connect-${m}`).text_color(repair?.error ? t.blocked : t.muted)

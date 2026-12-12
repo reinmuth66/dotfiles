@@ -150,7 +150,7 @@ export default class Pane extends View {
       .border_b(1)
       .border_color(PALETTE.surface2)
       .font_family(FONT)
-      // 帯の spaces の見出し (This computer) と同じ大きさ
+      // 帯の spaces の見出し (mac) と同じ大きさ
       .text_size(METRICS.smallFontSize)
       .text_color(PALETTE.text)
       .on_click(() => run("pane.focus", { pane }));

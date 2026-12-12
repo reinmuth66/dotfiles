@@ -266,3 +266,14 @@ export function findSpace(spaces, path, machine, home) {
   }
   return null;
 }
+
+/**
+ * space.new に渡す folder。ホームは空で渡す (herdr は空をそのコンピューターのホームとして扱い、
+ * spaceLabel が "~" と出す。別のコンピューターのホームを絶対パスで渡すとユーザー名で出る。Issue #204)
+ * @param {string} path trimSlash 済みの絶対パス
+ * @param {string} home そのコンピューターのホーム。分からないときは ""
+ * @returns {string}
+ */
+export function newSpaceFolder(path, home) {
+  return home && path === trimSlash(home) ? "" : path;
+}

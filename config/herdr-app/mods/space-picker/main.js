@@ -10,6 +10,7 @@ import {
   findSpace,
   fuzzyScore,
   machineRows,
+  newSpaceFolder,
   nextSelection,
   parseInput,
   pruneHistory,
@@ -347,7 +348,7 @@ export default class SpacePicker extends View {
         if (existingId) {
           run("space.select", { id: existingId });
         } else {
-          run("space.new", { folder: path, machine: machine ?? "" });
+          run("space.new", { folder: newSpaceFolder(path, targetHome), machine: machine ?? "" });
         }
       } catch (err) {
         const reason = err instanceof Error ? err.message : String(err);
