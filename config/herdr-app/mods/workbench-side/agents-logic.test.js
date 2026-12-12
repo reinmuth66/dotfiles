@@ -26,6 +26,8 @@ import {
   realAgents,
   peerChildLabel,
   topAgentOrder,
+  treeSegments,
+  stemBelowIcon,
 } from "./agents-logic.js";
 
 const ag = (address, status = "idle", extra = {}) => ({
@@ -466,4 +468,29 @@ test("realAgents: 状態を報告するだけの mole はエージェントに�
     { address: "t3", app: null },
   ];
   assert.deepEqual(realAgents(list).map((a) => a.address), ["t1", "t3"]);
+});
+
+test("treeSegments: 縦の線は親のアイコンの中心の真下、├ と │ は行いっぱい、└ は上半分、横の線は子のアイコンの枠の gap 手前まで", () => {
+  const dim = { padLeft: 10, indent: 24, icon: 16, row: 24, stroke: 2, gap: 8 };
+  assert.deepEqual(treeSegments(["├"], false, dim), [
+    { left: 17, top: 0, width: 2, height: 24 },
+    { left: 17, top: 11, width: 9, height: 2 },
+  ]);
+  assert.deepEqual(treeSegments(["└"], false, dim), [
+    { left: 17, top: 0, width: 2, height: 13 },
+    { left: 17, top: 11, width: 9, height: 2 },
+  ]);
+  // 2 段目: 1 段目の "│" は縦だけ、"" は何も引かない
+  assert.deepEqual(treeSegments(["│", "└"], false, dim), [
+    { left: 17, top: 0, width: 2, height: 24 },
+    { left: 41, top: 0, width: 2, height: 13 },
+    { left: 41, top: 11, width: 9, height: 2 },
+  ]);
+  assert.deepEqual(treeSegments(["", "├"], false, dim).map((s) => s.left), [41, 41]);
+});
+
+test("treeSegments / stemBelowIcon: 孫を持つ行は、自分のアイコンの下から行の下端まで引く", () => {
+  const dim = { padLeft: 10, indent: 24, icon: 16, row: 24, stroke: 2, gap: 8 };
+  assert.deepEqual(treeSegments(["├"], true, dim).at(-1), { left: 41, top: 20, width: 2, height: null });
+  assert.deepEqual(stemBelowIcon(10, dim), { left: 17, top: 20, width: 2, height: null });
 });
