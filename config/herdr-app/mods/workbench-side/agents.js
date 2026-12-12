@@ -2,7 +2,7 @@
 import { div, image, svg, PathBuilder } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, checking, focused, home, layoutOptions, run, setAgentOrder, spaces, terminals } from "herdr";
-import { GLYPH, METRICS, PALETTE, STATUS, agentIconSpec, arcSteps, contextColor, contextPercent, spaceLabel } from "./ui.js";
+import { GLYPH, METRICS, PALETTE, SPACE, STATUS, TEXT_INDENT, agentIconSpec, arcSteps, contextColor, contextPercent, spaceLabel } from "./ui.js";
 import { watchJsonDir } from "./data.js";
 import {
   agentTime,
@@ -67,9 +67,14 @@ function appIcon(program, size, t) {
     : image(program.icon).size(size).flex_none();
 }
 
+// 行の右端のマークの枠 (状態の丸、まとまりの開閉の矢印)。spaces の machine の接続の丸も同じ幅の枠に入れる
+const markSlot = () => div().flex_none().w(METRICS.markSlot).flex().items_center().justify_center();
+
+const chevron = (open) => svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(METRICS.chevron).flex_none();
+
 function statusGlyph(status) {
   const s = STATUS[status];
-  const box = div().flex_none().w(METRICS.glyphSize).flex().items_center().justify_center();
+  const box = markSlot();
   if (!s) return box;
   // machine の接続の点と同じ、状態の色の丸
   return box.child(div().flex_none().size(METRICS.statusSize).rounded(METRICS.statusSize / 2).bg(PALETTE[s.color]));
@@ -327,7 +332,7 @@ export class AgentList {
         h_flex()
           .h(METRICS.row)
           .flex_none()
-          .gap(8)
+          .gap(SPACE.md)
           .items_center()
           .child(
             div()
@@ -341,41 +346,50 @@ export class AgentList {
               .flex_1()
               .min_w(0)
               .items_center()
-              .gap(6)
+              .gap(SPACE.sm)
               .child(div().min_w(0).truncate().text_color(on ? t.foreground : t.muted).child(r.label))
               .when(Boolean(r.machine), (el) =>
-                el.child(div().flex_none().text_size(METRICS.smallFontSize).text_color(t.dim).child(r.machine)),
+                el.child(div().flex_none().text_size(METRICS.smallFontSize).text_color(on ? t.muted : t.dim).child(r.machine)),
               ),
           )
-          .when(members.length > 0, (el) =>
-            el.child(
-              h_flex()
-                .id(`helper-fold-${r.address}`)
-                .gap(2)
-                .flex_none()
-                .items_center()
-                .text_size(METRICS.smallFontSize)
-                .text_color(folded ? t[helperStatus] ?? t.dim : t.dim)
-                .when(!forced, (btn) =>
-                  btn
-                    .h(18)
-                    .px(3)
-                    .rounded(4)
-                    .cursor_pointer()
-                    .hover((s) => s.bg(t.hover).text_color(t.foreground))
-                    .on_click(toggle)
-                    .tooltip(folded ? "Show helpers" : "Hide helpers"),
-                )
-                .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11))
-                .when(folded, (btn) => btn.child(String(members.length))),
-            ),
-          )
-          .when(Boolean(duration), (el) => el.child(div().flex_none().text_size(METRICS.smallFontSize).text_color(t.dim).child(duration)))
-          .child(statusGlyph(r.status)),
+          // 付け足し (補助の折りたたみ、経過時間、状態) どうしは SPACE.sm
+          .child(
+            h_flex()
+              .flex_none()
+              .gap(SPACE.sm)
+              .items_center()
+              .when(members.length > 0, (el) =>
+                el.child(
+                  h_flex()
+                    .id(`helper-fold-${r.address}`)
+                    .gap(SPACE.xs)
+                    .flex_none()
+                    .items_center()
+                    .text_size(METRICS.smallFontSize)
+                    // 閉じているときの数は、隠れている補助エージェントの一番急ぐ状態の色 (意味で色が決まる例外)
+                    .text_color(folded ? t[helperStatus] ?? (on ? t.muted : t.dim) : on ? t.muted : t.dim)
+                    .when(!forced, (btn) =>
+                      btn
+                        .h(18)
+                        .px(SPACE.xs)
+                        .rounded(4)
+                        .cursor_pointer()
+                        .hover((s) => s.bg(t.hover).text_color(t.foreground))
+                        .on_click(toggle)
+                        .tooltip(folded ? "Show helpers" : "Hide helpers"),
+                    )
+                    // 並びは、まとまりの見出しと同じく数 → 矢印
+                    .when(folded, (btn) => btn.child(String(members.length)))
+                    .child(chevron(!folded)),
+                ),
+              )
+              .when(Boolean(duration), (el) => el.child(div().flex_none().text_size(METRICS.smallFontSize).text_color(on ? t.muted : t.dim).child(duration)))
+              .child(statusGlyph(r.status)),
+          ),
       )
       .when(hasTitle, (el) =>
         el.child(
-          div().h(METRICS.row).flex_none().flex().items_center().pl(24).text_size(METRICS.smallFontSize).text_color(on ? t.muted : t.dim)
+          div().h(METRICS.row).flex_none().flex().items_center().pl(TEXT_INDENT).text_size(METRICS.smallFontSize).text_color(on ? t.muted : t.dim)
             .child(div().min_w(0).truncate().child(r.title)),
         ),
       );
@@ -401,13 +415,13 @@ export class AgentList {
             .mt(-4)
             .w(9)
             .h(SUB_ROW_HEIGHT / 2 + 4)
-            .mr(4)
+            .mr(SPACE.sm)
             .flex_none()
             .when(Boolean(line), (el) => el.border_l(1.5).border_color(t.input))
             .when(line === "└" || line === "├", (el) => el.border_b(1.5).rounded_bl(6)),
         ),
       )
-      .when(Boolean(pic), (el) => el.child(div().mr(8).child(pic)))
+      .when(Boolean(pic), (el) => el.child(div().mr(SPACE.md).child(pic)))
       .child(
         div()
           .flex_1()
@@ -466,7 +480,7 @@ export class AgentList {
             .id(`agent-section-${r.status}`)
             .h(GROUP_ROW_HEIGHT)
             .px(METRICS.padLeft)
-            .gap(7)
+            .gap(SPACE.sm)
             .flex_none()
             .items_center()
             .text_size(METRICS.smallFontSize)
@@ -479,8 +493,9 @@ export class AgentList {
             })
             .child(div().font_medium().truncate().child(r.label))
             .child(div().flex_1())
-            .child(div().flex_none().text_color(t.dim).child(String(r.count)))
-            .when(!r.open, (el) => el.child(svg("mods/workspace-chrome/chevron-right.svg").size(13).text_color(t.dim))),
+            .child(div().flex_none().text_color(r.key === highlight ? t.muted : t.dim).child(String(r.count)))
+            // 矢印は開いていても出し (数の位置が動かない)、状態の丸と同じ右端の枠に入れる
+            .child(markSlot().text_color(t.dim).child(chevron(r.open))),
         );
         continue;
       }

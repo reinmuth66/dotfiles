@@ -4,17 +4,14 @@
 import { View, div, image, svg, PathBuilder } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { checking, home, nextCommand, panes, props, run, shared } from "herdr";
-import { GLYPH, GLYPH_INK, METRICS, PALETTE, TONE, agentIconSpec, cells, arcSteps, glyphSizeOf, isRemoteAddress } from "./ui.js";
+import { GLYPH, GLYPH_INK, METRICS, PALETTE, SPACE, TONE, agentIconSpec, arcSteps, glyphSizeOf, isRemoteAddress } from "./ui.js";
 import { WAKE_COMMAND, repoRootNow, taskStarter, watchJsonDir } from "./data.js";
 import { RESIZE_KEY, headerFor, isAgentPane, isResizeTarget } from "./logic.js";
 
 const FONT = "Moralerspace Neon HW";
-// 記号の中心の位置を space の行と同じにする (輪の箱は space の記号の枠より広いので、その差の半分だけ左に寄せる)。
-// 整数 px に丸めて、輪の描画がサブピクセルにずれてガタつかないようにする
-const PAD_LEFT = Math.round(METRICS.padLeft - (METRICS.ring - cells(METRICS.slotCells)) / 2);
-// 記号の箱の端から文字までの間を、space の行 (記号の枠の端から gapCells) と同じにする。
-// 輪は space の記号より広いので、中心からの距離で揃えると輪と文字が詰まって見える
-const GAP = cells(METRICS.gapCells);
+// 記号の枠 (輪の幅) の位置と、枠の端から文字までの間を、帯の行 (spaces、tabs、agents) と同じにする
+const PAD_LEFT = METRICS.padLeft;
+const GAP = SPACE.md;
 const SEP = " · ";
 
 function arcPath(from, to, outer, stroke) {

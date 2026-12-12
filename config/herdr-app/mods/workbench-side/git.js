@@ -6,7 +6,7 @@ import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { checking, exec, focused, spaces } from "herdr";
 import { MARKS, parseStatus, statusCells } from "./git-logic.js";
-import { METRICS } from "./ui.js";
+import { METRICS, SPACE } from "./ui.js";
 
 const WATCH_MS = 500;
 const POLL_MS = 3000;
@@ -79,7 +79,7 @@ export class GitStatus {
     const row = h_flex()
       .size_full()
       .px(METRICS.padLeft)
-      .gap(8)
+      .gap(SPACE.sm)
       .items_center()
       .text_size(METRICS.smallFontSize);
     if (!this.state) return row.text_color(t.dim).child(MARKS.noRepo);

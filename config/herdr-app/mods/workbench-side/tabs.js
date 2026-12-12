@@ -6,8 +6,8 @@ import {
   GLYPH,
   GLYPH_INK,
   METRICS,
+  SPACE,
   agentIconSpec,
-  cells,
   glyphSizeOf,
   isRemoteAddress,
   isRemoteSpace,
@@ -132,7 +132,7 @@ export class TabList {
           .justify_center()
           .child(logoIcon(label.program, mark) ?? glyph(label.icon, mark, glyphSizeOf(label.icon))),
       )
-      .child(div().flex_none().w(cells(METRICS.gapCells)))
+      .child(div().flex_none().w(SPACE.md))
       .child(
         div()
           .flex_1()

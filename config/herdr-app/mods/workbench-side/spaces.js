@@ -8,7 +8,7 @@ import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, spaces, machines, panes, home, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
 import { agentsShown, buildSpaceRows, moveSpace, stepSpace } from "./spaces-logic.js";
-import { METRICS, spaceLabel } from "./ui.js";
+import { METRICS, SPACE, TEXT_INDENT, spaceLabel } from "./ui.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).
@@ -70,7 +70,7 @@ const lettersOn = () => layoutOptions().space_marks === "letter";
 // 24 四方のうち線を含めて幅 19.5 を描くので、space のアイコンはその見た目の幅に揃える
 const MACHINE_ICON = 13;
 const SPACE_MARK = (MACHINE_ICON * 19.5) / 24;
-// 2 段の行 (space の名前 + branch、login の案内) の高さ
+// 2 段の行 (space の名前 + branch、login の案内) の高さ。1 段ずつ METRICS.row の高さで重ねる (agents の題の行と同じ)
 const TWO_LINE_HEIGHT = 2 * METRICS.row;
 // The color a space shows: the swatches in its menu use the same one.
 export const markFill = (t, color) => lettersOn() && STRONG[color ?? DEFAULT_COLOR] || colorFill(t, color);
@@ -449,13 +449,14 @@ export class SpaceList {
     return out.filter(r => this.shown.has(r.w.id));
   }
 
-  branchLine(branch, ahead, behind, t, active = false) {
+  // name は branch の文字の色、extra は ↑↓ の色 (ui.js の TONE の決まり)
+  branchLine(branch, ahead, behind, name, extra) {
     return h_flex()
-      .gap(5)
+      .gap(SPACE.sm)
       .items_center()
       .text_size(METRICS.smallFontSize)
-      .text_color(active ? t.foreground : t.dim)
-      .child(div().flex_1().min_w(0).truncate().child(branch))
+      .text_color(extra)
+      .child(div().flex_1().min_w(0).truncate().text_color(name).child(branch))
       .when(ahead > 0, (el) => el.child(div().flex_none().child(`\u2191${ahead}`)))
       .when(behind > 0, (el) => el.child(div().flex_none().child(`\u2193${behind}`)));
   }
@@ -464,22 +465,23 @@ export class SpaceList {
     const on = row.active;
     const emoji = EMOJI.exec(row.name)?.[0];
     const letters = lettersOn();
-    const indent = METRICS.ring + 9;
+    // space の行の branch は付け足し
+    const extra = on ? t.muted : t.dim;
     return v_flex()
       .id(`space-${row.spaceId}`)
       .px(METRICS.padLeft)
       // 高さは行の種類で決める (枠の高さを中身に合わせる計算に使う。grouped の contentHeight)
       .h(row.git ? TWO_LINE_HEIGHT : METRICS.row)
       .flex_none()
-      .justify_center()
-      .gap(2)
       .cursor_pointer()
       .when(on, (el) => el.bg(t.hover))
       .on_click(() => run("space.select", { id: row.spaceId }))
       .on_mouse_down("right", () => this.menu(row.spaceId))
       .child(
         h_flex()
-          .gap(9)
+          .h(METRICS.row)
+          .flex_none()
+          .gap(SPACE.md)
           .items_center()
           .child(h_flex().w(METRICS.ring).flex_none().items_center().justify_center()
             .when(letters, (el) => el.child(letterMark(row.name, fill, SPACE_MARK, 7.5)))
@@ -488,17 +490,17 @@ export class SpaceList {
             .child(emoji ? row.name.slice(emoji.length).trimStart() : row.name)),
       )
       .when(Boolean(row.git), (el) => el.child(
-        div().pl(indent).child(this.branchLine(row.git.branch, row.git.ahead, row.git.behind, t)),
+        h_flex().h(METRICS.row).flex_none().items_center().pl(TEXT_INDENT).child(div().flex_1().min_w(0).child(this.branchLine(row.git.branch, row.git.ahead, row.git.behind, extra, extra))),
       ));
   }
 
+  // worktree の行は branch が名前
   worktreeRow(row, t) {
     const on = row.active;
-    const indent = METRICS.ring + 9;
     return h_flex()
       .id(`space-${row.spaceId}`)
       .px(METRICS.padLeft)
-      .pl(METRICS.padLeft + indent)
+      .pl(METRICS.padLeft + TEXT_INDENT)
       .h(METRICS.row)
       .flex_none()
       .items_center()
@@ -507,7 +509,7 @@ export class SpaceList {
       .when(on, (el) => el.bg(t.hover))
       .on_click(() => run("space.select", { id: row.spaceId }))
       .on_mouse_down("right", () => this.menu(row.spaceId))
-      .child(div().flex_1().min_w(0).child(this.branchLine(row.branch, row.ahead, row.behind, t, on)));
+      .child(div().flex_1().min_w(0).child(this.branchLine(row.branch, row.ahead, row.behind, on ? t.foreground : t.muted, on ? t.muted : t.dim)));
   }
 
   machineHeader(m, connected, t) {
@@ -516,25 +518,29 @@ export class SpaceList {
     const rebuilt = this.rebuilt(machine) || !!repair;
     const login = machine?.state === "needs_login" ? `hc machine login ${m}` : null;
     const icon = svg(`mods/workspace-chrome/${m ? "server" : "monitor"}.svg`).size(MACHINE_ICON).flex_none();
-    const head = h_flex().id(`machine-${m ?? "local"}`).h(METRICS.row).flex_none().px(METRICS.padLeft).gap(7).items_center().text_size(METRICS.smallFontSize).text_color(t.dim)
+    // 記号は space の記号と同じ幅の枠に入れ、名前の始まりを space の名前と揃える
+    const slot = h_flex().w(METRICS.ring).flex_none().items_center().justify_center().child(icon);
+    const head = h_flex().id(`machine-${m ?? "local"}`).h(METRICS.row).flex_none().px(METRICS.padLeft).gap(SPACE.md).items_center().text_size(METRICS.smallFontSize).text_color(t.dim)
       .when(machine?.keeps_running_after_logout === false, (el) => el.child(div().id(`machine-logout-${m}`)
         .flex_none().text_color(t.blocked).tooltip("Agents stop when you disconnect. Click for the fix.")
         .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "machine-add", kind: "dialog", width: 560 }); }).child("⚠")))
-      .child(icon)
+      .child(slot)
       .child(div().flex_1().truncate().child(m ?? "This computer"))
-      .when(rebuilt, (el) => el.child(h_flex().flex_none().gap(3).items_center()
+      .when(rebuilt, (el) => el.child(h_flex().flex_none().gap(SPACE.sm).items_center()
         .child(div().max_w(140).truncate().child(repair?.error || "rebuilt ·"))
         .child(div().id(`machine-connect-${m}`).text_color(repair?.error ? t.blocked : t.muted)
           .hover((s) => s.text_color(t.foreground))
           .tooltip(repair?.error || "This machine was rebuilt or replaced. Click to connect to the new one.")
           .on_click((_e, cx) => { cx.stop_propagation(); this.reconnect(machine, cx); })
           .child(repair?.busy ? "Connecting…" : "Connect"))))
-      .child(div().size(METRICS.statusSize).rounded(METRICS.statusSize / 2).flex_none().bg(connected ? t.ansi2 : t.dim));
-    const guidance = login ? [v_flex().px(METRICS.padLeft).h(TWO_LINE_HEIGHT).justify_center().gap(3).flex_none()
-      .child(div().text_size(METRICS.smallFontSize).text_color(t.blocked).child("needs a login: run"))
-      .child(h_flex().gap(5).items_center()
+      // 接続の丸は、agents の状態の丸と同じ右端の枠に入れる
+      .child(div().w(METRICS.markSlot).flex_none().flex().items_center().justify_center()
+        .child(div().size(METRICS.statusSize).rounded(METRICS.statusSize / 2).flex_none().bg(connected ? t.ansi2 : t.dim)));
+    const guidance = login ? [v_flex().px(METRICS.padLeft).h(TWO_LINE_HEIGHT).flex_none()
+      .child(h_flex().h(METRICS.row).flex_none().items_center().text_size(METRICS.smallFontSize).text_color(t.blocked).child("needs a login: run"))
+      .child(h_flex().h(METRICS.row).flex_none().gap(SPACE.sm).items_center()
         .child(div().flex_1().min_w(0).truncate().tooltip(login).text_size(METRICS.smallFontSize).text_color(t.muted).child(login))
-        .child(div().id(`machine-login-copy-${m}`).flex_none().px(5).py(2).rounded(4)
+        .child(div().id(`machine-login-copy-${m}`).flex_none().px(SPACE.sm).py(SPACE.xs).rounded(4)
           .text_size(METRICS.smallFontSize).text_color(t.foreground).bg(t.raised).cursor_pointer().hover((s) => s.bg(t.hover))
           .on_click((_e, cx) => { cx.stop_propagation(); cx.write_to_clipboard(login); this.copiedLogin = login; cx.notify(); })
           .child(this.copiedLogin === login ? "Copied" : "Copy")))] : [];
