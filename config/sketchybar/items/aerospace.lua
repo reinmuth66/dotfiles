@@ -14,16 +14,21 @@ local EMPTY_MARK = "•"
 -- The key that switches to workspace 1, 2, ... (alt-<key>). Keep in step with workspaceKeys in modules/aerospace.nix.
 local WORKSPACE_KEYS = { "z", "x", "c", "v", "b", "n", "m", ",", ".", "/" }
 
-local EMPTY_ICON_WIDTH = 18
+-- The mark and the keys are drawn at a fixed width, centered, so the pill keeps its size whichever is shown.
+-- sketchybar centers on the ink width but draws from the glyph's origin, which leaves letters off center;
+-- with typographical_width it centers on the advance instead (the same for every glyph of this monospace font).
+-- With a width set, sketchybar ignores the padding: 19 puts 6px (PILL_PADDING) on both sides of the 8px advance
+-- (the empty label adds 1px on the right).
+local EMPTY_ICON_WIDTH = 19
 
 local PILL_PADDING = 6
-local PILL_GAP = 10
+local PILL_GAP = 6
 
--- The bracket's extent includes item padding, so the margin from the edge to the pill is also half of PILL_GAP.
--- For that reason no spacer is placed at the edge.
+-- The margin from the bracket's edge to the pills, on every side.
+-- The bracket's extent includes item padding, so the outer padding of the first and last pills makes the side margins.
+local PILL_MARGIN = 5
 local ITEM_PADDING = PILL_GAP / 2
-local PILL_MARGIN_Y = PILL_GAP / 2
-local PILL_HEIGHT = colors.bracket.height - 2 * PILL_MARGIN_Y
+local PILL_HEIGHT = colors.bracket.height - 2 * PILL_MARGIN
 
 -- Tray popup windows. AeroSpace has no option to ignore a window, so it tracks them (as floating, see modules/aerospace.nix).
 -- Leave them out of the workspace's app icons so that showing the popup does not add an icon.
@@ -93,18 +98,18 @@ end
 
 -- Start hidden until the first refresh_space sets the pill's content.
 local function add_space(sid)
+	local index = tonumber(sid)
 	local space = ui.add_item("space." .. sid, "left", {
 		drawing = false,
-		padding_left = ITEM_PADDING,
-		padding_right = ITEM_PADDING,
+		padding_left = index == 1 and PILL_MARGIN or ITEM_PADDING,
+		padding_right = index == #WORKSPACE_KEYS and PILL_MARGIN or ITEM_PADDING,
 		icon = {
 			string = EMPTY_MARK,
 			padding_left = PILL_PADDING,
 			padding_right = PILL_PADDING,
-			-- A fixed width, so the pill does not change size between the mark and the keys (z is wider than ., say).
-			-- With a width set, sketchybar ignores the padding: 18 makes the pill as wide as • with its padding (measured).
 			width = EMPTY_ICON_WIDTH,
 			align = "center",
+			font = { typographical_width = true },
 		},
 		label = {
 			font = "sketchybar-app-font:Regular:16.0",
