@@ -40,10 +40,10 @@ const SUB_ROW_HEIGHT = METRICS.row; // 補助エージェント行
 // 親のエージェントどうしの境目の余白 (Issue #212)。spaces.js の space どうしの余白と同じ値
 const GROUP_GAP = SPACE.md;
 // 補助の行の木の線の寸法 (Issue #211)。段ごとの字下げは名前の始まり (TEXT_INDENT)。親のアイコンは輪 (ring) の中央、
-// 補助の行のアイコンは親と同じ大きさ (agentIcon) で、左端を親の名前の書き出しに揃える。横の線はアイコンの xs 手前まで
-const TREE = { padLeft: METRICS.padLeft, indent: TEXT_INDENT, icon: METRICS.ring, glyph: METRICS.agentIcon, row: SUB_ROW_HEIGHT, stroke: 1.5, gap: SPACE.xs };
-// 補助の行のアイコンから名前までの余白
-const SUB_NAME_GAP = SPACE.sm + SPACE.xs;
+// 補助の行のアイコンは親と同じ大きさ (agentIcon) で、左端を親の名前の書き出しに揃える。
+// 横の線からアイコンまでと、アイコンから名前までは同じ余白 (SUB_ICON_GAP) にして、アイコンの左右を揃える
+const SUB_ICON_GAP = SPACE.sm;
+const TREE = { padLeft: METRICS.padLeft, indent: TEXT_INDENT, icon: METRICS.ring, glyph: METRICS.agentIcon, row: SUB_ROW_HEIGHT, stroke: 1.5, gap: SUB_ICON_GAP };
 // treeSegments / stemBelowIcon の矩形を描く。height が null なら行の下端まで
 const segment = (s, t) => {
   const el = div().absolute().left(s.left).top(s.top).w(s.width).bg(t.input);
@@ -456,7 +456,7 @@ export class AgentList {
         div()
           .flex_1()
           .min_w(0)
-          .ml(SUB_NAME_GAP)
+          .ml(SUB_ICON_GAP)
           .truncate()
           .text_color(on ? t.foreground : t.muted)
           .child(peerChildLabel(k.name) || k.template || k.program?.name || k.address),
