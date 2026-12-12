@@ -1,5 +1,6 @@
-// cmd-n で開く、フォルダを指定して space を作る中央のダイアログ。
-import { View, div } from "gpui-kit";
+// 元: herdr-app 0.1.20 picker/main.js
+// cmd-n で開く、フォルダを指定して space を作る上端ポップアップのダイアログ。
+import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { checking, closeOverlay, hc, home, openOverlay, props, run, settings, spaces, theme } from "herdr";
 import {
@@ -34,7 +35,7 @@ let tabBound = false;
 export default class SpacePicker extends View {
   init(_props, cx) {
     this.text = "";
-    this.input = InputState.new();
+    this.input = InputState.new({ placeholder: "Folder path, ~/, or machine:…" });
     this.input.on("change", (_e, cx) => {
       this.text = this.input.value();
       this.at = null;
@@ -339,7 +340,7 @@ export default class SpacePicker extends View {
           await saveHistory(this.history);
         }
 
-        // 窓を閉じてから space を開く。開いた直後にほかの mod (space-list など) が走らせる exec が、
+        // 窓を閉じてから space を開く。開いた直後にほかの mod (workbench-side など) が走らせる exec が、
         // 窓を閉じる瞬間に重なると herdr に捨てられ、成功も失敗も時間切れも返さない (herdr-app 0.1.18)
         const existingId = findSpace(spaces(), path, machine, targetHome);
         this.dismiss();
@@ -464,6 +465,7 @@ export default class SpacePicker extends View {
           .border_1()
           .border_color(t.accent)
           .bg(t.background)
+          .child(svg("mods/workspace-chrome/search.svg").size(15).text_color(t.dim))
           .child(Input.new(this.input).flex_1().h_full().text_size(12.8).text_color(t.foreground)),
       )
       .when(this.error, (el) =>

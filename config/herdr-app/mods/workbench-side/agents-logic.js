@@ -1,4 +1,4 @@
-// agents mod の一覧の組み立て。herdr に依存しない (node --test で確かめる)。
+// workbench-side のエージェントの枠の一覧の組み立て。herdr に依存しない (node --test で確かめる)。
 import { STATUS, STATUS_ORDER, formatDuration, isRemoteAddress, mostUrgent } from "./ui.js";
 
 // 輪と札の両方で使う。別のコンピューターの端末のセッションは引かない
@@ -80,6 +80,8 @@ export function agentTitle(agent) {
   return telling ? live : null;
 }
 
+const machineOf = (address) => (isRemoteAddress(address) ? String(address).split("/")[0] : null);
+
 // spaceNames: space の ID → 出す名前 (ui.js の spaceLabel)
 const agentLabel = (agent, spaceNames) => spaceNames[agent.space] || agent.space_name || agent.program?.name || agent.tab_name;
 
@@ -89,6 +91,7 @@ const agentRow = (agent, depth, spaceNames, extra = {}) => ({
   depth,
   label: agentLabel(agent, spaceNames),
   title: agentTitle(agent),
+  machine: machineOf(agent.address),
   program: agent.program ?? null,
   status: agent.status,
   address: agent.address,
@@ -159,7 +162,7 @@ export function groupStatuses(agents, terminals = []) {
 // 親を持つエージェントは親の行の下に字下げで並べ、見出しと数には入れない。
 // 親のまとまりは groupStatuses で決める (親の行の印は親自身の状態)。
 // まとまりの中は since の古い順 (無いものは後ろ、同じなら今の順)
-export function buildGroups({ agents, terminals = [], subagents, collapsed, times = {}, branches = {}, spaceNames = {} }) {
+export function buildGroups({ agents, terminals = [], subagents, collapsed, times = {}, spaceNames = {} }) {
   const roots = [];
   const childrenByParent = new Map();
   for (const agent of agents) {
@@ -180,7 +183,6 @@ export function buildGroups({ agents, terminals = [], subagents, collapsed, time
     rows.push(
       agentRow(agent, depth, spaceNames, {
         spaceId: agent.space,
-        branch: branches[agent.address] ?? null,
         hasChildren: kids.length > 0 || subs.length > 0,
         open,
       }),
@@ -219,15 +221,41 @@ export function isFocusRow(row, focus) {
 
 export const agentOrder = (rows) => rows.filter((r) => r.kind === "agent").map((r) => r.address);
 
+// 親エージェントの補助エージェントを畳むか。blocked の子が 1 つでもあれば強制的に開く
+export function isHelpersFolded(kids, choice, defaultFolded) {
+  if (kids.some((k) => k.status === "blocked")) return false;
+  return Boolean(choice ?? defaultFolded);
+}
+
+// 畳んだ親エージェントの子を除いた agent の address 一覧。
+// foldedParents: 補助エージェントを畳んでいる親 (depth 1) の address の Set
+export function visibleAgentOrder(rows, foldedParents = new Set()) {
+  const out = [];
+  let skip = false;
+  for (const r of rows) {
+    if (r.kind === "group") {
+      skip = false;
+    } else if (r.kind === "agent") {
+      if (r.depth === 1) {
+        skip = foldedParents.has(r.address);
+        out.push(r.address);
+      } else if (!skip) {
+        out.push(r.address);
+      }
+    }
+  }
+  return out;
+}
+
 function stepInList(list, idx, dir) {
   if (list.length === 0) return null;
   if (idx === -1) return dir === 1 ? list[0] : list.at(-1);
   return list[(idx + dir + list.length) % list.length];
 }
 
-// まとまりの行から agent だけを数えて次 / 前の address を返す
-export function stepAgent(groups, focus, dir) {
-  const addrs = agentOrder(groups);
+// まとまりの行から実際に描いている agent だけを数えて次 / 前の address を返す
+export function stepAgent(groups, focus, dir, foldedParents = new Set()) {
+  const addrs = visibleAgentOrder(groups, foldedParents);
   return stepInList(addrs, focus?.terminal != null ? addrs.indexOf(focus.terminal) : -1, dir);
 }
 

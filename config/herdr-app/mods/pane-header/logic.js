@@ -3,7 +3,7 @@ import { GLYPH, agentIconSpec, contextColor, contextPercent, formatTokens, paneL
 
 const AGENT_LOGOS = new Set(["icons/claude.svg", "icons/antigravity.svg"]);
 
-// エージェント: 作業状態がある、プログラムがエージェント、または tab (space-list) と同じく claude / agy のロゴに該当する
+// エージェント: 作業状態がある、プログラムがエージェント、または tab (workbench-side/tabs) と同じく claude / agy のロゴに該当する
 export const isAgentPane = (pane) =>
   pane.status != null || Boolean(pane.program?.agent) || AGENT_LOGOS.has(agentIconSpec(pane.program)?.src);
 

@@ -20,10 +20,9 @@ let
     "quiet-toast"
     "resize-mode"
     "usage"
-    "space-list"
-    "agent-list"
     "pane-header"
     "space-picker"
+    "workbench-side"
   ];
 in
 {

@@ -28,7 +28,7 @@ export const STATUS = {
   blocked: { glyph: "\u{f0028}", color: "peach", label: "Waiting" },
   done: { glyph: "\u{f05e0}", color: "green", label: "Done" },
   working: { glyph: "\u{f07c3}", color: "blue", label: "Working" },
-  idle: { glyph: "\u{f0376}", color: "overlay0", label: "Idle" },
+  idle: { glyph: "\u{f0376}", color: "overlay1", label: "Idle" },
 };
 export const STATUS_ORDER = ["blocked", "done", "working", "idle"];
 
@@ -77,11 +77,12 @@ export const PALETTE = {
   crust: "#181926",
 };
 
-// 文字の濃さ。名前 (space、タブ、pane、エージェント) は name、付け足しの情報 (effort、時間、サブエージェント) は extra、
-// 記号は overlay0。focus している pane とそれを含むタブと space は on、ほかは off
+// 文字の濃さ。名前 (space、タブ、pane、エージェント、worktree の branch) は name、付け足しの情報 (effort、時間、数、
+// space の branch と ↑↓、machine) は extra、記号は overlay1。focus している pane とそれを含むタブと space、
+// 選んでいる行は on、ほかは off。例外は意味で色が決まるもの (状態、使用率、閉じた補助エージェントの数の状態の色) だけ
 export const TONE = {
   on: { name: PALETTE.text, extra: PALETTE.subtext0 },
-  off: { name: PALETTE.subtext0, extra: PALETTE.overlay0 },
+  off: { name: PALETTE.subtext0, extra: PALETTE.overlay1 },
 };
 export const tone = (on) => (on ? TONE.on : TONE.off);
 // 色を保ったまま透かして暗くする (#rrggbb → #rrggbbaa)。off のときの意味で色が決まる文字
@@ -90,7 +91,8 @@ export const dim = (color) => `${color}99`;
 export const toneColor = (color, on) => (on || !color ? color : dim(color));
 
 export const METRICS = {
-  fontSize: 13,
+  fontSize: 13, // 名前 (space、tab、agent) の文字
+  smallFontSize: 11.5, // 補助の文字 (branch、machine、経過時間、見出し、案内)
   cell: 6.9,
   glyphSize: 16,
   spaceGlyphSize: 18,
@@ -98,15 +100,25 @@ export const METRICS = {
   defaultGlyphInk: 13.3,
   indentCells: 2,
   gapCells: 0.7,
-  slotCells: 2,
   row: 24, // spaces と agents の 1 行の高さ。resize-mode の ROW と同じ値
   padLeft: 10,
   glyphCol: 20,
   ring: 16,
+  statusSize: 7, // 状態の丸 (machine の接続、agent の状態) の直径
+  // 行の右端のマーク (状態の丸、接続の丸、まとまりの開閉の矢印) の枠の幅。矢印の大きさと同じ。
+  // 左の記号は枠 (16) の中で約 1.3 内側に描かれる。右の枠を 16 にすると丸が 4.5 内側になって左に寄って見えるので、狭くする
+  markSlot: 12,
+  chevron: 12, // 開閉の矢印 (› と ⌄) の大きさ
   ringStroke: 1.5,
   agentIcon: 9,
   claudeIcon: 10,
 };
+
+// 行の中の間隔の段階 (px)。小さな部品の中は xs、付け足し (時間、数、branch の ↑↓) どうしは sm、記号と名前の間は md
+export const SPACE = { xs: 2, sm: 4, md: 8 };
+// 行の左の余白から名前の文字までの幅 (記号の枠 + md)。spaces、tabs、agents、machine の見出しの名前と、
+// 2 段目 (branch、エージェントの題) は、すべてここから始める
+export const TEXT_INDENT = METRICS.ring + SPACE.md;
 
 export const cells = (n) => n * METRICS.cell;
 

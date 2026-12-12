@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LAYOUT, usageWidth } from "../mods/usage/logic.js";
+import { LAYOUT, usageHeight, usageWidth } from "../mods/usage/logic.js";
 import { METRICS } from "../shared/ui.js";
 import { ROW } from "../mods/resize-mode/logic.js";
 
@@ -35,19 +35,36 @@ test("サイドバーの最小の幅は usage の横の並びが収まる幅", (
   assert.ok((byId.sidebar.min ?? 0) >= Math.ceil(usageWidth()));
 });
 
+// usage を縮めても円が切れない。初期値は下限以上
+test("usage の高さの下限は円が収まる高さ", () => {
+  assert.ok((byId.usage.min ?? 0) >= Math.ceil(usageHeight()));
+  assert.ok(byId.usage.size.px >= byId.usage.min);
+});
+
 test("resize-mode が動かすブロックの id がある", () => {
-  for (const id of ["sidebar", "usage", "spaces", "agents", "agent-area"]) {
+  for (const id of ["sidebar", "usage", "spaces", "tabs", "agents", "agent-area"]) {
     assert.ok(byId[id], `${id} がない`);
   }
 });
 
-// 一覧の高さと下限は 1 行の倍数 (行が途中で切れない)。resize-mode の ROW は ui.js の METRICS.row と同じ値
-test("agents の px と下限は 1 行の倍数、spaces は weight 1", () => {
+// 一覧の高さと下限は 1 行の倍数 (行が途中で切れない)。resize-mode の ROW は ui.js の METRICS.row と同じ値。
+// 残りの高さを取るのは tabs だけ。spaces と agents は workbench-side が中身の行に合わせて伸び縮みさせ、
+// その分は tabs が吸収する
+test("spaces と agents の px と下限は 1 行の倍数、tabs だけが weight 1", () => {
   assert.equal(ROW, METRICS.row);
-  assert.equal(byId.spaces.size.weight, 1);
+  assert.equal(byId.spaces.size.px % ROW, 0);
+  assert.ok(byId.spaces.size.px >= byId.spaces.min);
   assert.equal(byId.spaces.min % ROW, 0);
+  assert.equal(byId.tabs.size.weight, 1);
+  assert.equal(byId.tabs.min % ROW, 0);
   assert.equal(byId.agents.size.px % ROW, 0);
   assert.equal(byId.agents.min % ROW, 0);
+});
+
+// git の枠は 1 行だけを出す
+test("git の枠は 1 行の高さ", () => {
+  assert.equal(byId.git.size.px, ROW);
+  assert.equal(byId.git.min, ROW);
 });
 
 // pane の上端に乗せると出る並べ替えのつまみを出さない (Issue #192)
@@ -59,8 +76,22 @@ test("枠の見出しは pane-header", () => {
   assert.equal(byId["agent-area"].content.pane.header.content.mod, "pane-header");
 });
 
+// 枠の見出しの高さは、帯の spaces の見出し (This computer) の行と同じ
+test("pane-header の高さは 1 行の高さ", () => {
+  assert.equal(byId["agent-area"].content.pane.header.height, METRICS.row);
+});
+
 // mod の名前は herdr の同梱の mod (agents、spaces、files、tabs など) と被らないようにする。
 // 被ると herdr は同梱の方を残し、自分の mod を <名前>-edited に退かす
-test("帯の中は usage、space-list、agent-list の 3 つの自分の mod", () => {
-  assert.deepEqual(byId.sidebar.children.map((c) => [c.id, c.content?.mod]), [["usage", "usage"], ["spaces", "space-list"], ["agents", "agent-list"]]);
+test("帯の中は一番上の usage と、workbench-side (spaces、tabs、agents、git) の 5 つの枠", () => {
+  assert.deepEqual(
+    byId.sidebar.children.map((c) => [c.id, c.content?.mod, c.content?.props?.part ?? null]),
+    [
+      ["usage", "usage", null],
+      ["spaces", "workbench-side", "spaces"],
+      ["tabs", "workbench-side", "tabs"],
+      ["agents", "workbench-side", "agents"],
+      ["git", "workbench-side", "git"],
+    ],
+  );
 });

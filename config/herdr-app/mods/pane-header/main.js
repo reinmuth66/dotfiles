@@ -1,22 +1,17 @@
+// 元: herdr-app 0.1.20 sheet-pane/main.js
 // 枠の見出し。エージェントは、使用率の輪で囲んだアイコン、model (無ければプログラム名)、effort、右端に要約までの残り。
 // それ以外は記号とフォルダ (paneLabel)。中身の組み立ては logic.js、記号と色と寸法は ui.js にある。
-// 同梱の pane mod を元にした。props: { pane, terminal }。押すとその枠に移る
 import { View, div, image, svg, PathBuilder } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { checking, home, nextCommand, panes, props, run, shared } from "herdr";
-import { GLYPH, GLYPH_INK, METRICS, PALETTE, TONE, agentIconSpec, cells, arcSteps, glyphSizeOf, isRemoteAddress } from "./ui.js";
+import { GLYPH, GLYPH_INK, METRICS, PALETTE, SPACE, TONE, agentIconSpec, arcSteps, glyphSizeOf, isRemoteAddress } from "./ui.js";
 import { WAKE_COMMAND, repoRootNow, taskStarter, watchJsonDir } from "./data.js";
 import { RESIZE_KEY, headerFor, isAgentPane, isResizeTarget } from "./logic.js";
 
 const FONT = "Moralerspace Neon HW";
-// 端末と同じ大きさ (settings.json の font_size)
-const TEXT = 13;
-// 記号の中心の位置を space の行と同じにする (輪の箱は space の記号の枠より広いので、その差の半分だけ左に寄せる)。
-// 整数 px に丸めて、輪の描画がサブピクセルにずれてガタつかないようにする
-const PAD_LEFT = Math.round(METRICS.padLeft - (METRICS.ring - cells(METRICS.slotCells)) / 2);
-// 記号の箱の端から文字までの間を、space の行 (記号の枠の端から gapCells) と同じにする。
-// 輪は space の記号より広いので、中心からの距離で揃えると輪と文字が詰まって見える
-const GAP = cells(METRICS.gapCells);
+// 記号の枠 (輪の幅) の位置と、枠の端から文字までの間を、帯の行 (spaces、tabs、agents) と同じにする
+const PAD_LEFT = METRICS.padLeft;
+const GAP = SPACE.md;
 const SEP = " · ";
 
 function arcPath(from, to, outer, stroke) {
@@ -29,7 +24,7 @@ function arcPath(from, to, outer, stroke) {
   return curves(outerEdge.line_to(...arc.inner.start), arc.inner.curves).close().build();
 }
 
-// コンテキストの使用率の輪。12 時から時計回りに使用分、残りを下地で描く (agent-list と同じ)。
+// コンテキストの使用率の輪。12 時から時計回りに使用分、残りを下地で描く (workbench-side/agents と同じ)。
 // 全周に下地を敷いて上から重ねると、stroke と fill の輪郭差で縁がにじむため区間を分ける
 function ringElement(fraction, color, track) {
   const layers = [];
@@ -49,7 +44,7 @@ function ringElement(fraction, color, track) {
   return div().relative().flex_none().w(METRICS.ring).h(METRICS.ring).children(layers);
 }
 
-// タブ (space-list) と同じロゴを出すため、model によるアイコン差し替えはしない
+// タブ (workbench-side/tabs) と同じロゴを出すため、model によるアイコン差し替えはしない
 function agentIcon(program, color = null) {
   const spec = agentIconSpec(program);
   if (!spec) return div().text_size(METRICS.agentIcon).text_color(color ?? PALETTE.overlay2).child(GLYPH.shell);
@@ -58,7 +53,7 @@ function agentIcon(program, color = null) {
   return image(spec.src).w(spec.size).h(spec.size);
 }
 
-export default class PaneHeader extends View {
+export default class Pane extends View {
   init(_props, cx) {
     this.sessions = {};
     this.roots = new Map(); // cwd → git のルート (repoRootNow が使う)
@@ -126,15 +121,16 @@ export default class PaneHeader extends View {
               .flex_none()
               .when(ink != null, (g) => g.w(ink))
               .text_size(glyphSizeOf(h.icon))
-              .text_color(c.glyph ?? PALETTE.blue)
+              .text_color(c.glyph ?? c.name)
               .child(h.icon),
           ),
       )
       .child(div().flex_1().min_w(0).truncate().text_color(c.name).child(h.text));
   }
 
-  render(cx) {
-    const p = panes().find((x) => x.pane === props()?.pane);
+  render() {
+    const pane = props()?.pane;
+    const p = panes().find((x) => x.pane === pane);
     if (!p) return div();
     // 別のコンピューターの枠では、このコンピューターのファイルと git を読まない (名前とフォルダ名だけ)
     const remote = isRemoteAddress(p.terminal);
@@ -145,7 +141,7 @@ export default class PaneHeader extends View {
       home: home(),
     });
     const el = h_flex()
-      .id(`pane-header-${p.pane}`)
+      .id(`pane-head-${pane}`)
       .size_full()
       .pl(PAD_LEFT)
       .pr(METRICS.padLeft)
@@ -154,9 +150,10 @@ export default class PaneHeader extends View {
       .border_b(1)
       .border_color(PALETTE.surface2)
       .font_family(FONT)
-      .text_size(TEXT)
+      // 帯の spaces の見出し (This computer) と同じ大きさ
+      .text_size(METRICS.smallFontSize)
       .text_color(PALETTE.text)
-      .on_click(() => run("pane.focus", { pane: p.pane }));
+      .on_click(() => run("pane.focus", { pane }));
     // resize-mode が動かしている pane は、地を暖色 (peach) にし、文字を濃い色 (crust) にする。
     // theme().background は透けることがあり、peach の上で読みにくい (Issue #171)。
     // キー入力が resize-mode にある間は herdr がフォーカスの枠を描かないので、その代わり
