@@ -15,7 +15,7 @@ function walk(node, out = []) {
 const nodes = walk(layout);
 const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
 
-// 窓を動かす場所は帯の一番上 (usage) だけ。帯の全体に付けると、同梱の spaces の並べ替えの
+// 窓を動かす場所は帯の一番下 (usage) だけ。帯の全体に付けると、同梱の spaces の並べ替えの
 // ドラッグや、一覧のダブルクリックが窓の移動と最大化になる
 test("window_drag は usage のブロックだけ", () => {
   assert.deepEqual(
@@ -69,14 +69,14 @@ test("枠の見出しは pane-header", () => {
 
 // mod の名前は herdr の同梱の mod (agents、spaces、files、tabs など) と被らないようにする。
 // 被ると herdr は同梱の方を残し、自分の mod を <名前>-edited に退かす
-test("帯の中は usage と workbench-side (spaces、tabs、agents) の 4 つの枠", () => {
+test("帯の中は workbench-side (spaces、tabs、agents) と、一番下の usage の 4 つの枠", () => {
   assert.deepEqual(
     byId.sidebar.children.map((c) => [c.id, c.content?.mod, c.content?.props?.part ?? null]),
     [
-      ["usage", "usage", null],
       ["spaces", "workbench-side", "spaces"],
       ["tabs", "workbench-side", "tabs"],
       ["agents", "workbench-side", "agents"],
+      ["usage", "usage", null],
     ],
   );
 });
