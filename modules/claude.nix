@@ -117,7 +117,8 @@ in
   ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
     (pkgs.writeShellScriptBin "peer-sandbox" ''
       envArgs=()
-      while IFS= read -r name; do envArgs+=(--env "$name"); done < <(compgen -e)
+      # writeShellScriptBin の bash には compgen が無いので、env -0 から名前を取る
+      while IFS= read -r -d "" kv; do envArgs+=(--env "''${kv%%=*}"); done < <(${pkgs.coreutils}/bin/env -0)
       exec ${lib.getExe pkgs.landrun} --rox / --unrestricted-network --unrestricted-scoped --ignore-missing "''${envArgs[@]}" "$@"
     '')
   ];
