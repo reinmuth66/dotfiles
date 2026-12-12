@@ -1,5 +1,29 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 
+let
+  # ワークスペース 1〜10 へ移るキー (alt を押している間は QWERTY)。数字はレイヤーの先にあり押しづらいので、下の段に置く。
+  # sketchybar が空のワークスペースにこのキーを出すので、config/sketchybar/items/aerospace.lua の WORKSPACE_KEYS と揃える
+  workspaceKeys = [
+    "z"
+    "x"
+    "c"
+    "v"
+    "b"
+    "n"
+    "m"
+    "comma"
+    "period"
+    "slash"
+  ];
+  workspaces = map toString (lib.range 1 (builtins.length workspaceKeys));
+  bindWorkspaces =
+    prefix: command:
+    builtins.listToAttrs (
+      lib.zipListsWith (
+        key: ws: lib.nameValuePair "${prefix}-${key}" "${command} ${ws}"
+      ) workspaceKeys workspaces
+    );
+in
 {
   programs.aerospace = {
     enable = true;
@@ -19,17 +43,7 @@
       on-focused-monitor-changed = [ "move-mouse monitor-lazy-center" ];
 
       # 空でも維持しておくワークスペース
-      persistent-workspaces = [
-        "1"
-        "2"
-        "3"
-        "4"
-        "5"
-        "6"
-        "7"
-        "8"
-        "9"
-      ];
+      persistent-workspaces = workspaces;
 
       focus-follows-mouse.enabled = false;
 
@@ -68,10 +82,11 @@
       };
 
       # 'main' モード: 通常時のキーバインド
+      # alt-g は Raycast Notes が使う (Raycast の中で設定)
       mode.main.binding = {
         # レイアウト切り替え
-        alt-slash = "layout tiles horizontal vertical";
-        alt-period = "layout accordion horizontal vertical";
+        alt-p = "layout tiles horizontal vertical";
+        alt-semicolon = "layout accordion horizontal vertical";
 
         # フォーカス移動
         alt-j = "focus left";
@@ -97,38 +112,21 @@
         alt-y = "balance-sizes";
 
         # フルスクリーン切り替え
-        alt-h = "fullscreen";
+        alt-f = "fullscreen";
 
-        # ワークスペース切り替え
-        alt-1 = "workspace 1";
-        alt-2 = "workspace 2";
-        alt-3 = "workspace 3";
-        alt-4 = "workspace 4";
-        alt-5 = "workspace 5";
-        alt-6 = "workspace 6";
-        alt-7 = "workspace 7";
-        alt-8 = "workspace 8";
-        alt-9 = "workspace 9";
-
-        alt-f = "workspace F";
-
-        # ウィンドウを別ワークスペースへ移動し、そのままそのワークスペースへ切り替え
-        alt-shift-1 = "move-node-to-workspace --focus-follows-window 1";
-        alt-shift-2 = "move-node-to-workspace --focus-follows-window 2";
-        alt-shift-3 = "move-node-to-workspace --focus-follows-window 3";
-        alt-shift-4 = "move-node-to-workspace --focus-follows-window 4";
-        alt-shift-5 = "move-node-to-workspace --focus-follows-window 5";
-        alt-shift-6 = "move-node-to-workspace --focus-follows-window 6";
-        alt-shift-7 = "move-node-to-workspace --focus-follows-window 7";
-        alt-shift-8 = "move-node-to-workspace --focus-follows-window 8";
-        alt-shift-9 = "move-node-to-workspace --focus-follows-window 9";
+        # Spotify のワークスペース
+        alt-h = "workspace F";
 
         # 直前のワークスペースに戻る
         alt-tab = "workspace-back-and-forth";
 
         # サービスモードへ切り替え
         alt-shift-semicolon = "mode service";
-      };
+      }
+      # ワークスペース切り替え
+      // bindWorkspaces "alt" "workspace"
+      # ウィンドウを別ワークスペースへ移動し、そのままそのワークスペースへ切り替え
+      // bindWorkspaces "alt-shift" "move-node-to-workspace --focus-follows-window";
 
       # 'service' モード: 設定リロードやレイアウトリセットなどの補助操作
       mode.service.binding = {

@@ -7,7 +7,14 @@ sbar.add("event", "aerospace_monitor_change")
 
 local spaces = {}
 
-local LABEL_GAP = 10
+-- The workspace's number is not shown (the keys are the bottom row, not digits): the pill shows only its app icons.
+-- An empty workspace shows this mark, or its key when it is the focused one.
+local EMPTY_MARK = "•"
+
+-- The key that switches to workspace 1, 2, ... (alt-<key>). Keep in step with workspaceKeys in modules/aerospace.nix.
+local WORKSPACE_KEYS = { "z", "x", "c", "v", "b", "n", "m", ",", ".", "/" }
+
+local EMPTY_ICON_WIDTH = 18
 
 local PILL_PADDING = 6
 local PILL_GAP = 10
@@ -47,8 +54,8 @@ local function refresh_space(sid, is_focused)
 
 			if #strip == 0 then
 				space:set({
-					drawing = is_focused == true,
-					icon = { padding_right = PILL_PADDING },
+					drawing = true,
+					icon = { drawing = true, string = is_focused and WORKSPACE_KEYS[tonumber(sid)] or EMPTY_MARK },
 					label = { string = "", padding_left = 0, padding_right = 0 },
 				})
 				return
@@ -56,8 +63,8 @@ local function refresh_space(sid, is_focused)
 
 			space:set({
 				drawing = true,
-				icon = { padding_right = 0 },
-				label = { string = table.concat(strip), padding_left = LABEL_GAP, padding_right = PILL_PADDING },
+				icon = { drawing = false },
+				label = { string = table.concat(strip), padding_left = PILL_PADDING, padding_right = PILL_PADDING },
 			})
 		end
 	)
@@ -84,16 +91,20 @@ local function highlight(sid, focused_sid)
 	end
 end
 
--- The set of visible workspaces grows and shrinks, so start hidden.
+-- Start hidden until the first refresh_space sets the pill's content.
 local function add_space(sid)
 	local space = ui.add_item("space." .. sid, "left", {
 		drawing = false,
 		padding_left = ITEM_PADDING,
 		padding_right = ITEM_PADDING,
 		icon = {
-			string = sid,
+			string = EMPTY_MARK,
 			padding_left = PILL_PADDING,
 			padding_right = PILL_PADDING,
+			-- A fixed width, so the pill does not change size between the mark and the keys (z is wider than ., say).
+			-- With a width set, sketchybar ignores the padding: 18 makes the pill as wide as • with its padding (measured).
+			width = EMPTY_ICON_WIDTH,
+			align = "center",
 		},
 		label = {
 			font = "sketchybar-app-font:Regular:16.0",
@@ -136,7 +147,7 @@ local function on_monitor_change(env)
 end
 
 local members = {}
-for i = 1, 9 do
+for i = 1, #WORKSPACE_KEYS do
 	local sid = tostring(i)
 	table.insert(members, 1, add_space(sid))
 end
