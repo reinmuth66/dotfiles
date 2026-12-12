@@ -116,12 +116,17 @@ export function sandboxProfile(role, hasReport) {
   return `(version 1)\n(allow default)\n(deny file-write*)\n(allow file-write*\n  ${allowed.join("\n  ")})\n`;
 }
 
+// Linux で報告ファイルに個別の書き込みの許可が要るか。一時フォルダの中なら元から書ける
+export function reportOutsideTmp(reportFile, tmpDir) {
+  return reportFile !== null && ![tmpDir, "/tmp"].some((d) => reportFile.startsWith(`${d}/`));
+}
+
 // Linux の子の包み。peer-sandbox (modules/claude.nix) が環境変数を全部渡して landrun (Landlock) を呼び、
 // 読み取りと実行は全部を許し、書き込みだけを次の場所に絞る (sandboxProfile と同じ場所)。
-// Landlock は無いパスを許せないので、確認役の報告ファイルは work.mjs が起動前に作る
+// Landlock は無いパスを許せないので、一時フォルダの外の報告ファイルは work.mjs が起動前に作る
 function landrunPrefix({ role, workDir, reportFile, tmpDir, home, dataDir }) {
   const writable = [
-    ...(role === "review" ? (reportFile !== null ? [reportFile] : []) : [workDir]),
+    ...(role === "review" ? (reportOutsideTmp(reportFile, tmpDir) ? [reportFile] : []) : [workDir]),
     tmpDir,
     "/tmp",
     "/dev",

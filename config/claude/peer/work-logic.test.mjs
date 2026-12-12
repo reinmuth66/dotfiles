@@ -22,6 +22,7 @@ import {
   refsChanged,
   refsSnapshot,
   reportFileFrom,
+  reportOutsideTmp,
   roleFrom,
   transcriptPath,
   treeChanged,
@@ -343,6 +344,14 @@ test("sandboxPrefix: Linux は peer-sandbox に書ける場所を --rw で 1 つ
   assert.ok(review.includes("/w/r.md"));
   assert.ok(!review.includes("/w"));
   assert.ok(!sandboxPrefix({ ...base, role: "review", workDir: "/w", reportFile: null }).includes("/w"));
+});
+
+test("reportOutsideTmp: 一時フォルダと /tmp の中は false", () => {
+  assert.equal(reportOutsideTmp("/tmp/x/T/r.md", "/tmp/x/T"), false);
+  assert.equal(reportOutsideTmp("/tmp/s/r.md", "/var/t"), false);
+  assert.equal(reportOutsideTmp("/tmpfoo/r.md", "/var/t"), true);
+  assert.equal(reportOutsideTmp("/w/r.md", "/tmp"), true);
+  assert.equal(reportOutsideTmp(null, "/tmp"), false);
 });
 
 test("agyWorkArgs と dataDirFrom", () => {

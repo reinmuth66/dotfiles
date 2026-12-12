@@ -112,12 +112,13 @@ in
   ]
   # Linux で peer work の子を囲む (macOS の sandbox-exec の代わり。config/claude/peer/work-logic.mjs)。
   # bwrap は Ubuntu 24.04 の AppArmor の制限でユーザー名前空間を作れないので、権限の要らない Landlock を使う。
-  # landrun は環境変数を消すので、全部を --env で渡す。書き込める場所は "$@" の --rw で受け取る
+  # landrun は環境変数を消すので、全部を --env で渡す。書き込める場所は "$@" の --rw で受け取る。
+  # sandbox-exec と同じく書き込みだけを絞るので、IPC の制限 (Landlock ABI v6 以上) も外す
   ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
     (pkgs.writeShellScriptBin "peer-sandbox" ''
       envArgs=()
       while IFS= read -r name; do envArgs+=(--env "$name"); done < <(compgen -e)
-      exec ${lib.getExe pkgs.landrun} --rox / --unrestricted-network --ignore-missing "''${envArgs[@]}" "$@"
+      exec ${lib.getExe pkgs.landrun} --rox / --unrestricted-network --unrestricted-scoped --ignore-missing "''${envArgs[@]}" "$@"
     '')
   ];
 

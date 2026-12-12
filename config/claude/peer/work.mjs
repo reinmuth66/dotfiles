@@ -18,6 +18,7 @@ import {
   refsChanged,
   refsSnapshot,
   reportFileFrom,
+  reportOutsideTmp,
   roleFrom,
   sandboxPrefix,
   shouldClose,
@@ -123,8 +124,10 @@ export async function runWork(argv, env, io, state = { terminal: null }) {
     const taskPath = `${taskDir}/work-${io.randomId()}.md`;
     io.mkdir(taskDir);
     io.writeFile(taskPath, buildPrompt(delegation, role));
-    // Landlock は無いファイルを書き込み先として許せないので、報告ファイルを先に作る
-    if (io.platform === "linux" && reportFile !== null && !io.exists(reportFile)) io.writeFile(reportFile, "");
+    // Landlock は無いファイルを書き込み先として許せないので、一時フォルダの外の報告ファイルは先に作る
+    if (io.platform === "linux" && role === "review" && reportOutsideTmp(reportFile, tmpDir) && !io.exists(reportFile)) {
+      io.writeFile(reportFile, "");
+    }
 
     const started = startChild(io, {
       parent,

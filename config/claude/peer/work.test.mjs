@@ -120,6 +120,19 @@ test("runWork: Linux でも既にある報告ファイルは上書きしない",
   assert.equal(io.files.get("/w/r.md"), "前の報告");
 });
 
+test("runWork: Linux で一時フォルダの中の報告ファイルは作らず、--rw も渡さない", async () => {
+  const io = makeIo({ platform: "linux", delegation: "役: review\n報告ファイル: /tmp/s/r.md\nx" });
+  await runWork([TASK], { ...ENV, HOME: "/home/u", TMPDIR: "/tmp" }, io);
+  assert.ok(!io.files.has("/tmp/s/r.md"));
+  assert.ok(!childPart(hcRun(io)).includes("/tmp/s/r.md"));
+});
+
+test("runWork: Linux の実装役は報告ファイルの行があっても作らない", async () => {
+  const io = makeIo({ platform: "linux", delegation: "報告ファイル: r.md\nx" });
+  await runWork([TASK], { ...ENV, HOME: "/home/u", TMPDIR: "/tmp" }, io);
+  assert.ok(!io.files.has("/w/r.md"));
+});
+
 test("runWork: ok なら子を hc kill し、DIGEST と META を返す", async () => {
   const io = makeIo();
   const out = await runWork([TASK], ENV, io);
