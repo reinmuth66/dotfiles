@@ -470,8 +470,8 @@ test("realAgents: 状態を報告するだけの mole はエージェントに�
   assert.deepEqual(realAgents(list).map((a) => a.address), ["t1", "t3"]);
 });
 
-test("treeSegments: 縦の線は親のアイコンの中心の真下、├ と │ は行いっぱい、└ は上半分、横の線は子のアイコンの枠の gap 手前まで", () => {
-  const dim = { padLeft: 10, indent: 24, icon: 16, row: 24, stroke: 2, gap: 8 };
+test("treeSegments: 縦の線は親のアイコンの中心の真下、├ と │ は行いっぱい、└ は上半分、横の線は子のアイコンの絵の gap 手前まで", () => {
+  const dim = { padLeft: 10, indent: 24, icon: 16, glyph: 16, row: 24, stroke: 2, gap: 8 };
   assert.deepEqual(treeSegments(["├"], false, dim), [
     { left: 17, top: 0, width: 2, height: 24 },
     { left: 17, top: 11, width: 9, height: 2 },
@@ -487,6 +487,8 @@ test("treeSegments: 縦の線は親のアイコンの中心の真下、├ と �
     { left: 41, top: 11, width: 9, height: 2 },
   ]);
   assert.deepEqual(treeSegments(["", "├"], false, dim).map((s) => s.left), [41, 41]);
+  // 絵が枠より小さいと、横の線は枠の中の絵の手前まで伸びる (枠 16 の中央の 9 の絵の 2 手前 = 34 + 3.5 - 2)
+  assert.deepEqual(treeSegments(["└"], false, { ...dim, glyph: 9, gap: 2 }).at(-1), { left: 17, top: 11, width: 18.5, height: 2 });
 });
 
 test("treeSegments / stemBelowIcon: 孫を持つ行は、自分のアイコンの下から行の下端まで引く", () => {
