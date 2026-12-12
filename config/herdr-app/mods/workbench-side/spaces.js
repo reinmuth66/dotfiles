@@ -72,6 +72,8 @@ const MACHINE_ICON = 13;
 const SPACE_MARK = (MACHINE_ICON * 19.5) / 24;
 // 2 段の行 (space の名前 + branch、login の案内) の高さ。1 段ずつ METRICS.row の高さで重ねる (agents の題の行と同じ)
 const TWO_LINE_HEIGHT = 2 * METRICS.row;
+// machine どうしの区切り線の行の高さ (線の上下に xs の余白)
+const MACHINE_SEP_HEIGHT = 2 * SPACE.xs + 1;
 // The color a space shows: the swatches in its menu use the same one.
 export const markFill = (t, color) => lettersOn() && STRONG[color ?? DEFAULT_COLOR] || colorFill(t, color);
 const luminance = hex => {
@@ -568,6 +570,12 @@ export class SpaceList {
     for (let i = 0; i < modelRows.length; i++) {
       const r = modelRows[i];
       if (r.kind === "machine") {
+        // 前の machine の最後の space との間に線を引く (先頭の machine の上には引かない)
+        if (children.length) {
+          children.push(div().id(`machine-sep-${r.machine ?? "local"}`).h(MACHINE_SEP_HEIGHT).flex_none().px(METRICS.padLeft)
+            .flex().items_center().child(div().flex_1().h(1).bg(t.border)));
+          height += MACHINE_SEP_HEIGHT;
+        }
         const { head, rebuilt, guidance } = this.machineHeader(r.machine, r.connected, t);
         skipMachine = rebuilt;
         children.push(head);
