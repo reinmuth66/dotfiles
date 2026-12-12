@@ -24,6 +24,10 @@ import {
   highlightKey,
   fitHeight,
   realAgents,
+  peerChildLabel,
+  topAgentOrder,
+  treeSegments,
+  stemBelowIcon,
 } from "./agents-logic.js";
 
 const ag = (address, status = "idle", extra = {}) => ({
@@ -96,6 +100,13 @@ test("buildGroups と agentOrder: 入力待ちが先、Idle は畳める", () =>
   assert.equal(rows.at(-1).count, 1);
   assert.equal(rows.at(-1).open, false);
   assert.deepEqual(agentOrder(rows), ["t2", "t1"]);
+});
+
+test("topAgentOrder: 開いた見出しの下の親のエージェントだけを上から (子と閉じた見出しの下は数えない)", () => {
+  const agents = [ag("t1", "working"), ag("t2", "blocked"), ag("t3", "idle"), ag("t4", "working")];
+  const terminals = [{ address: "t4", parent: "t1", state: "live" }];
+  const rows = buildGroups({ agents, terminals, subagents: {}, collapsed: new Set(["group:idle"]) });
+  assert.deepEqual(topAgentOrder(rows), ["t2", "t1"]);
 });
 
 test("buildGroups: サブエージェントは depth 2、エージェントのいないまとまりは出さない", () => {
@@ -221,6 +232,24 @@ test("collectSubagents: 報告前の peer の子は出さない", () => {
     ],
   );
   assert.deepEqual(out.t1.map((s) => s.id), ["t6", "t8"]);
+});
+
+test("peerChildLabel: peer work の子は役だけ、peer ask の子は相手の名前、ほかはそのまま", () => {
+  assert.equal(peerChildLabel("agy-implement-abc123"), "implement");
+  assert.equal(peerChildLabel("agy-review-0b2e4d"), "review");
+  assert.equal(peerChildLabel("agy-abc123"), "agy");
+  assert.equal(peerChildLabel("claude-0b2e4d"), "claude");
+  assert.equal(peerChildLabel("helper"), "helper");
+  assert.equal(peerChildLabel("agy-notes"), "agy-notes");
+  assert.equal(peerChildLabel(undefined), undefined);
+});
+
+test("collectSubagents: 役の入った peer work の子も、報告前は出さない", () => {
+  const out = collectSubagents(
+    [{ address: "t1" }],
+    [{ address: "t5", parent: "t1", state: "live", name: "agy-review-abc123" }],
+  );
+  assert.deepEqual(out, {});
 });
 
 test("stepAgent / stepGroup: 空なら null", () => {
@@ -439,4 +468,39 @@ test("realAgents: 状態を報告するだけの mole はエージェントに�
     { address: "t3", app: null },
   ];
   assert.deepEqual(realAgents(list).map((a) => a.address), ["t1", "t3"]);
+});
+
+test("treeSegments: 縦の線は親のアイコンの中心の真下、├ と │ は行いっぱい、└ は上半分、横の線は子のアイコンの絵の gap 手前まで", () => {
+  const dim = { padLeft: 10, indent: 24, icon: 16, glyph: 16, row: 24, stroke: 2, gap: 8 };
+  assert.deepEqual(treeSegments(["├"], false, dim), [
+    { left: 17, top: 0, width: 2, height: 24 },
+    { left: 17, top: 11, width: 9, height: 2 },
+  ]);
+  assert.deepEqual(treeSegments(["└"], false, dim), [
+    { left: 17, top: 0, width: 2, height: 13 },
+    { left: 17, top: 11, width: 9, height: 2 },
+  ]);
+  // 2 段目: 1 段目の "│" は縦だけ、"" は何も引かない
+  assert.deepEqual(treeSegments(["│", "└"], false, dim), [
+    { left: 17, top: 0, width: 2, height: 24 },
+    { left: 41, top: 0, width: 2, height: 13 },
+    { left: 41, top: 11, width: 9, height: 2 },
+  ]);
+  assert.deepEqual(treeSegments(["", "├"], false, dim).map((s) => s.left), [41, 41]);
+  // 補助の行のアイコン (glyph 9) は左端を親の名前の書き出しに揃えるので、段 1 の縦の線は 34 + 4.5 - 1。
+  // 段 0 は親の輪 (icon 16) の中央のまま。横の線は子のアイコンの左端 (58) の gap 手前まで
+  const small = { ...dim, glyph: 9, gap: 2 };
+  assert.deepEqual(treeSegments(["│", "└"], false, small), [
+    { left: 17, top: 0, width: 2, height: 24 },
+    { left: 37.5, top: 0, width: 2, height: 13 },
+    { left: 37.5, top: 11, width: 18.5, height: 2 },
+  ]);
+  assert.deepEqual(treeSegments(["└"], false, small).at(-1), { left: 17, top: 11, width: 15, height: 2 });
+});
+
+test("treeSegments / stemBelowIcon: 孫を持つ行は、自分のアイコンの gap 下から行の下端まで引く", () => {
+  const dim = { padLeft: 10, indent: 24, icon: 16, glyph: 16, row: 24, stroke: 2, gap: 8 };
+  assert.deepEqual(treeSegments(["├"], true, dim).at(-1), { left: 41, top: 28, width: 2, height: null });
+  assert.deepEqual(treeSegments(["├"], true, { ...dim, glyph: 9 }).at(-1), { left: 37.5, top: 24.5, width: 2, height: null });
+  assert.deepEqual(stemBelowIcon(10, dim), { left: 17, top: 28, width: 2, height: null });
 });

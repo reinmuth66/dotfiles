@@ -256,6 +256,41 @@ export function outsideWrites(transcriptJsonl, workDir, reportFile = null) {
   return out;
 }
 
+const BG_TASK_STARTED = /^Tool is running as a background task with task id: ([0-9a-f-]+\/task-\d+)$/gm;
+const BG_TASK_ENDED = /Task id "([0-9a-f-]+\/task-\d+)" (?:finished|was canceled) with result/g;
+
+// transcript のうち、背景に回ったまま終わっていないタスクの id を返す
+export function pendingBackgroundTasks(transcriptJsonl) {
+  if (typeof transcriptJsonl !== "string" || transcriptJsonl.length === 0) return [];
+  const pending = new Set();
+  for (const line of transcriptJsonl.split("\n")) {
+    let row;
+    try {
+      row = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!row || typeof row !== "object" || typeof row.content !== "string") continue;
+    if (row.type === "GENERIC") {
+      for (const m of row.content.matchAll(BG_TASK_STARTED)) {
+        pending.add(m[1]);
+      }
+    } else if (row.type === "SYSTEM_MESSAGE") {
+      for (const m of row.content.matchAll(BG_TASK_ENDED)) {
+        pending.delete(m[1]);
+      }
+    }
+  }
+  return [...pending];
+}
+
+// 実装役は Status: の行が返っていれば開発サーバー等が背景に残っていても待ち直さない
+export function shouldWaitNextTurn({ role, digest, pendingTasks }) {
+  if (!Array.isArray(pendingTasks) || pendingTasks.length === 0) return false;
+  if (role === "implement" && /^Status:/m.test(digest ?? "")) return false;
+  return true;
+}
+
 export function transcriptPath(home, conversationId) {
   return `${home}/.gemini/antigravity-cli/brain/${conversationId}/.system_generated/logs/transcript.jsonl`;
 }

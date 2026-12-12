@@ -13,6 +13,8 @@ import {
   shouldClose,
   modelFrom,
   outsideWrites,
+  pendingBackgroundTasks,
+  shouldWaitNextTurn,
   resolvePath,
   sandboxProfile,
   sandboxPrefix,
@@ -360,4 +362,37 @@ test("agyWorkArgs と dataDirFrom", () => {
   assert.deepEqual(agyWorkArgs("/w"), ["--dangerously-skip-permissions", "--settings", '{"trustedWorkspaces":["/w"]}']);
   assert.equal(dataDirFrom({ HOME: "/Users/u" }), "/Users/u/.config/herdr-app/data");
   assert.equal(dataDirFrom({ HOME: "/Users/u", HERDR_APP_HOME: "/h" }), "/h/data");
+});
+
+test("pendingBackgroundTasks: 背景に回った id を返し、finished と canceled を除き、still running と壊れた行を無視する", () => {
+  const id1 = "4b39c66d-6b53-4ae6-a67e-7b07ce639302/task-1";
+  const id2 = "4b39c66d-6b53-4ae6-a67e-7b07ce639302/task-2";
+  const id3 = "4b39c66d-6b53-4ae6-a67e-7b07ce639302/task-3";
+  const idIgnored = "4b39c66d-6b53-4ae6-a67e-7b07ce639302/task-99";
+  const jsonl = [
+    "not json",
+    JSON.stringify({ type: "GENERIC", content: 123 }),
+    JSON.stringify({ type: "GENERIC", content: `Tool is running as a background task with task id: ${id1}\nwaiting...` }),
+    JSON.stringify({ type: "GENERIC", content: `Tool is running as a background task with task id: ${id2}\nwaiting...` }),
+    JSON.stringify({ type: "GENERIC", content: `Tool is running as a background task with task id: ${id3}\nwaiting...` }),
+    JSON.stringify({ type: "GENERIC", content: `Background command is still running after 30s (${id1})` }),
+    JSON.stringify({ type: "PLANNER_RESPONSE", content: `Tool is running as a background task with task id: ${idIgnored}\n` }),
+    JSON.stringify({ type: "GENERIC", content: `Showing lines 1-20 of 20\n15: Tool is running as a background task with task id: ${idIgnored}\n` }),
+    JSON.stringify({ type: "GENERIC", content: `Task id "${id1}" finished with result\nnot a system message` }),
+    JSON.stringify({ type: "SYSTEM_MESSAGE", content: `Task id "${id2}" finished with result\nok` }),
+    JSON.stringify({ type: "SYSTEM_MESSAGE", content: `Task id "${id3}" was canceled with result\ncanceled` }),
+  ].join("\n");
+  assert.deepEqual(pendingBackgroundTasks(jsonl), [id1]);
+  assert.deepEqual(pendingBackgroundTasks(""), []);
+});
+
+test("shouldWaitNextTurn: 実装役は Status: の行があれば待たず、確認役は背景のタスクがあれば待つ", () => {
+  const tasks = ["c1/task-1"];
+  assert.equal(shouldWaitNextTurn({ role: "implement", digest: "途中", pendingTasks: [] }), false);
+  assert.equal(shouldWaitNextTurn({ role: "review", digest: "APPROVE", pendingTasks: [] }), false);
+  assert.equal(shouldWaitNextTurn({ role: "implement", digest: "Status: DONE\n完了", pendingTasks: tasks }), false);
+  assert.equal(shouldWaitNextTurn({ role: "implement", digest: "前置き\nStatus: BLOCKED\n理由", pendingTasks: tasks }), false);
+  assert.equal(shouldWaitNextTurn({ role: "implement", digest: "途中 (Status: DONE ではない)", pendingTasks: tasks }), true);
+  assert.equal(shouldWaitNextTurn({ role: "implement", digest: "テスト待ち", pendingTasks: tasks }), true);
+  assert.equal(shouldWaitNextTurn({ role: "review", digest: "Status: DONE", pendingTasks: tasks }), true);
 });

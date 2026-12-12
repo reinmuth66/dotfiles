@@ -2,7 +2,7 @@
 import { div, image, svg, PathBuilder } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, checking, focused, home, layoutOptions, run, setAgentOrder, spaces, terminals } from "herdr";
-import { GLYPH, METRICS, PALETTE, SPACE, STATUS, TEXT_INDENT, agentIconSpec, arcSteps, contextColor, contextPercent, spaceLabel } from "./ui.js";
+import { GLYPH, METRICS, PALETTE, SPACE, STATUS, TEXT_INDENT, agentIconSpec, arcSteps, cells, contextColor, contextPercent, spaceLabel } from "./ui.js";
 import { watchJsonDir } from "./data.js";
 import {
   agentTime,
@@ -17,11 +17,15 @@ import {
   isHelpersFolded,
   nextTick,
   oldestWith,
+  peerChildLabel,
   pruneHeld,
   realAgents,
   stepAgent,
   stepGroup,
+  stemBelowIcon,
+  topAgentOrder,
   trackAgentTimes,
+  treeSegments,
   visibleAgentOrder,
 } from "./agents-logic.js";
 
@@ -33,6 +37,23 @@ const GROUP_ROW_HEIGHT = METRICS.row;
 const AGENT_ROW_HEIGHT = METRICS.row; // 1 段の行
 const AGENT_TWO_LINE_HEIGHT = 2 * METRICS.row; // 2 段の行 (1 段目 + 題)
 const SUB_ROW_HEIGHT = METRICS.row; // 補助エージェント行
+// 親のエージェントどうしの境目の余白 (Issue #212)。spaces.js の space どうしの余白と同じ値
+const GROUP_GAP = SPACE.md;
+// 補助の行の木の線の寸法 (Issue #211)。段ごとの字下げは名前の始まり (TEXT_INDENT)。親のアイコンは輪 (ring) の中央、
+// 補助の行のアイコンは親と同じ大きさ (agentIcon) で、左端を親の名前の書き出しに揃える。
+// 横の線からアイコンまでと、アイコンから名前までは同じ余白 (SUB_ICON_GAP) にして、アイコンの左右を揃える
+const SUB_ICON_GAP = SPACE.sm;
+const TREE = { padLeft: METRICS.padLeft, indent: TEXT_INDENT, icon: METRICS.ring, glyph: METRICS.agentIcon, row: SUB_ROW_HEIGHT, stroke: 1.5, gap: SUB_ICON_GAP };
+// treeSegments / stemBelowIcon の矩形を描く。height が null なら行の下端まで
+const segment = (s, t) => {
+  const el = div().absolute().left(s.left).top(s.top).w(s.width).bg(t.input);
+  return s.height == null ? el.bottom(0) : el.h(s.height);
+};
+// どのコンピューターのエージェントかの印 (mac は monitor、別のコンピューターは server。spaces の machine の見出しと同じ絵)。
+// 行の右の付け足しの列の、経過時間と状態の丸の間に置く。大きさは状態の見出しの数と同じ文字の大きさ
+const MACHINE_ICON = METRICS.smallFontSize;
+// 印の枠の幅。状態の見出しの数 (2 桁まで) も同じ幅の枠の中央に置き、印と数の中心を縦に揃える
+const MACHINE_SLOT = cells(2);
 
 const JUMP_STATUS = {
   "jump-blocked": "blocked",
@@ -59,13 +80,6 @@ function saveJson(key, value) {
   } catch {
     // 覚えられなくても表示はする
   }
-}
-
-function appIcon(program, size, t) {
-  if (!program?.icon) return null;
-  return program.tint
-    ? svg(program.icon).size(size).flex_none().text_color(t.foreground)
-    : image(program.icon).size(size).flex_none();
 }
 
 // 行の右端のマークの枠 (状態の丸、まとまりの開閉の矢印)。spaces の machine の接続の丸も同じ幅の枠に入れる
@@ -214,6 +228,23 @@ export class AgentList {
     }
     const liveAgents = realAgents(agents());
     const all = terminals();
+    // cmd-alt-<数字>: 表示の上から数えて n 番目の親のエージェント (Issue #214)。
+    // 枠が描かれていない (隠れている) ときも今の agents() から、rows() と同じ開閉で並べる
+    const select = /^select-([1-9])$/.exec(action);
+    if (select) {
+      const focusNow = focused();
+      const containers = [
+        ...new Set([
+          ...focusContainers({ agents: liveAgents, terminals: all, focus: focusNow }),
+          ...attentionContainers({ agents: liveAgents, terminals: all }),
+        ]),
+      ];
+      const collapsed = effectiveCollapsed(this.collapsed, containers, pruneHeld(this.held, containers));
+      const rows = buildGroups({ agents: liveAgents, terminals: all, subagents: {}, collapsed, times: this.times });
+      const terminal = topAgentOrder(rows)[Number(select[1]) - 1];
+      if (terminal != null) run("agent.focus", { terminal });
+      return;
+    }
     const status = JUMP_STATUS[action];
     if (status) {
       const terminal = oldestWith(liveAgents, this.times, status, all);
@@ -322,12 +353,15 @@ export class AgentList {
     const hasTitle = Boolean(r.title);
     return v_flex()
       .id(`agent-${r.address}`)
+      .relative()
       .px(METRICS.padLeft)
       .h(hasTitle ? AGENT_TWO_LINE_HEIGHT : AGENT_ROW_HEIGHT)
       .flex_none()
       .cursor_pointer()
       .when(on, (el) => el.bg(t.hover))
-      .tooltip([r.label, r.title, r.machine].filter(Boolean).join(" · "))
+      // 補助の行を出しているときは、アイコンの余白 (TREE.gap) の下から行の下端まで木の線を引く (題の 2 段目も貫く)
+      .when(members.length > 0 && !folded, (el) => el.child(segment(stemBelowIcon(METRICS.padLeft, TREE), t)))
+      .tooltip([r.label, r.title, r.machine ?? "mac"].filter(Boolean).join(" · "))
       .on_click(() => run("pane.focus", { pane: agent.pane }))
       .child(
         h_flex()
@@ -348,10 +382,7 @@ export class AgentList {
               .min_w(0)
               .items_center()
               .gap(SPACE.sm)
-              .child(div().min_w(0).truncate().text_color(on ? t.foreground : t.muted).child(r.label))
-              .when(Boolean(r.machine), (el) =>
-                el.child(div().flex_none().text_size(METRICS.smallFontSize).text_color(on ? t.muted : t.dim).child(r.machine)),
-              ),
+              .child(div().min_w(0).truncate().text_color(on ? t.foreground : t.muted).child(r.label)),
           )
           // 付け足し (補助の折りたたみ、経過時間、状態) どうしは SPACE.sm
           .child(
@@ -384,7 +415,13 @@ export class AgentList {
                     .child(chevron(!folded)),
                 ),
               )
-              .when(Boolean(duration), (el) => el.child(div().flex_none().text_size(METRICS.smallFontSize).text_color(on ? t.muted : t.dim).child(duration)))
+              // 経過時間は 3 文字 (59m、23h、9d) の幅に右寄せで入れ、桁が変わっても左の補助の数が動かないようにする
+              .child(h_flex().w(cells(3)).flex_none().justify_end().text_size(METRICS.smallFontSize).text_color(on ? t.muted : t.dim)
+                .when(Boolean(duration), (el) => el.child(duration)))
+              // どのコンピューターかの印は付け足しの情報 (ui.js の TONE)。状態の丸と対にして右端に置く
+              // (spaces の machine の見出しの記号と接続の丸と同じ並び)
+              .child(h_flex().w(MACHINE_SLOT).flex_none().justify_center()
+                .child(svg(`mods/workspace-chrome/${r.machine ? "server" : "monitor"}.svg`).size(MACHINE_ICON).flex_none().text_color(on ? t.muted : t.dim)))
               .child(statusGlyph(r.status)),
           ),
       )
@@ -396,42 +433,36 @@ export class AgentList {
       );
   }
 
-  subRow(t, parent, { terminal: k, status, lines }, shown, listed) {
-    const pic = appIcon(k.program, 14, t);
+  subRow(t, parent, { terminal: k, status, lines }, shown, listed, hasKids) {
+    // 親のエージェントと同じ大きさのアイコン (agentIcon)。アイコンの無いプログラムは何も置かない
+    const pic = agentIconSpec(k.program) ? agentIcon(k.program, null).flex_none() : null;
     const on = k.address === shown;
     return h_flex()
       .id(`helper-${parent}-${k.address}`)
+      .relative()
       .h(SUB_ROW_HEIGHT)
-      .pl(METRICS.padLeft + 20)
+      // 子のアイコンの左端は親の名前の始まり、段が深くなるごとに TEXT_INDENT ずつ右
+      .pl(METRICS.padLeft + lines.length * TEXT_INDENT)
       .pr(METRICS.padLeft)
       .flex_none()
       .items_center()
       .when(on, (el) => el.bg(t.hover))
       .cursor_pointer()
       .on_click(() => run(listed.has(k.address) ? "pane.focus" : "terminal.peek", { terminal: k.address }))
-      .children(
-        lines.map((line) =>
-          div()
-            .self_start()
-            .mt(-4)
-            .w(9)
-            .h(SUB_ROW_HEIGHT / 2 + 4)
-            .mr(SPACE.sm)
-            .flex_none()
-            .when(Boolean(line), (el) => el.border_l(1.5).border_color(t.input))
-            .when(line === "└" || line === "├", (el) => el.border_b(1.5).rounded_bl(6)),
-        ),
-      )
-      .when(Boolean(pic), (el) => el.child(div().mr(SPACE.md).child(pic)))
+      .children(treeSegments(lines, hasKids, TREE).map((s) => segment(s, t)))
+      // アイコンが無くても枠は空け、孫への線の位置を揃える。左端は親の名前の書き出し
+      .child(h_flex().w(METRICS.agentIcon).flex_none().items_center().when(Boolean(pic), (el) => el.child(pic)))
       .child(
         div()
           .flex_1()
           .min_w(0)
+          .ml(SUB_ICON_GAP)
           .truncate()
+          .text_size(METRICS.smallFontSize)
           .text_color(on ? t.foreground : t.muted)
-          .child(k.name || k.template || k.program?.name || k.address),
+          .child(peerChildLabel(k.name) || k.template || k.program?.name || k.address),
       )
-      .child(statusGlyph(status));
+      .child(statusGlyph(status).ml(SPACE.md));
   }
 
   rows(t) {
@@ -470,10 +501,12 @@ export class AgentList {
     const shown = focus?.terminal ?? focus?.agent ?? null;
     const children = [];
     let contentHeight = 0;
+    let afterAgent = false; // 直前に描いたのが親のエージェント (とその補助) の行
     this.activeAt = -1;
 
     for (const r of modelRows) {
       if (r.kind === "group") {
+        afterAgent = false;
         if (r.key === highlight) this.activeAt = children.length;
         contentHeight += GROUP_ROW_HEIGHT;
         children.push(
@@ -494,7 +527,8 @@ export class AgentList {
             })
             .child(div().font_medium().truncate().child(r.label))
             .child(div().flex_1())
-            .child(div().flex_none().text_color(r.key === highlight ? t.muted : t.dim).child(String(r.count)))
+            // 数は agent 行の machine の印と同じ幅の枠の中央に置き、縦に中心を揃える
+            .child(h_flex().w(MACHINE_SLOT).flex_none().justify_center().text_color(r.key === highlight ? t.muted : t.dim).child(String(r.count)))
             // 矢印は開いていても出し (数の位置が動かない)、状態の丸と同じ右端の枠に入れる
             .child(markSlot().text_color(t.dim).child(chevron(r.open))),
         );
@@ -503,6 +537,12 @@ export class AgentList {
       if (r.kind !== "agent" || r.depth !== 1) continue;
       const agent = byAddr.get(r.address);
       if (!agent) continue;
+      // 前の親のエージェント (補助込み) との境目に余白を空ける。見出しの直後には空けない (spaces の GROUP_GAP と同じ)
+      if (afterAgent) {
+        children.push(div().id(`agent-gap-${r.address}`).h(GROUP_GAP).flex_none());
+        contentHeight += GROUP_GAP;
+      }
+      afterAgent = true;
       const on = r.key === highlight || isFocusRow(r, focus);
       if (on) this.activeAt = children.length;
       const kids = helpers.get(r.address) ?? [];
@@ -512,10 +552,12 @@ export class AgentList {
       contentHeight += r.title ? AGENT_TWO_LINE_HEIGHT : AGENT_ROW_HEIGHT;
       children.push(this.row(t, r, agent, kids, now, folded, forced, on));
       if (!folded) {
-        for (const k of kids) {
+        for (const [j, k] of kids.entries()) {
           if (k.terminal.address === shown) this.activeAt = children.length;
           contentHeight += SUB_ROW_HEIGHT;
-          children.push(this.subRow(t, r.address, k, shown, listed));
+          // 次の行が一段深ければ、この行は孫を持つ (buildHelpers は木を上から順に平らにする)
+          const hasKids = (kids[j + 1]?.lines.length ?? 0) > k.lines.length;
+          children.push(this.subRow(t, r.address, k, shown, listed, hasKids));
         }
       }
     }

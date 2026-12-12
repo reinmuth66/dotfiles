@@ -106,6 +106,13 @@ export function moveSpace(rows, herdrOrder, dir) {
   return { id: cur.spaceId, index };
 }
 
+// space の git の情報。今の場所 (key) をまだ読んでいなければ、その space で前に出したもの (previous) を出し続ける
+// (cd や yazi の移動で場所が変わるたびに branch の行が消えないように。Issue #215)。
+// 読んだ結果が null (git の外) なら null
+export function gitFor(known, key, previous) {
+  return key in known ? known[key] : (previous ?? null);
+}
+
 export function agentsShown(agentCount) {
   return agentCount > 0;
 }

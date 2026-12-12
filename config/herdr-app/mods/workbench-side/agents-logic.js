@@ -13,9 +13,18 @@ const NOT_AGENT_APPS = new Set(["mole"]);
 
 export const realAgents = (list) => list.filter((a) => !NOT_AGENT_APPS.has(a.app));
 
-// peer (config/claude/peer) が起動する子の端末の名前 (`agy-<id>`、`claude-<id>`)。
+// peer (config/claude/peer) が起動する子の端末の名前 (peer work は `agy-<役>-<id>`、peer ask は `agy-<id>`、`claude-<id>`)。
 // 子は状態の報告を始めると agents() に入り、子のエージェントの行になる
 const PEER_CHILD_NAME = /^(?:agy|claude)-/;
+
+// 補助の行に出す peer の子の名前。`agy-<役>-<id>` (peer work) は役だけ (`implement` / `review`。agy であることはアイコンで分かる)、
+// `agy-<id>` と `claude-<id>` (peer ask) は `agy` / `claude`。ほかの名前はそのまま (Issue #211)
+export function peerChildLabel(name) {
+  const work = /^agy-(implement|review)-[0-9a-f]+$/.exec(name ?? "");
+  if (work) return work[1];
+  const ask = /^(agy|claude)-[0-9a-f]+$/.exec(name ?? "");
+  return ask ? ask[1] : name;
+}
 
 // エージェントごとのサブエージェント。そのエージェントが hc run で起動して動いている端末
 // (parent がそのエージェント。エージェント自身は除く)。Claude Code の Task のサブエージェントは
@@ -224,6 +233,34 @@ export function isFocusRow(row, focus) {
   if (row.kind === "agent" || row.kind === "sub") return focus.terminal != null && row.address === focus.terminal;
   return false;
 }
+
+// 補助の行の木の線の矩形 ({ left, top, width, height }、行の左上からの px)。Issue #211。
+// lines は buildHelpers の段ごとの記号 ("│"、"├"、"└"、"")。段 i の縦の線は、その段の親のアイコンの中心の真下を通る。
+// 親のエージェント (段 0) のアイコンは幅 icon の輪の中央、補助の行 (段 1 から) のアイコンは幅 glyph の絵で、
+// 左端を親の名前の書き出し (padLeft + i * indent) に揃える。"├" と "│" は行の高さいっぱい、"└" は上半分で、
+// "├" と "└" は横の線を子のアイコンの gap 手前まで引く。角は直角。
+// hasKids のときは、この行のアイコンの gap 下から行の下端まで、孫への縦の線を引く
+export function treeSegments(lines, hasKids, { padLeft, indent, icon, glyph, row, stroke, gap }) {
+  const half = stroke / 2;
+  const out = [];
+  lines.forEach((line, i) => {
+    if (!line) return;
+    const x = padLeft + i * indent + (i === 0 ? icon : glyph) / 2 - half;
+    out.push({ left: x, top: 0, width: stroke, height: line === "└" ? row / 2 + half : row });
+    if (line !== "│") out.push({ left: x, top: row / 2 - half, width: padLeft + (i + 1) * indent - gap - x, height: stroke });
+  });
+  if (hasKids) out.push(stemBelowIcon(padLeft + lines.length * indent, { icon: glyph, row, stroke, gap }));
+  return out;
+}
+
+// アイコン (left から幅 icon、1 段目の中央) の gap 下から行の下端までの縦の線。gap は横の線と子のアイコンの間と同じ余白。
+// 行の下端は呼ぶ側が bottom(0) で決める
+export function stemBelowIcon(left, { icon, row, stroke, gap }) {
+  return { left: left + icon / 2 - stroke / 2, top: row / 2 + icon / 2 + gap, width: stroke, height: null };
+}
+
+// 表に出る親のエージェント (depth 1) の address を上から。閉じた見出しの下のものは buildGroups が出さない
+export const topAgentOrder = (rows) => rows.filter((r) => r.kind === "agent" && r.depth === 1).map((r) => r.address);
 
 export const agentOrder = (rows) => rows.filter((r) => r.kind === "agent").map((r) => r.address);
 

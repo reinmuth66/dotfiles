@@ -6,11 +6,13 @@ const ENV = { HC_TERMINAL_ID: "t1", HOME: "/Users/u", TMPDIR: "/var/folders/x/T/
 const TASK = "/s/task.md";
 
 // git と hc の答えを差し替えた io。refsAfter を渡すと、子が動いた後の for-each-ref の答えが変わる
-function makeIo({ delegation, refsAfter = null, childExits = false, onWait = null, platform = "darwin", existing = [] } = {}) {
+function makeIo({ delegation, refsAfter = null, childExits = false, onWait = null, onGet = null, platform = "darwin", existing = [] } = {}) {
   const files = new Map([[TASK, delegation ?? "作業ディレクトリ: /w\n実装して"]]);
   const calls = [];
   let started = false;
+  let childName = null;
   let nowMs = 0;
+  let waitCount = 0;
   const ok = (stdout = "") => ({ status: 0, stdout, stderr: "", error: null });
   const io = {
     platform,
@@ -29,13 +31,23 @@ function makeIo({ delegation, refsAfter = null, childExits = false, onWait = nul
       }
       if (cmd === "hc" && sub === "run") {
         started = true;
-        return ok(JSON.stringify({ address: "t9", name: "agy-abc123", turn: 0 }));
+        childName = argv[argv.indexOf("--name") + 1];
+        return ok(JSON.stringify({ address: "t9", name: childName, turn: 0 }));
       }
       if (cmd === "hc" && sub === "wait") {
-        onWait?.();
+        waitCount += 1;
+        const custom = onWait?.({ waitCount, files, childName });
+        if (custom && typeof custom === "object") return ok(JSON.stringify(custom));
         if (childExits) return ok(JSON.stringify({ ended: true, reason: "exit", exit_code: 1 }));
-        files.set("/Users/u/.config/herdr-app/data/peer/agy-abc123/result.json", JSON.stringify({ status: "ok", text: "Status: DONE" }));
+        files.set(`/Users/u/.config/herdr-app/data/peer/${childName}/result.json`, JSON.stringify({ status: "ok", text: "Status: DONE" }));
         return ok(JSON.stringify({ ended: true, reason: "status", status: "done", turn: 1 }));
+      }
+      if (cmd === "hc" && sub === "get") {
+        const custom = onGet?.({ waitCount, files, childName });
+        if (custom && typeof custom === "object") {
+          return "status" in custom && "stdout" in custom ? custom : ok(JSON.stringify(custom));
+        }
+        return ok(JSON.stringify({ address: "t9", name: childName, turn: waitCount }));
       }
       return ok("{}");
     },
@@ -133,6 +145,16 @@ test("runWork: Linux の実装役は報告ファイルの行があっても作�
   assert.ok(!io.files.has("/w/r.md"));
 });
 
+test("runWork: 子の名前に役が入る (herdr の枠が役を出す)", async () => {
+  const implement = makeIo();
+  await runWork([TASK], ENV, implement);
+  const name = (argv) => argv[argv.indexOf("--name") + 1];
+  assert.equal(name(hcRun(implement)), "agy-implement-abc123");
+  const review = makeIo({ delegation: "役: review\nx" });
+  await runWork([TASK], ENV, review);
+  assert.equal(name(hcRun(review)), "agy-review-abc123");
+});
+
 test("runWork: ok なら子を hc kill し、DIGEST と META を返す", async () => {
   const io = makeIo();
   const out = await runWork([TASK], ENV, io);
@@ -187,4 +209,131 @@ test("interruptChild: 子がいれば hc interrupt を送り、いなければ�
   assert.equal(io.calls.length, 0);
   interruptChild(io, { terminal: "t9" });
   assert.deepEqual(io.calls[0].argv, ["hc", "interrupt", "t9"]);
+});
+
+test("runWork: 背景のタスクが残っていれば子を閉じずに次の turn を待ち、完了後に 1 回だけ hc kill する", async () => {
+  const transcript = "/logs/c1.jsonl";
+  const pendingLine = JSON.stringify({ type: "GENERIC", content: "Tool is running as a background task with task id: c1/task-1\n" });
+  const finishedLine = JSON.stringify({ type: "SYSTEM_MESSAGE", content: 'Task id "c1/task-1" finished with result\n' });
+  let sawTurn1Retry = false;
+  const io = makeIo({
+    onGet: () => ({ turn: 1 }),
+    onWait({ waitCount, files, childName }) {
+      const resPath = `/Users/u/.config/herdr-app/data/peer/${childName}/result.json`;
+      if (waitCount === 1) {
+        files.set(transcript, pendingLine);
+        files.set(resPath, JSON.stringify({ status: "ok", text: "テストの完了を待っています。", conversationId: "c1", transcriptPath: transcript }));
+        return { ended: true, reason: "status", status: "done", turn: 1 };
+      }
+      if (waitCount === 2) {
+        // 2 回目の waitChild は initialTurn=1 なので turn: 1 は retry になる (turn 1 より後を待つ)
+        sawTurn1Retry = true;
+        return { ended: true, reason: "status", status: "done", turn: 1 };
+      }
+      files.set(transcript, `${pendingLine}\n${finishedLine}`);
+      files.set(resPath, JSON.stringify({ status: "ok", text: "Status: DONE\n完了した", conversationId: "c1", transcriptPath: transcript }));
+      return { ended: true, reason: "status", status: "done", turn: 2 };
+    },
+  });
+  const out = await runWork([TASK], ENV, io);
+  assert.equal(sawTurn1Retry, true);
+  assert.match(out, /^===DIGEST===\nStatus: DONE\n完了した/);
+  assert.equal(io.calls.filter((c) => c.argv[0] === "hc" && c.argv[1] === "kill").length, 1);
+  assert.equal(io.calls.filter((c) => c.argv[0] === "hc" && c.argv[1] === "wait").length, 3);
+  assert.equal(io.files.has("/Users/u/.config/herdr-app/data/peer/agy-implement-abc123/pending"), false);
+});
+
+test("runWork: transcript に背景のタスクが無ければ 1 回で返る", async () => {
+  const transcript = "/logs/c2.jsonl";
+  const io = makeIo({
+    onWait({ files, childName }) {
+      files.set(transcript, JSON.stringify({ content: "普通の出力" }));
+      files.set(
+        `/Users/u/.config/herdr-app/data/peer/${childName}/result.json`,
+        JSON.stringify({ status: "ok", text: "Status: DONE", conversationId: "c2", transcriptPath: transcript }),
+      );
+      return { ended: true, reason: "status", status: "done", turn: 1 };
+    },
+  });
+  const out = await runWork([TASK], ENV, io);
+  assert.match(out, /^===DIGEST===\nStatus: DONE/);
+  assert.equal(io.calls.filter((c) => c.argv[0] === "hc" && c.argv[1] === "wait").length, 1);
+  assert.equal(io.calls.filter((c) => c.argv[0] === "hc" && c.argv[1] === "kill").length, 1);
+  assert.equal(io.files.has("/Users/u/.config/herdr-app/data/peer/agy-implement-abc123/pending"), false);
+});
+
+test("runWork: 背景のタスクが残り、1 回目が ended: false の途中結果でも hc get の turn より後を待つ", async () => {
+  const transcript = "/logs/c3.jsonl";
+  const pendingLine = JSON.stringify({ type: "GENERIC", content: "Tool is running as a background task with task id: c3/task-1\n" });
+  const finishedLine = JSON.stringify({ type: "SYSTEM_MESSAGE", content: 'Task id "c3/task-1" finished with result\n' });
+  let sawTurn1Retry = false;
+  const io = makeIo({
+    onGet: () => ({ turn: 1 }),
+    onWait({ waitCount, files, childName }) {
+      const resPath = `/Users/u/.config/herdr-app/data/peer/${childName}/result.json`;
+      if (waitCount === 1) {
+        files.set(transcript, pendingLine);
+        files.set(resPath, JSON.stringify({ status: "ok", text: "待機中", conversationId: "c3", transcriptPath: transcript }));
+        return { ended: false, reason: "timeout", status: "working", turn: 0 };
+      }
+      if (waitCount === 2) {
+        sawTurn1Retry = true;
+        return { ended: true, reason: "status", status: "done", turn: 1 };
+      }
+      files.set(transcript, `${pendingLine}\n${finishedLine}`);
+      files.set(resPath, JSON.stringify({ status: "ok", text: "Status: DONE\n終わった", conversationId: "c3", transcriptPath: transcript }));
+      return { ended: true, reason: "status", status: "done", turn: 2 };
+    },
+  });
+  const out = await runWork([TASK], ENV, io);
+  assert.equal(sawTurn1Retry, true);
+  assert.match(out, /^===DIGEST===\nStatus: DONE\n終わった/);
+  assert.equal(io.calls.filter((c) => c.argv[0] === "hc" && c.argv[1] === "get").length, 1);
+  assert.equal(io.calls.filter((c) => c.argv[0] === "hc" && c.argv[1] === "wait").length, 3);
+  assert.equal(io.calls.filter((c) => c.argv[0] === "hc" && c.argv[1] === "kill").length, 1);
+  assert.equal(io.files.has("/Users/u/.config/herdr-app/data/peer/agy-implement-abc123/pending"), false);
+});
+
+test("runWork: hc get が失敗するか turn が数でなければ 1 回目の結果を返し pending が残らない", async () => {
+  const transcript = "/logs/c4.jsonl";
+  const pendingLine = JSON.stringify({ type: "GENERIC", content: "Tool is running as a background task with task id: c4/task-1\n" });
+  for (const badGet of [{ status: 1, stdout: "", stderr: "fail", error: null }, { status: "done" }]) {
+    const io = makeIo({
+      onGet: () => badGet,
+      onWait({ files, childName }) {
+        files.set(transcript, pendingLine);
+        files.set(
+          `/Users/u/.config/herdr-app/data/peer/${childName}/result.json`,
+          JSON.stringify({ status: "ok", text: "1回目の結果", conversationId: "c4", transcriptPath: transcript }),
+        );
+        return { ended: true, reason: "status", status: "done", turn: 1 };
+      },
+    });
+    const out = await runWork([TASK], ENV, io);
+    assert.match(out, /^===DIGEST===\n1回目の結果/);
+    assert.equal(io.calls.filter((c) => c.argv[0] === "hc" && c.argv[1] === "wait").length, 1);
+    assert.equal(io.calls.filter((c) => c.argv[0] === "hc" && c.argv[1] === "kill").length, 1);
+    assert.equal(io.files.has("/Users/u/.config/herdr-app/data/peer/agy-implement-abc123/pending"), false);
+  }
+});
+
+test("runWork: 背景のタスクが残っていても、1 回目の digest に Status: DONE があれば 1 回で返り、hc get を呼ばず、pending が残らない", async () => {
+  const transcript = "/logs/c5.jsonl";
+  const pendingLine = JSON.stringify({ type: "GENERIC", content: "Tool is running as a background task with task id: c5/task-1\n" });
+  const io = makeIo({
+    onWait({ files, childName }) {
+      files.set(transcript, pendingLine);
+      files.set(
+        `/Users/u/.config/herdr-app/data/peer/${childName}/result.json`,
+        JSON.stringify({ status: "ok", text: "Status: DONE\nサーバーは起動したまま", conversationId: "c5", transcriptPath: transcript }),
+      );
+      return { ended: true, reason: "status", status: "done", turn: 1 };
+    },
+  });
+  const out = await runWork([TASK], ENV, io);
+  assert.match(out, /^===DIGEST===\nStatus: DONE\nサーバーは起動したまま/);
+  assert.equal(io.calls.filter((c) => c.argv[0] === "hc" && c.argv[1] === "wait").length, 1);
+  assert.equal(io.calls.filter((c) => c.argv[0] === "hc" && c.argv[1] === "get").length, 0);
+  assert.equal(io.calls.filter((c) => c.argv[0] === "hc" && c.argv[1] === "kill").length, 1);
+  assert.equal(io.files.has("/Users/u/.config/herdr-app/data/peer/agy-implement-abc123/pending"), false);
 });

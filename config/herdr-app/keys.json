@@ -62,7 +62,16 @@
     "cmd-shift-6": "space.select:6",
     "cmd-shift-7": "space.select:7",
     "cmd-shift-8": "space.select:8",
-    "cmd-shift-9": "space.select:9"
+    "cmd-shift-9": "space.select:9",
+    "cmd-alt-1": "workbench-side.agents-select-1",
+    "cmd-alt-2": "workbench-side.agents-select-2",
+    "cmd-alt-3": "workbench-side.agents-select-3",
+    "cmd-alt-4": "workbench-side.agents-select-4",
+    "cmd-alt-5": "workbench-side.agents-select-5",
+    "cmd-alt-6": "workbench-side.agents-select-6",
+    "cmd-alt-7": "workbench-side.agents-select-7",
+    "cmd-alt-8": "workbench-side.agents-select-8",
+    "cmd-alt-9": "workbench-side.agents-select-9"
   },
   "terminal": {
     "cmd-f": "terminal.search",
