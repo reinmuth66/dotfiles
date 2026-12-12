@@ -18,6 +18,7 @@ import {
   nextTick,
   oldestWith,
   pruneHeld,
+  realAgents,
   stepAgent,
   stepGroup,
   trackAgentTimes,
@@ -211,7 +212,7 @@ export class AgentList {
       this.tasks.drain(cx);
       return;
     }
-    const liveAgents = agents();
+    const liveAgents = realAgents(agents());
     const all = terminals();
     const status = JUMP_STATUS[action];
     if (status) {
@@ -436,7 +437,7 @@ export class AgentList {
   rows(t) {
     const now = Date.now();
     const all = terminals();
-    const list = agents();
+    const list = realAgents(agents());
     const spaceList = spaces();
     this.updateTimes(list, spaceList, now);
     this.schedule(list, now);

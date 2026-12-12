@@ -9,6 +9,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { agents, spaces, machines, panes, home, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
 import { agentsShown, buildSpaceRows, moveSpace, stepSpace } from "./spaces-logic.js";
 import { METRICS, SPACE, TEXT_INDENT, spaceLabel } from "./ui.js";
+import { realAgents } from "./agents-logic.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).
@@ -349,7 +350,7 @@ export class SpaceList {
   // エージェントがいないときは、エージェントの枠を隠す。
   // 隠した mod は描かれず自分では戻せないので、いつも出ているこの枠が受け持つ
   syncAgentsBlock() {
-    const shown = agentsShown(agents().length);
+    const shown = agentsShown(realAgents(agents()).length);
     if (checking() || shown === this.agentsShown) return;
     this.agentsShown = shown;
     run(shown ? "layout.show" : "layout.hide", { id: "agents" });

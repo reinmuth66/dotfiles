@@ -7,6 +7,12 @@ export function contextFor(address, sessions) {
   return sessions[address] ?? null;
 }
 
+// エージェントではないのに OSC 7501 で状態を報告するプログラムの app (mole はメニューと掃除の状態を送る。
+// Issue #193)。agents() はこれらも含むので、一覧、移動、枠の表示の判断の前に除く
+const NOT_AGENT_APPS = new Set(["mole"]);
+
+export const realAgents = (list) => list.filter((a) => !NOT_AGENT_APPS.has(a.app));
+
 // peer (config/claude/peer) が起動する子の端末の名前 (`agy-<id>`、`claude-<id>`)。
 // 子は状態の報告を始めると agents() に入り、子のエージェントの行になる
 const PEER_CHILD_NAME = /^(?:agy|claude)-/;

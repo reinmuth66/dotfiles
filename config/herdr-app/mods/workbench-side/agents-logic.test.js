@@ -23,6 +23,7 @@ import {
   pruneHeld,
   highlightKey,
   fitHeight,
+  realAgents,
 } from "./agents-logic.js";
 
 const ag = (address, status = "idle", extra = {}) => ({
@@ -429,4 +430,13 @@ test("fitHeight: 行の数 × 1 行の高さを、下限と上限の間に収め
   assert.equal(fitHeight(3, { row: 24, min: 24, max: 480 }), 72);
   assert.equal(fitHeight(0, { row: 24, min: 24, max: 480 }), 24);
   assert.equal(fitHeight(40, { row: 24, min: 24, max: 480 }), 480);
+});
+
+test("realAgents: 状態を報告するだけの mole はエージェントにしない (Issue #193)", () => {
+  const list = [
+    { address: "t1", app: "claude-code" },
+    { address: "t2", app: "mole" },
+    { address: "t3", app: null },
+  ];
+  assert.deepEqual(realAgents(list).map((a) => a.address), ["t1", "t3"]);
 });
