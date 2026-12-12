@@ -458,6 +458,7 @@ export class AgentList {
           .min_w(0)
           .ml(SUB_ICON_GAP)
           .truncate()
+          .text_size(METRICS.smallFontSize)
           .text_color(on ? t.foreground : t.muted)
           .child(peerChildLabel(k.name) || k.template || k.program?.name || k.address),
       )
