@@ -6,6 +6,7 @@ module.exports = defineConfig({
     useEmoji: false,
     useAI: true,
     aiNumber: 1,
+    aiModel: "openai/gpt-oss-120b",
     scopes: [
       "nix",
       "modules",
