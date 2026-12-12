@@ -96,6 +96,8 @@ test("outsideWrites: transcript の書き込みのうち作業ディレクトリ
   ].join("\n");
   assert.deepEqual(outsideWrites(t, "/r"), ["/tmp/outside.txt", "/r-evil/b"]);
   assert.deepEqual(outsideWrites("", "/r"), []);
+  // 確認役の報告ファイルは外にあっても出さない (ほかの外の書き込みは出す)
+  assert.deepEqual(outsideWrites(t, "/r", "/tmp/outside.txt"), ["/r-evil/b"]);
 });
 test("buildPrompt: 規則を最後に足し、commit の禁止と Status の行を含む (Review Focus 2)", () => {
   const p = buildPrompt("やること");

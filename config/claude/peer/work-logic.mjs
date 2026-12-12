@@ -229,7 +229,8 @@ const unwrap = (v) => {
   return v;
 };
 
-export function outsideWrites(transcriptJsonl, workDir) {
+// 確認役の報告ファイル (reportFile) は書いてよいので除く (treeChanged と同じ)
+export function outsideWrites(transcriptJsonl, workDir, reportFile = null) {
   const out = [];
   for (const line of transcriptJsonl.split("\n")) {
     let row;
@@ -248,7 +249,7 @@ export function outsideWrites(transcriptJsonl, workDir) {
         const v = unwrap(raw);
         if (v === null || v === "") continue;
         const abs = resolvePath(workDir, v);
-        if (!isAllowedDir(abs, workDir, []) && !out.includes(v)) out.push(v);
+        if (!isAllowedDir(abs, workDir, []) && abs !== reportFile && !out.includes(v)) out.push(v);
       }
     }
   }

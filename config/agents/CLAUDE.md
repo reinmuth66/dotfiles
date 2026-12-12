@@ -10,7 +10,7 @@
 - superpowers のタスクごとの確認役 (spec、code quality) も `peer work` で頼み、委任の文に `役: review` の行を足す。モデルの行は、通常のタスクが `モデル: gemini-4-hydrogen-medium`、設計の判断が要るタスクが `モデル: gemini-4-neon-medium`。詳しい報告が長くなりそうなときは `報告ファイル: <絶対パス>` の行も足し、digest は verdict と場所だけにさせる。最終 review は `/code-review medium` のままで、agy に任せない
 - 確認役の META の `tree_changed:` が `-` でないときは、確認役が作業ツリーを変えている。結果を使わずに利用者に聞く。`status: bad-role` は `役:` の行の誤りなので、行を直して頼み直す
 - `peer work` が `Status: DONE` を返したら、頼んだ側が `git status`、`git diff`、`git diff --cached` を見て、完了条件のテストを自分で走らせ、計画書の commit を行ってから review package を作る
-- META の `refs_changed:` か `outside_writes:` が `-` でないときは、commit せずに利用者に聞く。`outside_writes:` はファイルのツールの書き込みだけで、シェルの書き込みは出ない (シェルの外への書き込みは sandbox が止める)
+- META の `refs_changed:` か `outside_writes:` が `-` でないときは、commit せずに利用者に聞く。`outside_writes:` はファイルのツールの書き込みだけで (確認役の報告ファイルは出ない)、シェルの書き込みは出ない (シェルの外への書き込みは sandbox が止める)
 - `status: outside`、`status: bad-model`、`status: bad-role` は委任の文の誤りなので、行を直して `peer work` で頼み直す
 - モデルは、基本は Gemini を使う。設計の判断が要るタスクの実装役は `モデル: gemini-4-neon-medium`、それ以外は `モデル` の行を省く (`gemini-4-hydrogen-medium` になる)。確認役は上の行のとおり
 - `status: quota` のときは、そのセッションの残りの実装役と確認役を、agy の Claude に切り替えて頼み直す。通常のタスクは `モデル: claude-sonnet-5-5-medium`、設計の判断が要るタスクは `モデル: claude-opus-5-5-medium`

@@ -184,7 +184,11 @@ export async function runWork(argv, env, io, state = { terminal: null }) {
       r.outsideWrites =
         text === null
           ? ["transcript を読めなかった"]
-          : outsideWrites(text.length > READ_LIMIT ? text.slice(-READ_LIMIT) : text, workDir);
+          : outsideWrites(
+              text.length > READ_LIMIT ? text.slice(-READ_LIMIT) : text,
+              workDir,
+              role === "review" ? reportFile : null,
+            );
     }
     return formatReturn(r, home);
   } catch (err) {
