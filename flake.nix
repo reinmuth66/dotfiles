@@ -47,7 +47,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     zettelist = {
-      url = "github:reinmuth66/zettelist/v0.1.0";
+      url = "github:reinmuth66/zettelist/v0.2.0";
       # schema と版だけを使う。zl は pkgs/zettelist が Release から取る
       flake = false;
     };

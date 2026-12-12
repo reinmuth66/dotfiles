@@ -17,7 +17,7 @@ stdenvNoCC.mkDerivation {
   # update-zettelist.yaml が、タグと一緒にこの hash を書き換える
   src = fetchurl {
     url = "https://github.com/reinmuth66/zettelist/releases/download/v${zettelistVersion}/zettelist-macos-arm64.tar.gz";
-    hash = "sha256-IHbXpOEfQnudxT2dbLoNuRsrAOxtsgpXZGyW3KQw7cQ=";
+    hash = "sha256-Fz4L1prqzt51BQKVCtX82h6xfoiCPvitvg9RncSF2ZM=";
   };
 
   sourceRoot = ".";
