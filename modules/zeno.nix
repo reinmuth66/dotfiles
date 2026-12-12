@@ -31,8 +31,12 @@ let
   # wrapper so the real `deno` process ends up reparented to launchd instead.
   # Deno 2.x requires the script path before `--`; args after `--` are
   # passed through to the script, not treated as the script itself.
+  # jsr:@db/sqlite otherwise downloads a prebuilt libsqlite3 from GitHub,
+  # which segfaults when loaded into the Nix-built deno on Linux. Point it
+  # at the nixpkgs sqlite instead.
   zenoServerWrapper = pkgs.writeScript "zeno-server-wrapper" ''
     #!/usr/bin/env zsh
+    export DENO_SQLITE_PATH=${pkgs.sqlite.out}/lib/libsqlite3${pkgs.stdenv.hostPlatform.extensions.sharedLibrary}
     (
       exec ${pkgs.deno}/bin/deno run --node-modules-dir=auto --no-check \
         --allow-env --allow-read --allow-run --allow-write --allow-ffi --allow-net \
