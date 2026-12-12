@@ -4,6 +4,7 @@ import { v_flex, ScrollHandle } from "gpui-base";
 import { checking, nextCommand, props, run, spaces } from "herdr";
 import { AgentList } from "./agents.js";
 import { fitHeight } from "./agents-logic.js";
+import { GitStatus } from "./git.js";
 import { routeCommand } from "./command-logic.js";
 import { SidebarMenu } from "./menus.js";
 import { SpaceList } from "./spaces.js";
@@ -27,6 +28,8 @@ export default class WorkbenchSide extends View {
     } else if (this.part === "agents") {
       this.agents = new AgentList(cx, persist);
       this.agentScroll = ScrollHandle.new();
+    } else if (this.part === "git") {
+      this.git = new GitStatus(cx);
     }
     if (checking()) return;
     cx.spawn(async (cx) => {
@@ -42,6 +45,7 @@ export default class WorkbenchSide extends View {
 
   close() {
     this.agents?.close();
+    this.git?.close();
   }
 
   handleCommand(action, cx) {
@@ -57,6 +61,16 @@ export default class WorkbenchSide extends View {
   spaceList(t) {
     const allSpaces = spaces();
     const spaceRows = this.spaces.rows(t, allSpaces);
+    // 枠の高さを表に出ている行の下端に合わせる。spaces が増減した分は、weight の tabs が吸収する
+    const px = fitHeight(this.spaces.contentHeight, {
+      row: 1,
+      min: METRICS.row,
+      max: 20 * METRICS.row,
+    });
+    if (!checking() && px !== this.lastSpacesHeight) {
+      this.lastSpacesHeight = px;
+      run("layout.resize", { id: "spaces", px });
+    }
     const active = allSpaces.find(s => s.active)?.id;
     if (active !== this.revealed || this.spaces.activeAt !== this.revealedAt) {
       this.revealed = active;
@@ -108,6 +122,7 @@ export default class WorkbenchSide extends View {
     switch (this.part) {
       case "tabs": return this.tabs ? this.tabs.render(t, cx) : div().size_full();
       case "agents": return this.agents ? this.agentList(t) : div().size_full();
+      case "git": return this.git ? this.git.render(t) : div().size_full();
       default: return this.spaces ? this.spaceList(t) : div().size_full();
     }
   }

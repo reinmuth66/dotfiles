@@ -3,13 +3,12 @@
 // それ以外は記号とフォルダ (paneLabel)。中身の組み立ては logic.js、記号と色と寸法は ui.js にある。
 import { View, div, image, svg, PathBuilder } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { checking, home, nextCommand, panes, props, run, settings, shared } from "herdr";
+import { checking, home, nextCommand, panes, props, run, shared } from "herdr";
 import { GLYPH, GLYPH_INK, METRICS, PALETTE, TONE, agentIconSpec, cells, arcSteps, glyphSizeOf, isRemoteAddress } from "./ui.js";
 import { WAKE_COMMAND, repoRootNow, taskStarter, watchJsonDir } from "./data.js";
 import { RESIZE_KEY, headerFor, isAgentPane, isResizeTarget } from "./logic.js";
 
 const FONT = "Moralerspace Neon HW";
-const DEFAULT_TEXT = 13;
 // 記号の中心の位置を space の行と同じにする (輪の箱は space の記号の枠より広いので、その差の半分だけ左に寄せる)。
 // 整数 px に丸めて、輪の描画がサブピクセルにずれてガタつかないようにする
 const PAD_LEFT = Math.round(METRICS.padLeft - (METRICS.ring - cells(METRICS.slotCells)) / 2);
@@ -144,7 +143,6 @@ export default class Pane extends View {
       repoRoot: remote || isAgentPane(p) ? null : this.rootOf(p.cwd),
       home: home(),
     });
-    const textSize = Number(settings()?.font_size) || DEFAULT_TEXT;
     const el = h_flex()
       .id(`pane-head-${pane}`)
       .size_full()
@@ -155,7 +153,8 @@ export default class Pane extends View {
       .border_b(1)
       .border_color(PALETTE.surface2)
       .font_family(FONT)
-      .text_size(textSize)
+      // 帯の spaces の見出し (This computer) と同じ大きさ
+      .text_size(METRICS.smallFontSize)
       .text_color(PALETTE.text)
       .on_click(() => run("pane.focus", { pane }));
     // resize-mode が動かしている pane は、地を暖色 (peach) にし、文字を濃い色 (crust) にする。

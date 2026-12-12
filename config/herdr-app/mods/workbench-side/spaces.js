@@ -70,6 +70,8 @@ const lettersOn = () => layoutOptions().space_marks === "letter";
 // 24 四方のうち線を含めて幅 19.5 を描くので、space のアイコンはその見た目の幅に揃える
 const MACHINE_ICON = 13;
 const SPACE_MARK = (MACHINE_ICON * 19.5) / 24;
+// 2 段の行 (space の名前 + branch、login の案内) の高さ
+const TWO_LINE_HEIGHT = 2 * METRICS.row;
 // The color a space shows: the swatches in its menu use the same one.
 export const markFill = (t, color) => lettersOn() && STRONG[color ?? DEFAULT_COLOR] || colorFill(t, color);
 const luminance = hex => {
@@ -466,8 +468,8 @@ export class SpaceList {
     return v_flex()
       .id(`space-${row.spaceId}`)
       .px(METRICS.padLeft)
-      .py(row.git ? 5 : 0)
-      .when(!row.git, (el) => el.h(METRICS.row))
+      // 高さは行の種類で決める (枠の高さを中身に合わせる計算に使う。grouped の contentHeight)
+      .h(row.git ? TWO_LINE_HEIGHT : METRICS.row)
       .flex_none()
       .justify_center()
       .gap(2)
@@ -528,7 +530,7 @@ export class SpaceList {
           .on_click((_e, cx) => { cx.stop_propagation(); this.reconnect(machine, cx); })
           .child(repair?.busy ? "Connecting…" : "Connect"))))
       .child(div().size(METRICS.statusSize).rounded(METRICS.statusSize / 2).flex_none().bg(connected ? t.ansi2 : t.dim));
-    const guidance = login ? [v_flex().px(METRICS.padLeft).pb(6).gap(3).flex_none()
+    const guidance = login ? [v_flex().px(METRICS.padLeft).h(TWO_LINE_HEIGHT).justify_center().gap(3).flex_none()
       .child(div().text_size(METRICS.smallFontSize).text_color(t.blocked).child("needs a login: run"))
       .child(h_flex().gap(5).items_center()
         .child(div().flex_1().min_w(0).truncate().tooltip(login).text_size(METRICS.smallFontSize).text_color(t.muted).child(login))
@@ -545,6 +547,7 @@ export class SpaceList {
     // Where the active space's row lands among the children this returns: the list scrolls by its direct
     // children, and machine headers, login notes and loading rows count too.
     this.activeAt = -1;
+    this.contentHeight = METRICS.row;
     const loading = (m) => {
       const layout = ms.find((k) => k.name === m)?.layout;
       return layout === "loading" || (!layout && this.machines.some((k) => k.name === m && k.state === "connected"))
@@ -554,6 +557,7 @@ export class SpaceList {
     if (!modelRows.length && loading(null)) return [loadingRow(null)];
 
     const children = [];
+    let height = 0;
     let skipMachine = false;
     for (let i = 0; i < modelRows.length; i++) {
       const r = modelRows[i];
@@ -561,21 +565,29 @@ export class SpaceList {
         const { head, rebuilt, guidance } = this.machineHeader(r.machine, r.connected, t);
         skipMachine = rebuilt;
         children.push(head);
+        height += METRICS.row;
         if (rebuilt) continue;
         children.push(...guidance);
+        height += guidance.length * TWO_LINE_HEIGHT;
         const next = modelRows[i + 1];
         const hasSpaces = next && next.kind !== "machine";
-        if (!hasSpaces && loading(r.machine)) children.push(loadingRow(r.machine));
+        if (!hasSpaces && loading(r.machine)) {
+          children.push(loadingRow(r.machine));
+          height += METRICS.row;
+        }
       } else if (skipMachine) {
         continue;
       } else if (r.kind === "space") {
         if (r.active) this.activeAt = children.length;
         children.push(this.spaceRow(r, t, markFill(t, colors[r.spaceId])));
+        height += r.git ? TWO_LINE_HEIGHT : METRICS.row;
       } else if (r.kind === "worktree") {
         if (r.active) this.activeAt = children.length;
         children.push(this.worktreeRow(r, t));
+        height += METRICS.row;
       }
     }
+    this.contentHeight = height;
     return children;
   }
 

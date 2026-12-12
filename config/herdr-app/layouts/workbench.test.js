@@ -15,7 +15,7 @@ function walk(node, out = []) {
 const nodes = walk(layout);
 const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
 
-// 窓を動かす場所は帯の一番下 (usage) だけ。帯の全体に付けると、同梱の spaces の並べ替えの
+// 窓を動かす場所は帯の一番上 (usage) だけ。帯の全体に付けると、同梱の spaces の並べ替えの
 // ドラッグや、一覧のダブルクリックが窓の移動と最大化になる
 test("window_drag は usage のブロックだけ", () => {
   assert.deepEqual(
@@ -47,15 +47,24 @@ test("resize-mode が動かすブロックの id がある", () => {
   }
 });
 
-// 一覧の高さと下限は 1 行の倍数 (行が途中で切れない)。resize-mode の ROW は ui.js の METRICS.row と同じ値
-test("agents の px と下限は 1 行の倍数、spaces と tabs は weight 1", () => {
+// 一覧の高さと下限は 1 行の倍数 (行が途中で切れない)。resize-mode の ROW は ui.js の METRICS.row と同じ値。
+// 残りの高さを取るのは tabs だけ。spaces と agents は workbench-side が中身の行に合わせて伸び縮みさせ、
+// その分は tabs が吸収する
+test("spaces と agents の px と下限は 1 行の倍数、tabs だけが weight 1", () => {
   assert.equal(ROW, METRICS.row);
-  assert.equal(byId.spaces.size.weight, 1);
+  assert.equal(byId.spaces.size.px % ROW, 0);
+  assert.ok(byId.spaces.size.px >= byId.spaces.min);
   assert.equal(byId.spaces.min % ROW, 0);
   assert.equal(byId.tabs.size.weight, 1);
   assert.equal(byId.tabs.min % ROW, 0);
   assert.equal(byId.agents.size.px % ROW, 0);
   assert.equal(byId.agents.min % ROW, 0);
+});
+
+// git の枠は 1 行だけを出す
+test("git の枠は 1 行の高さ", () => {
+  assert.equal(byId.git.size.px, ROW);
+  assert.equal(byId.git.min, ROW);
 });
 
 // pane の上端に乗せると出る並べ替えのつまみを出さない (Issue #192)
@@ -67,16 +76,22 @@ test("枠の見出しは pane-header", () => {
   assert.equal(byId["agent-area"].content.pane.header.content.mod, "pane-header");
 });
 
+// 枠の見出しの高さは、帯の spaces の見出し (This computer) の行と同じ
+test("pane-header の高さは 1 行の高さ", () => {
+  assert.equal(byId["agent-area"].content.pane.header.height, METRICS.row);
+});
+
 // mod の名前は herdr の同梱の mod (agents、spaces、files、tabs など) と被らないようにする。
 // 被ると herdr は同梱の方を残し、自分の mod を <名前>-edited に退かす
-test("帯の中は workbench-side (spaces、tabs、agents) と、一番下の usage の 4 つの枠", () => {
+test("帯の中は一番上の usage と、workbench-side (spaces、tabs、agents、git) の 5 つの枠", () => {
   assert.deepEqual(
     byId.sidebar.children.map((c) => [c.id, c.content?.mod, c.content?.props?.part ?? null]),
     [
+      ["usage", "usage", null],
       ["spaces", "workbench-side", "spaces"],
       ["tabs", "workbench-side", "tabs"],
       ["agents", "workbench-side", "agents"],
-      ["usage", "usage", null],
+      ["git", "workbench-side", "git"],
     ],
   );
 });
