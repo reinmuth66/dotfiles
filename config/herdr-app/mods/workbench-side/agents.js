@@ -79,13 +79,6 @@ function saveJson(key, value) {
   }
 }
 
-function appIcon(program, size, t) {
-  if (!program?.icon) return null;
-  return program.tint
-    ? svg(program.icon).size(size).flex_none().text_color(t.foreground)
-    : image(program.icon).size(size).flex_none();
-}
-
 // 行の右端のマークの枠 (状態の丸、まとまりの開閉の矢印)。spaces の machine の接続の丸も同じ幅の枠に入れる
 const markSlot = () => div().flex_none().w(METRICS.markSlot).flex().items_center().justify_center();
 
@@ -438,7 +431,8 @@ export class AgentList {
   }
 
   subRow(t, parent, { terminal: k, status, lines }, shown, listed, hasKids) {
-    const pic = appIcon(k.program, 14, t);
+    // 親のエージェントと同じ大きさのアイコン (agentIcon)。アイコンの無いプログラムは何も置かない
+    const pic = agentIconSpec(k.program) ? agentIcon(k.program, null).flex_none() : null;
     const on = k.address === shown;
     return h_flex()
       .id(`helper-${parent}-${k.address}`)
