@@ -81,6 +81,17 @@
   # pkgs.claude-code を nix-claude-code の公式ネイティブバイナリ版に差し替える
   nixpkgs.overlays = [ inputs.nix-claude-code.overlays.default ];
 
+  # Nix 2.35 は、起動したことのある .app (com.apple.macl 付き) を消すときに chmod で失敗し、
+  # nix.gc が途中で止まる (NixOS/nix#6765)。2.36.0 で直った。nixVersions.stable が
+  # 2.36 以上になったら、この固定と下の assertion を消す
+  nix.package = pkgs.nixVersions.nix_2_36;
+  assertions = [
+    {
+      assertion = !(pkgs.lib.versionAtLeast pkgs.nixVersions.stable.version "2.36");
+      message = "nixVersions.stable が ${pkgs.nixVersions.stable.version} になった。modules/darwin.nix の nix.package の固定と、この assertion を消す";
+    }
+  ];
+
   nix.settings.experimental-features = [
     "nix-command"
     "flakes"
