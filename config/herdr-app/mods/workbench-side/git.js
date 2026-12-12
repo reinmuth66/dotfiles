@@ -1,10 +1,11 @@
 // 帯の一番下の git の枠。focus のある端末のフォルダの repo について、conflict、staged、modified、
 // untracked、ahead/behind の数を 1 行で出す (branch の名前は spaces の行が出すので出さない)。
+// 変更が無ければ緑のチェック、repo の外では薄い色の × の付いた branch の記号を出す。
 // focus のフォルダが変われば次の見回り (WATCH_MS) で、そうでなくても POLL_MS ごとに読み直す
 import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { checking, exec, focused, spaces } from "herdr";
-import { parseStatus, statusCells } from "./git-logic.js";
+import { MARKS, parseStatus, statusCells } from "./git-logic.js";
 import { METRICS } from "./ui.js";
 
 const WATCH_MS = 500;
@@ -81,8 +82,8 @@ export class GitStatus {
       .gap(8)
       .items_center()
       .text_size(METRICS.smallFontSize);
-    if (!this.state) return row.text_color(t.dim).child("no repo");
-    if (cells.length === 0) return row.text_color(t.dim).child("clean");
+    if (!this.state) return row.text_color(t.dim).child(MARKS.noRepo);
+    if (cells.length === 0) return row.text_color(t.ansi2).child(MARKS.clean);
     return row.children(cells.map((c) => div().flex_none().text_color(color[c.kind]).child(c.text)));
   }
 }

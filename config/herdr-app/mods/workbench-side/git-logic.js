@@ -32,6 +32,8 @@ export const MARKS = {
   untracked: "\u{f0209}", // 󰈉
   ahead: "↑",
   behind: "↓",
+  clean: "\u{f012c}", // 󰄬 (md-check) 変更が無い
+  noRepo: "\u{f14cc}", // 󱓌 (md-source_branch_remove) repo の外
 };
 const ICONS = new Set(["staged", "modified", "untracked"]);
 
