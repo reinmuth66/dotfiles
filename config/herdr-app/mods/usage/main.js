@@ -35,7 +35,7 @@ function ringLayer(view, outer) {
     const path = arcPath(from, to, outer, RING_STROKE);
     if (path) layers.push(window.paint_path(path, color).absolute().top(0).left(0).size_full());
   };
-  add(0, 1, PALETTE.surface0);
+  add(0, 1, PALETTE.surface1);
   if (view) {
     const used = view.used / 100;
     if (view.elapsed != null) {

@@ -28,7 +28,7 @@ export const STATUS = {
   blocked: { glyph: "\u{f0028}", color: "peach", label: "Waiting" },
   done: { glyph: "\u{f05e0}", color: "green", label: "Done" },
   working: { glyph: "\u{f07c3}", color: "blue", label: "Working" },
-  idle: { glyph: "\u{f0376}", color: "overlay0", label: "Idle" },
+  idle: { glyph: "\u{f0376}", color: "overlay1", label: "Idle" },
 };
 export const STATUS_ORDER = ["blocked", "done", "working", "idle"];
 
@@ -78,11 +78,11 @@ export const PALETTE = {
 };
 
 // 文字の濃さ。名前 (space、タブ、pane、エージェント、worktree の branch) は name、付け足しの情報 (effort、時間、数、
-// space の branch と ↑↓、machine) は extra、記号は overlay0。focus している pane とそれを含むタブと space、
+// space の branch と ↑↓、machine) は extra、記号は overlay1。focus している pane とそれを含むタブと space、
 // 選んでいる行は on、ほかは off。例外は意味で色が決まるもの (状態、使用率、閉じた補助エージェントの数の状態の色) だけ
 export const TONE = {
   on: { name: PALETTE.text, extra: PALETTE.subtext0 },
-  off: { name: PALETTE.subtext0, extra: PALETTE.overlay0 },
+  off: { name: PALETTE.subtext0, extra: PALETTE.overlay1 },
 };
 export const tone = (on) => (on ? TONE.on : TONE.off);
 // 色を保ったまま透かして暗くする (#rrggbb → #rrggbbaa)。off のときの意味で色が決まる文字

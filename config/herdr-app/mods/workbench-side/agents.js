@@ -291,7 +291,7 @@ export class AgentList {
   agentSlot(address, program, highlight) {
     const session = contextFor(address, this.sessions);
     const pct = contextPercent(session?.context);
-    const track = highlight ? PALETTE.surface2 : PALETTE.surface0;
+    const track = highlight ? PALETTE.surface2 : PALETTE.surface1;
     return div()
       .relative()
       .flex_none()
