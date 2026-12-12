@@ -498,9 +498,9 @@ test("treeSegments: 縦の線は親のアイコンの中心の真下、├ と �
   assert.deepEqual(treeSegments(["└"], false, small).at(-1), { left: 17, top: 11, width: 15, height: 2 });
 });
 
-test("treeSegments / stemBelowIcon: 孫を持つ行は、自分のアイコンの下から行の下端まで引く", () => {
+test("treeSegments / stemBelowIcon: 孫を持つ行は、自分のアイコンの gap 下から行の下端まで引く", () => {
   const dim = { padLeft: 10, indent: 24, icon: 16, glyph: 16, row: 24, stroke: 2, gap: 8 };
-  assert.deepEqual(treeSegments(["├"], true, dim).at(-1), { left: 41, top: 20, width: 2, height: null });
-  assert.deepEqual(treeSegments(["├"], true, { ...dim, glyph: 9 }).at(-1), { left: 37.5, top: 16.5, width: 2, height: null });
-  assert.deepEqual(stemBelowIcon(10, dim), { left: 17, top: 20, width: 2, height: null });
+  assert.deepEqual(treeSegments(["├"], true, dim).at(-1), { left: 41, top: 28, width: 2, height: null });
+  assert.deepEqual(treeSegments(["├"], true, { ...dim, glyph: 9 }).at(-1), { left: 37.5, top: 24.5, width: 2, height: null });
+  assert.deepEqual(stemBelowIcon(10, dim), { left: 17, top: 28, width: 2, height: null });
 });

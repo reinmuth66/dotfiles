@@ -359,7 +359,7 @@ export class AgentList {
       .flex_none()
       .cursor_pointer()
       .when(on, (el) => el.bg(t.hover))
-      // 補助の行を出しているときは、アイコンの下から行の下端まで木の線を引く (題の 2 段目も貫く)
+      // 補助の行を出しているときは、アイコンの余白 (TREE.gap) の下から行の下端まで木の線を引く (題の 2 段目も貫く)
       .when(members.length > 0 && !folded, (el) => el.child(segment(stemBelowIcon(METRICS.padLeft, TREE), t)))
       .tooltip([r.label, r.title, r.machine ?? "mac"].filter(Boolean).join(" · "))
       .on_click(() => run("pane.focus", { pane: agent.pane }))

@@ -239,7 +239,7 @@ export function isFocusRow(row, focus) {
 // 親のエージェント (段 0) のアイコンは幅 icon の輪の中央、補助の行 (段 1 から) のアイコンは幅 glyph の絵で、
 // 左端を親の名前の書き出し (padLeft + i * indent) に揃える。"├" と "│" は行の高さいっぱい、"└" は上半分で、
 // "├" と "└" は横の線を子のアイコンの gap 手前まで引く。角は直角。
-// hasKids のときは、この行のアイコンの下から行の下端まで、孫への縦の線を引く
+// hasKids のときは、この行のアイコンの gap 下から行の下端まで、孫への縦の線を引く
 export function treeSegments(lines, hasKids, { padLeft, indent, icon, glyph, row, stroke, gap }) {
   const half = stroke / 2;
   const out = [];
@@ -249,13 +249,14 @@ export function treeSegments(lines, hasKids, { padLeft, indent, icon, glyph, row
     out.push({ left: x, top: 0, width: stroke, height: line === "└" ? row / 2 + half : row });
     if (line !== "│") out.push({ left: x, top: row / 2 - half, width: padLeft + (i + 1) * indent - gap - x, height: stroke });
   });
-  if (hasKids) out.push(stemBelowIcon(padLeft + lines.length * indent, { icon: glyph, row, stroke }));
+  if (hasKids) out.push(stemBelowIcon(padLeft + lines.length * indent, { icon: glyph, row, stroke, gap }));
   return out;
 }
 
-// アイコン (left から幅 icon、1 段目の中央) の下から行の下端までの縦の線。行の下端は呼ぶ側が bottom(0) で決める
-export function stemBelowIcon(left, { icon, row, stroke }) {
-  return { left: left + icon / 2 - stroke / 2, top: row / 2 + icon / 2, width: stroke, height: null };
+// アイコン (left から幅 icon、1 段目の中央) の gap 下から行の下端までの縦の線。gap は横の線と子のアイコンの間と同じ余白。
+// 行の下端は呼ぶ側が bottom(0) で決める
+export function stemBelowIcon(left, { icon, row, stroke, gap }) {
+  return { left: left + icon / 2 - stroke / 2, top: row / 2 + icon / 2 + gap, width: stroke, height: null };
 }
 
 // 表に出る親のエージェント (depth 1) の address を上から。閉じた見出しの下のものは buildGroups が出さない
