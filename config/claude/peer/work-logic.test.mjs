@@ -331,6 +331,20 @@ test("sandboxPrefix: パスは -D の 1 引数のまま渡し、プロファイ�
   assert.match(review[2], /literal \(param "REPORT"\)/);
 });
 
+test("sandboxPrefix: Linux は peer-sandbox に書ける場所を --rw で 1 つずつ渡す", () => {
+  const base = { platform: "linux", tmpDir: "/tmp/x", home: "/home/u", dataDir: "/home/u/.config/herdr-app/data" };
+  const impl = sandboxPrefix({ ...base, role: "implement", workDir: "/w/日本 語", reportFile: null });
+  assert.equal(impl[0], "peer-sandbox");
+  assert.equal(impl.at(-1), "--");
+  const rw = impl.slice(1, -1).filter((_, i) => i % 2 === 1);
+  assert.ok(impl.slice(1, -1).every((a, i) => i % 2 === 1 || a === "--rw"));
+  assert.deepEqual(rw, ["/w/日本 語", "/tmp/x", "/tmp", "/dev", "/home/u/.gemini", "/home/u/.config/herdr-app/data", "/home/u/.cache"]);
+  const review = sandboxPrefix({ ...base, role: "review", workDir: "/w", reportFile: "/w/r.md" });
+  assert.ok(review.includes("/w/r.md"));
+  assert.ok(!review.includes("/w"));
+  assert.ok(!sandboxPrefix({ ...base, role: "review", workDir: "/w", reportFile: null }).includes("/w"));
+});
+
 test("agyWorkArgs と dataDirFrom", () => {
   assert.deepEqual(agyWorkArgs("/w"), ["--dangerously-skip-permissions", "--settings", '{"trustedWorkspaces":["/w"]}']);
   assert.equal(dataDirFrom({ HOME: "/Users/u" }), "/Users/u/.config/herdr-app/data");

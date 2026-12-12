@@ -25,6 +25,7 @@ const BLOCKED_GRACE_MS = 10_000;
 const BLOCKED_POLL_MS = 1_000;
 
 export const defaultIo = {
+  platform: process.platform,
   run(argv, opts) {
     const res = spawnSync(argv[0], argv.slice(1), {
       encoding: "utf8",

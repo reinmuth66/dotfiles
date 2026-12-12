@@ -116,8 +116,25 @@ export function sandboxProfile(role, hasReport) {
   return `(version 1)\n(allow default)\n(deny file-write*)\n(allow file-write*\n  ${allowed.join("\n  ")})\n`;
 }
 
-// 子の argv の頭に付ける sandbox-exec。パスは全部実パスで渡す
-export function sandboxPrefix({ role, workDir, reportFile, tmpDir, home, dataDir }) {
+// Linux の子の包み。peer-sandbox (modules/claude.nix) が環境変数を全部渡して landrun (Landlock) を呼び、
+// 読み取りと実行は全部を許し、書き込みだけを次の場所に絞る (sandboxProfile と同じ場所)。
+// Landlock は無いパスを許せないので、確認役の報告ファイルは work.mjs が起動前に作る
+function landrunPrefix({ role, workDir, reportFile, tmpDir, home, dataDir }) {
+  const writable = [
+    ...(role === "review" ? (reportFile !== null ? [reportFile] : []) : [workDir]),
+    tmpDir,
+    "/tmp",
+    "/dev",
+    `${home}/.gemini`,
+    dataDir,
+    `${home}/.cache`,
+  ];
+  return ["peer-sandbox", ...writable.flatMap((p) => ["--rw", p]), "--"];
+}
+
+// 子の argv の頭に付ける包み。macOS は sandbox-exec、Linux は peer-sandbox。パスは全部実パスで渡す
+export function sandboxPrefix({ platform, role, workDir, reportFile, tmpDir, home, dataDir }) {
+  if (platform === "linux") return landrunPrefix({ role, workDir, reportFile, tmpDir, home, dataDir });
   const hasReport = role === "review" && reportFile !== null;
   return [
     "sandbox-exec",

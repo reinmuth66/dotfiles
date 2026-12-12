@@ -6,13 +6,14 @@ const ENV = { HC_TERMINAL_ID: "t1", HOME: "/Users/u", TMPDIR: "/var/folders/x/T/
 const TASK = "/s/task.md";
 
 // git と hc の答えを差し替えた io。refsAfter を渡すと、子が動いた後の for-each-ref の答えが変わる
-function makeIo({ delegation, refsAfter = null, childExits = false, onWait = null } = {}) {
+function makeIo({ delegation, refsAfter = null, childExits = false, onWait = null, platform = "darwin", existing = [] } = {}) {
   const files = new Map([[TASK, delegation ?? "作業ディレクトリ: /w\n実装して"]]);
   const calls = [];
   let started = false;
   let nowMs = 0;
   const ok = (stdout = "") => ({ status: 0, stdout, stderr: "", error: null });
   const io = {
+    platform,
     files,
     calls,
     run(argv, opts) {
@@ -50,7 +51,7 @@ function makeIo({ delegation, refsAfter = null, childExits = false, onWait = nul
     cwd: () => "/w",
     homedir: () => "/Users/u",
     realpath: (p) => (p.startsWith("/var/") ? `/private${p.replace(/\/+$/, "")}` : p.replace(/\/+$/, "")),
-    exists: () => true,
+    exists: (p) => platform !== "linux" || p === "/w" || existing.includes(p) || files.has(p),
   };
   return io;
 }
@@ -100,6 +101,23 @@ test("runWork: 確認役は REPORT に作業ディレクトリから解決した
   assert.ok(child.includes("PEER_ROLE=review"));
   assert.ok(child.includes("PEER_REPORT=/w/out/r.md"));
   assert.doesNotMatch(child[2], /param "WORK"/);
+});
+
+test("runWork: Linux では peer-sandbox で囲み、確認役の報告ファイルを先に作る", async () => {
+  const io = makeIo({ platform: "linux", delegation: "役: review\n報告ファイル: out/r.md\nx" });
+  await runWork([TASK], { ...ENV, HOME: "/home/u", TMPDIR: "/tmp" }, io);
+  const child = childPart(hcRun(io));
+  assert.equal(child[0], "peer-sandbox");
+  assert.equal(child[child.indexOf("/w/out/r.md") - 1], "--rw");
+  assert.ok(!child.includes("/w"));
+  assert.equal(io.files.get("/w/out/r.md"), "");
+});
+
+test("runWork: Linux でも既にある報告ファイルは上書きしない", async () => {
+  const io = makeIo({ platform: "linux", delegation: "役: review\n報告ファイル: r.md\nx" });
+  io.files.set("/w/r.md", "前の報告");
+  await runWork([TASK], { ...ENV, HOME: "/home/u", TMPDIR: "/tmp" }, io);
+  assert.equal(io.files.get("/w/r.md"), "前の報告");
 });
 
 test("runWork: ok なら子を hc kill し、DIGEST と META を返す", async () => {

@@ -109,6 +109,16 @@ in
     (pkgs.writeShellScriptBin "peer" ''
       exec ${pkgs.nodejs}/bin/node "$HOME/.claude/peer/peer.mjs" "$@"
     '')
+  ]
+  # Linux で peer work の子を囲む (macOS の sandbox-exec の代わり。config/claude/peer/work-logic.mjs)。
+  # bwrap は Ubuntu 24.04 の AppArmor の制限でユーザー名前空間を作れないので、権限の要らない Landlock を使う。
+  # landrun は環境変数を消すので、全部を --env で渡す。書き込める場所は "$@" の --rw で受け取る
+  ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+    (pkgs.writeShellScriptBin "peer-sandbox" ''
+      envArgs=()
+      while IFS= read -r name; do envArgs+=(--env "$name"); done < <(compgen -e)
+      exec ${lib.getExe pkgs.landrun} --rox / --unrestricted-network --ignore-missing "''${envArgs[@]}" "$@"
+    '')
   ];
 
   # dotfiles の実体を直接指すので、編集すれば switch しなくても反映される

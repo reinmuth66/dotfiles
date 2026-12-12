@@ -1,5 +1,5 @@
 // `peer work <依頼ファイル>`: agy に実装か確認を任せる。親 (Claude Code) は Bash の背景実行で呼ぶ。
-// 委任の行を確かめ、前後の git を写し、sandbox-exec の中の子の agy に渡して待ち、DIGEST/META の文を返す。
+// 委任の行を確かめ、前後の git を写し、sandbox (macOS は sandbox-exec、Linux は landrun) の中の子の agy に渡して待ち、DIGEST/META の文を返す。
 // 判断の部分は ./work-logic.mjs、子の起動と待ちは ./child.mjs (peer ask と共有)。
 import { fileURLToPath } from "node:url";
 import { forwardEnv, refuseDepth, taskPrompt } from "./logic.mjs";
@@ -123,6 +123,8 @@ export async function runWork(argv, env, io, state = { terminal: null }) {
     const taskPath = `${taskDir}/work-${io.randomId()}.md`;
     io.mkdir(taskDir);
     io.writeFile(taskPath, buildPrompt(delegation, role));
+    // Landlock は無いファイルを書き込み先として許せないので、報告ファイルを先に作る
+    if (io.platform === "linux" && reportFile !== null && !io.exists(reportFile)) io.writeFile(reportFile, "");
 
     const started = startChild(io, {
       parent,
@@ -138,6 +140,7 @@ export async function runWork(argv, env, io, state = { terminal: null }) {
         ...(role === "review" ? { PEER_ROLE: "review", ...(reportFile ? { PEER_REPORT: reportFile } : {}) } : {}),
       },
       prefix: sandboxPrefix({
+        platform: io.platform,
         role,
         workDir,
         reportFile,

@@ -65,7 +65,8 @@ GitHub Actions のアクションは commit SHA で固定し、タグをコメ�
   - `settings.json` は activation で jq マージする。Claude Code が書き込むキーは残り、`hooks` だけは Nix の内容で置き換える
   - `CLAUDE.md`、`statusline.sh`、テーマは `mkOutOfStoreSymlink` なので、編集は switch なしで反映される
 - peer (`config/claude/peer/`): agy への委任 (`peer work`) と相談 (`peer ask`)
-  - `peer work` の子は `sandbox-exec` の中で承認なしに動く。git の書き込みは `guard.mjs`、`git-hooks/`、前後の HEAD・refs・index の比較で防ぐ。sandbox-exec の動きは Nix のビルドの中では試せない
+  - `peer work` の子は sandbox (macOS は `sandbox-exec`、Linux は `claude.nix` の `peer-sandbox` が呼ぶ landrun) の中で承認なしに動く。git の書き込みは `guard.mjs`、`git-hooks/`、前後の HEAD・refs・index の比較で防ぐ。sandbox の動きは Nix のビルドの中では試せない
+  - Linux で bwrap を使わないのは、Ubuntu 24.04 の AppArmor の制限でユーザー名前空間を作れないから。landrun (Landlock) は権限が要らない。Landlock は無いパスを許せないので、確認役の報告ファイルは起動前に空で作る
   - agy は hook の答えが無いと deny するので、`guard.mjs` は何も無いとき `{ decision: "allow" }` を返す
   - 利用者が開く agy と `peer ask` の子は、Auto mode の terminal sandbox を必ず使う (切れない)。`modules/agy.nix` の `permissions.allow` の `read_file(...)` で `/nix` などを読ませる。nix daemon の socket は許せないので、`nix shell` などは一度失敗してから sandbox の外で走り直す
 - `herdr-app.nix` (`config/herdr-app/`)
