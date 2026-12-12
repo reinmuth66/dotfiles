@@ -7,7 +7,7 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, spaces, machines, panes, home, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
-import { agentsShown, buildSpaceRows, moveSpace, stepSpace } from "./spaces-logic.js";
+import { agentsShown, buildSpaceRows, gitFor, moveSpace, stepSpace } from "./spaces-logic.js";
 import { METRICS, SPACE, TEXT_INDENT, spaceLabel } from "./ui.js";
 import { realAgents } from "./agents-logic.js";
 
@@ -73,6 +73,8 @@ const MACHINE_ICON = 13;
 const SPACE_MARK = (MACHINE_ICON * 19.5) / 24;
 // 2 段の行 (space の名前 + branch、login の案内) の高さ。1 段ずつ METRICS.row の高さで重ねる (agents の題の行と同じ)
 const TWO_LINE_HEIGHT = 2 * METRICS.row;
+// space どうしの境目の余白 (Issue #212)。agents.js の親のエージェントどうしの余白も同じ値
+const GROUP_GAP = SPACE.md;
 // machine どうしの区切り線の行の高さ (線の上下に xs の余白)
 const MACHINE_SEP_HEIGHT = 2 * SPACE.xs + 1;
 // The color a space shows: the swatches in its menu use the same one.
@@ -111,6 +113,7 @@ export class SpaceList {
     this.busy = {}; // pane -> an agent working or a program in front of its shell
     this.ready = {}; // machine -> its layout was readable at the last look
     this.at = {}; // space -> its location key at the last look
+    this.lastGit = {}; // space -> the git it showed last (kept while its new place is being read)
     this.watching = new Map(); // local repos' pending folder watches
     // Spaces made while this runs wait (at most a moment) for their git, so a
     // worktree appears under its repo instead of jumping there.
@@ -407,12 +410,16 @@ export class SpaceList {
   ordered(sp, ms) {
     const { locations } = spaceLocations(sp, panes());
     const now = Date.now();
+    const lastGit = {};
     const list = sp.map((w, i) => {
       const key = locations[i].key;
       if (!this.shown.has(w.id) && (key in this.git || now - (this.born[w.id] ??= now) > 1500))
         this.shown.add(w.id);
-      return { w, i, g: this.git[key] ?? null };
+      const g = gitFor(this.git, key, this.lastGit[w.id]);
+      lastGit[w.id] = g;
+      return { w, i, g };
     });
+    this.lastGit = lastGit;
     const mains = new Set(list.filter((r) => r.g && !r.g.linked).map((r) => r.g.repo));
     const nested = (r) => r.g?.linked && mains.has(r.g.repo);
     const worktrees = new Map();
@@ -593,6 +600,12 @@ export class SpaceList {
       } else if (skipMachine) {
         continue;
       } else if (r.kind === "space") {
+        // 前の space (worktree 込み) との境目に余白を空ける。machine の見出しの直後には空けない
+        const prev = modelRows[i - 1];
+        if (prev && (prev.kind === "space" || prev.kind === "worktree")) {
+          children.push(div().id(`space-gap-${r.spaceId}`).h(GROUP_GAP).flex_none());
+          height += GROUP_GAP;
+        }
         if (r.active) this.activeAt = children.length;
         children.push(this.spaceRow(r, t, markFill(t, colors[r.spaceId])));
         height += r.git ? TWO_LINE_HEIGHT : METRICS.row;
@@ -601,6 +614,11 @@ export class SpaceList {
         children.push(this.worktreeRow(r, t));
         height += METRICS.row;
       }
+    }
+    // 最後の space の下にも、space どうしの半分の余白を空ける
+    if (children.length) {
+      children.push(div().id("space-gap-end").h(GROUP_GAP / 2).flex_none());
+      height += GROUP_GAP / 2;
     }
     this.contentHeight = height;
     return children;

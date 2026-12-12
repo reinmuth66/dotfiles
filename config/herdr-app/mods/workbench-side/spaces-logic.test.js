@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentsShown, buildSpaceRows, moveSpace, stepSpace } from "./spaces-logic.js";
+import { agentsShown, buildSpaceRows, gitFor, moveSpace, stepSpace } from "./spaces-logic.js";
 
 const a = { id: "a", name: "dotfiles", machine: null, active: false, g: { name: "dotfiles", branch: "main", ahead: 0, behind: 0, repo: "r1", linked: false }, tree: false };
 const aw = { id: "aw", name: "fix-herdr", machine: null, active: false, g: { name: "dotfiles", branch: "fix/herdr", ahead: 2, behind: 0, repo: "r1", linked: true }, tree: true };
@@ -64,4 +64,13 @@ test("moveSpace: 元の space は worktree ごと隣のまとまりを越える�
 test("agentsShown", () => {
   assert.equal(agentsShown(0), false);
   assert.equal(agentsShown(2), true);
+});
+
+test("gitFor: 今の場所を読むまでは前の git を出し、読んだら (git の外の null も) その結果を出す", () => {
+  const prev = { name: "dotfiles", branch: "main", ahead: 0, behind: 0 };
+  const next = { name: "dotfiles", branch: "main", ahead: 1, behind: 0 };
+  assert.equal(gitFor({}, "k2", prev), prev);
+  assert.equal(gitFor({}, "k2", undefined), null);
+  assert.equal(gitFor({ k2: next }, "k2", prev), next);
+  assert.equal(gitFor({ k2: null }, "k2", prev), null);
 });

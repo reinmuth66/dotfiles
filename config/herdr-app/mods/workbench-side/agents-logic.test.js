@@ -24,6 +24,7 @@ import {
   highlightKey,
   fitHeight,
   realAgents,
+  peerChildLabel,
 } from "./agents-logic.js";
 
 const ag = (address, status = "idle", extra = {}) => ({
@@ -221,6 +222,24 @@ test("collectSubagents: 報告前の peer の子は出さない", () => {
     ],
   );
   assert.deepEqual(out.t1.map((s) => s.id), ["t6", "t8"]);
+});
+
+test("peerChildLabel: peer work の子は agy · 役、peer ask の子は相手の名前、ほかはそのまま", () => {
+  assert.equal(peerChildLabel("agy-implement-abc123"), "agy · implement");
+  assert.equal(peerChildLabel("agy-review-0b2e4d"), "agy · review");
+  assert.equal(peerChildLabel("agy-abc123"), "agy");
+  assert.equal(peerChildLabel("claude-0b2e4d"), "claude");
+  assert.equal(peerChildLabel("helper"), "helper");
+  assert.equal(peerChildLabel("agy-notes"), "agy-notes");
+  assert.equal(peerChildLabel(undefined), undefined);
+});
+
+test("collectSubagents: 役の入った peer work の子も、報告前は出さない", () => {
+  const out = collectSubagents(
+    [{ address: "t1" }],
+    [{ address: "t5", parent: "t1", state: "live", name: "agy-review-abc123" }],
+  );
+  assert.deepEqual(out, {});
 });
 
 test("stepAgent / stepGroup: 空なら null", () => {

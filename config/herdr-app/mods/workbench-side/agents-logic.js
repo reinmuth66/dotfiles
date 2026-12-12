@@ -13,9 +13,18 @@ const NOT_AGENT_APPS = new Set(["mole"]);
 
 export const realAgents = (list) => list.filter((a) => !NOT_AGENT_APPS.has(a.app));
 
-// peer (config/claude/peer) が起動する子の端末の名前 (`agy-<id>`、`claude-<id>`)。
+// peer (config/claude/peer) が起動する子の端末の名前 (peer work は `agy-<役>-<id>`、peer ask は `agy-<id>`、`claude-<id>`)。
 // 子は状態の報告を始めると agents() に入り、子のエージェントの行になる
 const PEER_CHILD_NAME = /^(?:agy|claude)-/;
+
+// 補助の行に出す peer の子の名前。`agy-<役>-<id>` (peer work) は `agy · implement` / `agy · review`、
+// `agy-<id>` と `claude-<id>` (peer ask) は `agy` / `claude`。ほかの名前はそのまま (Issue #211)
+export function peerChildLabel(name) {
+  const work = /^agy-(implement|review)-[0-9a-f]+$/.exec(name ?? "");
+  if (work) return `agy · ${work[1]}`;
+  const ask = /^(agy|claude)-[0-9a-f]+$/.exec(name ?? "");
+  return ask ? ask[1] : name;
+}
 
 // エージェントごとのサブエージェント。そのエージェントが hc run で起動して動いている端末
 // (parent がそのエージェント。エージェント自身は除く)。Claude Code の Task のサブエージェントは

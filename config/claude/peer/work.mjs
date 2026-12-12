@@ -133,7 +133,8 @@ export async function runWork(argv, env, io, state = { terminal: null }) {
       parent,
       home,
       target: "agy",
-      name: `agy-${io.randomId()}`,
+      // 役を名前に入れる。herdr のエージェントの枠が `agy · implement` のように出す (workbench-side の peerChildLabel)
+      name: `agy-${role}-${io.randomId()}`,
       model: chosen.model,
       cwd: workDir,
       prompt: taskPrompt(taskPath),

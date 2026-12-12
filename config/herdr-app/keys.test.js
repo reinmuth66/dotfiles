@@ -39,6 +39,11 @@ const shiftDigits = Object.fromEntries(
   Array.from({ length: 9 }, (_, i) => [`cmd-shift-${i + 1}`, `space.select:${i + 1}`]),
 );
 
+// cmd-alt-<数字> は agents の上から n 番目の親のエージェント (Issue #214)
+const altDigits = Object.fromEntries(
+  Array.from({ length: 9 }, (_, i) => [`cmd-alt-${i + 1}`, `workbench-side.agents-select-${i + 1}`]),
+);
+
 const macOSReserved = [
   "cmd-ctrl-f",
   "cmd-ctrl-q",
@@ -78,8 +83,14 @@ test("cmd-shift-1 から cmd-shift-9 で space を選ぶ", () => {
   }
 });
 
-test("global は決めた表と cmd-1〜9、cmd-shift-1〜9 だけ", () => {
-  assert.deepEqual(global, { ...expected, ...digits, ...shiftDigits });
+test("cmd-alt-1 から cmd-alt-9 で agents の親のエージェントを選ぶ", () => {
+  for (let i = 1; i <= 9; i++) {
+    assert.equal(global[`cmd-alt-${i}`], `workbench-side.agents-select-${i}`, `cmd-alt-${i}`);
+  }
+});
+
+test("global は決めた表と cmd-1〜9、cmd-shift-1〜9、cmd-alt-1〜9 だけ", () => {
+  assert.deepEqual(global, { ...expected, ...digits, ...shiftDigits, ...altDigits });
 });
 
 test("global のキーは cmd を含むか F キー", () => {

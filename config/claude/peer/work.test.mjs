@@ -10,6 +10,7 @@ function makeIo({ delegation, refsAfter = null, childExits = false, onWait = nul
   const files = new Map([[TASK, delegation ?? "作業ディレクトリ: /w\n実装して"]]);
   const calls = [];
   let started = false;
+  let childName = null;
   let nowMs = 0;
   const ok = (stdout = "") => ({ status: 0, stdout, stderr: "", error: null });
   const io = {
@@ -29,12 +30,13 @@ function makeIo({ delegation, refsAfter = null, childExits = false, onWait = nul
       }
       if (cmd === "hc" && sub === "run") {
         started = true;
-        return ok(JSON.stringify({ address: "t9", name: "agy-abc123", turn: 0 }));
+        childName = argv[argv.indexOf("--name") + 1];
+        return ok(JSON.stringify({ address: "t9", name: childName, turn: 0 }));
       }
       if (cmd === "hc" && sub === "wait") {
         onWait?.();
         if (childExits) return ok(JSON.stringify({ ended: true, reason: "exit", exit_code: 1 }));
-        files.set("/Users/u/.config/herdr-app/data/peer/agy-abc123/result.json", JSON.stringify({ status: "ok", text: "Status: DONE" }));
+        files.set(`/Users/u/.config/herdr-app/data/peer/${childName}/result.json`, JSON.stringify({ status: "ok", text: "Status: DONE" }));
         return ok(JSON.stringify({ ended: true, reason: "status", status: "done", turn: 1 }));
       }
       return ok("{}");
@@ -131,6 +133,16 @@ test("runWork: Linux の実装役は報告ファイルの行があっても作�
   const io = makeIo({ platform: "linux", delegation: "報告ファイル: r.md\nx" });
   await runWork([TASK], { ...ENV, HOME: "/home/u", TMPDIR: "/tmp" }, io);
   assert.ok(!io.files.has("/w/r.md"));
+});
+
+test("runWork: 子の名前に役が入る (herdr の枠が agy · 役 と出す)", async () => {
+  const implement = makeIo();
+  await runWork([TASK], ENV, implement);
+  const name = (argv) => argv[argv.indexOf("--name") + 1];
+  assert.equal(name(hcRun(implement)), "agy-implement-abc123");
+  const review = makeIo({ delegation: "役: review\nx" });
+  await runWork([TASK], ENV, review);
+  assert.equal(name(hcRun(review)), "agy-review-abc123");
 });
 
 test("runWork: ok なら子を hc kill し、DIGEST と META を返す", async () => {

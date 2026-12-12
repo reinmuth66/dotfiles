@@ -17,6 +17,7 @@ import {
   isHelpersFolded,
   nextTick,
   oldestWith,
+  peerChildLabel,
   pruneHeld,
   realAgents,
   stepAgent,
@@ -33,6 +34,10 @@ const GROUP_ROW_HEIGHT = METRICS.row;
 const AGENT_ROW_HEIGHT = METRICS.row; // 1 段の行
 const AGENT_TWO_LINE_HEIGHT = 2 * METRICS.row; // 2 段の行 (1 段目 + 題)
 const SUB_ROW_HEIGHT = METRICS.row; // 補助エージェント行
+// 親のエージェントどうしの境目の余白 (Issue #212)。spaces.js の space どうしの余白と同じ値
+const GROUP_GAP = SPACE.md;
+// どのコンピューターのエージェントかの記号 (mac は monitor、別のコンピューターは server。spaces の machine の見出しと同じ絵)
+const MACHINE_ICON = 12;
 
 const JUMP_STATUS = {
   "jump-blocked": "blocked",
@@ -137,6 +142,7 @@ export class AgentList {
     this.tick = null;
     this.tickAt = null;
     this.activeAt = -1;
+    this.topOrder = []; // 描いている親のエージェントの address (上から。cmd-alt-<数字> の飛び先)
     this.contentHeight = 0;
     this.jobs = [];
     this.tasks = {
@@ -214,6 +220,13 @@ export class AgentList {
     }
     const liveAgents = realAgents(agents());
     const all = terminals();
+    // cmd-alt-<数字>: 表示の上から数えて n 番目の親のエージェント (Issue #214)
+    const select = /^select-([1-9])$/.exec(action);
+    if (select) {
+      const terminal = this.topOrder?.[Number(select[1]) - 1];
+      if (terminal != null) run("agent.focus", { terminal });
+      return;
+    }
     const status = JUMP_STATUS[action];
     if (status) {
       const terminal = oldestWith(liveAgents, this.times, status, all);
@@ -327,7 +340,7 @@ export class AgentList {
       .flex_none()
       .cursor_pointer()
       .when(on, (el) => el.bg(t.hover))
-      .tooltip([r.label, r.title, r.machine].filter(Boolean).join(" · "))
+      .tooltip([r.label, r.title, r.machine ?? "mac"].filter(Boolean).join(" · "))
       .on_click(() => run("pane.focus", { pane: agent.pane }))
       .child(
         h_flex()
@@ -348,10 +361,8 @@ export class AgentList {
               .min_w(0)
               .items_center()
               .gap(SPACE.sm)
-              .child(div().min_w(0).truncate().text_color(on ? t.foreground : t.muted).child(r.label))
-              .when(Boolean(r.machine), (el) =>
-                el.child(div().flex_none().text_size(METRICS.smallFontSize).text_color(on ? t.muted : t.dim).child(r.machine)),
-              ),
+              .child(svg(`mods/workspace-chrome/${r.machine ? "server" : "monitor"}.svg`).size(MACHINE_ICON).flex_none().text_color(on ? t.muted : t.dim))
+              .child(div().min_w(0).truncate().text_color(on ? t.foreground : t.muted).child(r.label)),
           )
           // 付け足し (補助の折りたたみ、経過時間、状態) どうしは SPACE.sm
           .child(
@@ -429,7 +440,7 @@ export class AgentList {
           .min_w(0)
           .truncate()
           .text_color(on ? t.foreground : t.muted)
-          .child(k.name || k.template || k.program?.name || k.address),
+          .child(peerChildLabel(k.name) || k.template || k.program?.name || k.address),
       )
       .child(statusGlyph(status));
   }
@@ -470,10 +481,13 @@ export class AgentList {
     const shown = focus?.terminal ?? focus?.agent ?? null;
     const children = [];
     let contentHeight = 0;
+    let afterAgent = false; // 直前に描いたのが親のエージェント (とその補助) の行
     this.activeAt = -1;
+    this.topOrder = [];
 
     for (const r of modelRows) {
       if (r.kind === "group") {
+        afterAgent = false;
         if (r.key === highlight) this.activeAt = children.length;
         contentHeight += GROUP_ROW_HEIGHT;
         children.push(
@@ -503,6 +517,13 @@ export class AgentList {
       if (r.kind !== "agent" || r.depth !== 1) continue;
       const agent = byAddr.get(r.address);
       if (!agent) continue;
+      // 前の親のエージェント (補助込み) との境目に余白を空ける。見出しの直後には空けない (spaces の GROUP_GAP と同じ)
+      if (afterAgent) {
+        children.push(div().id(`agent-gap-${r.address}`).h(GROUP_GAP).flex_none());
+        contentHeight += GROUP_GAP;
+      }
+      afterAgent = true;
+      this.topOrder.push(r.address);
       const on = r.key === highlight || isFocusRow(r, focus);
       if (on) this.activeAt = children.length;
       const kids = helpers.get(r.address) ?? [];
