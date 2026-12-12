@@ -235,20 +235,21 @@ export function isFocusRow(row, focus) {
 }
 
 // 補助の行の木の線の矩形 ({ left, top, width, height }、行の左上からの px)。Issue #211。
-// lines は buildHelpers の段ごとの記号 ("│"、"├"、"└"、"")。段 i の縦の線は、その段の親のアイコンの中心の真下
-// (padLeft + i * indent + icon / 2) を通る。"├" と "│" は行の高さいっぱい、"└" は上半分で、"├" と "└" は
-// 横の線を子のアイコンの絵 (幅 glyph、枠 icon の中央) の gap 手前まで引く。角は直角。
+// lines は buildHelpers の段ごとの記号 ("│"、"├"、"└"、"")。段 i の縦の線は、その段の親のアイコンの中心の真下を通る。
+// 親のエージェント (段 0) のアイコンは幅 icon の輪の中央、補助の行 (段 1 から) のアイコンは幅 glyph の絵で、
+// 左端を親の名前の書き出し (padLeft + i * indent) に揃える。"├" と "│" は行の高さいっぱい、"└" は上半分で、
+// "├" と "└" は横の線を子のアイコンの gap 手前まで引く。角は直角。
 // hasKids のときは、この行のアイコンの下から行の下端まで、孫への縦の線を引く
 export function treeSegments(lines, hasKids, { padLeft, indent, icon, glyph, row, stroke, gap }) {
   const half = stroke / 2;
   const out = [];
   lines.forEach((line, i) => {
     if (!line) return;
-    const x = padLeft + i * indent + icon / 2 - half;
+    const x = padLeft + i * indent + (i === 0 ? icon : glyph) / 2 - half;
     out.push({ left: x, top: 0, width: stroke, height: line === "└" ? row / 2 + half : row });
-    if (line !== "│") out.push({ left: x, top: row / 2 - half, width: padLeft + (i + 1) * indent + (icon - glyph) / 2 - gap - x, height: stroke });
+    if (line !== "│") out.push({ left: x, top: row / 2 - half, width: padLeft + (i + 1) * indent - gap - x, height: stroke });
   });
-  if (hasKids) out.push(stemBelowIcon(padLeft + lines.length * indent, { icon, row, stroke }));
+  if (hasKids) out.push(stemBelowIcon(padLeft + lines.length * indent, { icon: glyph, row, stroke }));
   return out;
 }
 

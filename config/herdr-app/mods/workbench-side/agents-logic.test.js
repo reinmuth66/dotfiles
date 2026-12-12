@@ -487,12 +487,20 @@ test("treeSegments: 縦の線は親のアイコンの中心の真下、├ と �
     { left: 41, top: 11, width: 9, height: 2 },
   ]);
   assert.deepEqual(treeSegments(["", "├"], false, dim).map((s) => s.left), [41, 41]);
-  // 絵が枠より小さいと、横の線は枠の中の絵の手前まで伸びる (枠 16 の中央の 9 の絵の 2 手前 = 34 + 3.5 - 2)
-  assert.deepEqual(treeSegments(["└"], false, { ...dim, glyph: 9, gap: 2 }).at(-1), { left: 17, top: 11, width: 18.5, height: 2 });
+  // 補助の行のアイコン (glyph 9) は左端を親の名前の書き出しに揃えるので、段 1 の縦の線は 34 + 4.5 - 1。
+  // 段 0 は親の輪 (icon 16) の中央のまま。横の線は子のアイコンの左端 (58) の gap 手前まで
+  const small = { ...dim, glyph: 9, gap: 2 };
+  assert.deepEqual(treeSegments(["│", "└"], false, small), [
+    { left: 17, top: 0, width: 2, height: 24 },
+    { left: 37.5, top: 0, width: 2, height: 13 },
+    { left: 37.5, top: 11, width: 18.5, height: 2 },
+  ]);
+  assert.deepEqual(treeSegments(["└"], false, small).at(-1), { left: 17, top: 11, width: 15, height: 2 });
 });
 
 test("treeSegments / stemBelowIcon: 孫を持つ行は、自分のアイコンの下から行の下端まで引く", () => {
-  const dim = { padLeft: 10, indent: 24, icon: 16, row: 24, stroke: 2, gap: 8 };
+  const dim = { padLeft: 10, indent: 24, icon: 16, glyph: 16, row: 24, stroke: 2, gap: 8 };
   assert.deepEqual(treeSegments(["├"], true, dim).at(-1), { left: 41, top: 20, width: 2, height: null });
+  assert.deepEqual(treeSegments(["├"], true, { ...dim, glyph: 9 }).at(-1), { left: 37.5, top: 16.5, width: 2, height: null });
   assert.deepEqual(stemBelowIcon(10, dim), { left: 17, top: 20, width: 2, height: null });
 });

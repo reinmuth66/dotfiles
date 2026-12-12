@@ -39,12 +39,11 @@ const AGENT_TWO_LINE_HEIGHT = 2 * METRICS.row; // 2 段の行 (1 段目 + 題)
 const SUB_ROW_HEIGHT = METRICS.row; // 補助エージェント行
 // 親のエージェントどうしの境目の余白 (Issue #212)。spaces.js の space どうしの余白と同じ値
 const GROUP_GAP = SPACE.md;
-// 補助の行の木の線の寸法 (Issue #211)。段ごとの字下げは名前の始まり (TEXT_INDENT)、アイコンの枠は親と同じ ring。
-// 補助の行のアイコンは親と同じ大きさ (agentIcon) で枠より小さいので、横の線は枠ではなく絵の xs 手前まで引く
+// 補助の行の木の線の寸法 (Issue #211)。段ごとの字下げは名前の始まり (TEXT_INDENT)。親のアイコンは輪 (ring) の中央、
+// 補助の行のアイコンは親と同じ大きさ (agentIcon) で、左端を親の名前の書き出しに揃える。横の線はアイコンの xs 手前まで
 const TREE = { padLeft: METRICS.padLeft, indent: TEXT_INDENT, icon: METRICS.ring, glyph: METRICS.agentIcon, row: SUB_ROW_HEIGHT, stroke: 1.5, gap: SPACE.xs };
-// 補助の行の、アイコンの枠の右端から名前までの余白。枠の中のアイコンの右の空き ((ring - agentIcon) / 2) と合わせて、
-// アイコンの絵から名前までを sm + xs にする
-const SUB_NAME_GAP = SPACE.sm + SPACE.xs - (METRICS.ring - METRICS.agentIcon) / 2;
+// 補助の行のアイコンから名前までの余白
+const SUB_NAME_GAP = SPACE.sm + SPACE.xs;
 // treeSegments / stemBelowIcon の矩形を描く。height が null なら行の下端まで
 const segment = (s, t) => {
   const el = div().absolute().left(s.left).top(s.top).w(s.width).bg(t.input);
@@ -451,8 +450,8 @@ export class AgentList {
       .cursor_pointer()
       .on_click(() => run(listed.has(k.address) ? "pane.focus" : "terminal.peek", { terminal: k.address }))
       .children(treeSegments(lines, hasKids, TREE).map((s) => segment(s, t)))
-      // アイコンが無くても枠は空け、孫への線の位置を揃える
-      .child(h_flex().w(METRICS.ring).flex_none().items_center().justify_center().when(Boolean(pic), (el) => el.child(pic)))
+      // アイコンが無くても枠は空け、孫への線の位置を揃える。左端は親の名前の書き出し
+      .child(h_flex().w(METRICS.agentIcon).flex_none().items_center().when(Boolean(pic), (el) => el.child(pic)))
       .child(
         div()
           .flex_1()
