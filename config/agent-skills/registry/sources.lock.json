@@ -138,16 +138,16 @@
     "pins": {
       "claude-plugins-official": {
         "branch": "main",
-        "hash": "sha256-Mr6NzJC0W4pDCQ6tcG+51D52Xx4HmGKksZkRKe4c6Ig=",
+        "hash": "sha256-MDW+Yv206NcPQ/jO11xsQpj+OQGO+kfI6ojcSKyguFQ=",
         "repository": {
           "owner": "anthropics",
           "repo": "claude-plugins-official",
           "type": "GitHub"
         },
-        "revision": "47b2221ef66c75c7595190e2271160123894f268",
+        "revision": "13c93bde72a6e3b1d001eab1bec73f9177f4fe1c",
         "submodules": false,
         "type": "Git",
-        "url": "https://github.com/anthropics/claude-plugins-official/archive/47b2221ef66c75c7595190e2271160123894f268.tar.gz"
+        "url": "https://github.com/anthropics/claude-plugins-official/archive/13c93bde72a6e3b1d001eab1bec73f9177f4fe1c.tar.gz"
       },
       "effective-html": {
         "branch": "main",
@@ -164,68 +164,68 @@
       },
       "i-have-adhd": {
         "branch": "main",
-        "hash": "sha256-8PoFoheXePJhC+0X72/RE7DnoL+G5mdz/2YthijkAWw=",
+        "hash": "sha256-CflypQ4xAqRdxFW9/PaPawlDcl1r80Se/qdPxitKbB8=",
         "repository": {
           "owner": "ayghri",
           "repo": "i-have-adhd",
           "type": "GitHub"
         },
-        "revision": "cac5dd3efd9edbc241056c5059e0d7cf6da89311",
+        "revision": "658a9d0ff51e087300d864d8fa3569426337f997",
         "submodules": false,
         "type": "Git",
-        "url": "https://github.com/ayghri/i-have-adhd/archive/cac5dd3efd9edbc241056c5059e0d7cf6da89311.tar.gz"
+        "url": "https://github.com/ayghri/i-have-adhd/archive/658a9d0ff51e087300d864d8fa3569426337f997.tar.gz"
       },
       "imozuru": {
         "branch": "main",
-        "hash": "sha256-Bb6jSbA8EJ1UKbxdvlvFo9tnL+H6wE9XSmzjrinse70=",
+        "hash": "sha256-HZUJuvMnwHOrxhSr/x4Q5ceFewaeWi8u51iQbgvjx0g=",
         "repository": {
           "owner": "MaryCache",
           "repo": "imozuru",
           "type": "GitHub"
         },
-        "revision": "d33a9d8b261293b6051ec74f135f6b726d58b1be",
+        "revision": "e9088064ea1ad4bd714d65791c9619a1a856e14b",
         "submodules": false,
         "type": "Git",
-        "url": "https://github.com/MaryCache/imozuru/archive/d33a9d8b261293b6051ec74f135f6b726d58b1be.tar.gz"
+        "url": "https://github.com/MaryCache/imozuru/archive/e9088064ea1ad4bd714d65791c9619a1a856e14b.tar.gz"
       },
       "ui-ux-pro-max": {
         "branch": "main",
-        "hash": "sha256-j5bvgDJQ0KZT2cZ3+HPaxtkPixklIJZ6cknFzJYtcgc=",
+        "hash": "sha256-g9HWBQazNnyUx0KAYHJ1IfZAbwOuyo04UkDwOyrnZIs=",
         "repository": {
           "owner": "nextlevelbuilder",
           "repo": "ui-ux-pro-max-skill",
           "type": "GitHub"
         },
-        "revision": "ad81b313fe9708039bde40a286605540bab736e9",
+        "revision": "8b1c52645dde6310ec1e2635b26ee59cd54a28c1",
         "submodules": false,
         "type": "Git",
-        "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/archive/ad81b313fe9708039bde40a286605540bab736e9.tar.gz"
+        "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/archive/8b1c52645dde6310ec1e2635b26ee59cd54a28c1.tar.gz"
       },
       "vercel-skills": {
         "branch": "main",
-        "hash": "sha256-ZRg36bc5hAELvgh3Mx5tnGDEsTpOJDTKQK4vxmWPKBw=",
+        "hash": "sha256-47CkmTmZz4y48XY4RCTQylELMxalOEHh9jiK1UDfI70=",
         "repository": {
           "owner": "vercel-labs",
           "repo": "skills",
           "type": "GitHub"
         },
-        "revision": "fc1cc73bceaeba2ffa1d1d8f8a0096663f504c6b",
+        "revision": "5a6667828c196eb777dd1dc55189464b6f08a333",
         "submodules": false,
         "type": "Git",
-        "url": "https://github.com/vercel-labs/skills/archive/fc1cc73bceaeba2ffa1d1d8f8a0096663f504c6b.tar.gz"
+        "url": "https://github.com/vercel-labs/skills/archive/5a6667828c196eb777dd1dc55189464b6f08a333.tar.gz"
       },
       "yomiyasu": {
         "branch": "main",
-        "hash": "sha256-fFMFGMrXDIhUTHnzn/wFU3rRw2mFw2diGf2lT9iXxiw=",
+        "hash": "sha256-fwrwAn+KnhgNu9zdkk9v+weHOhGRikzUQErb58NP9Oc=",
         "repository": {
           "owner": "nanaism",
           "repo": "yomiyasu",
           "type": "GitHub"
         },
-        "revision": "3979c750b5e1fe9892bd47bb354f0fb51d534ff2",
+        "revision": "f0b626fd7f7a4d466e0f6c6abb31dcd282c1164b",
         "submodules": false,
         "type": "Git",
-        "url": "https://github.com/nanaism/yomiyasu/archive/3979c750b5e1fe9892bd47bb354f0fb51d534ff2.tar.gz"
+        "url": "https://github.com/nanaism/yomiyasu/archive/f0b626fd7f7a4d466e0f6c6abb31dcd282c1164b.tar.gz"
       }
     },
     "version": 8
