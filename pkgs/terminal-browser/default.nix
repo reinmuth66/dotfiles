@@ -2,11 +2,11 @@
 
 stdenvNoCC.mkDerivation rec {
   pname = "terminal-browser";
-  version = "0.16.7";
+  version = "0.19.0";
 
   src = fetchurl {
     url = "https://terminal-browser.sh/install/dl/stable/v${version}/terminal-browser-darwin-arm64.tar.gz";
-    hash = "sha256-Y9lRkIM689Cm5X+CZDzlvPbb3bFSr6dNbyiK1rqA9Uc=";
+    hash = "sha256-6kibtkqhuQ7b4ysmPo9+zJ2g4P2jjiAKp+/bPENrbjQ=";
   };
 
   # 配布物は Electron と署名済みの補助の実行ファイルを含む。修正しない (strip などで署名を壊さない)
