@@ -232,16 +232,16 @@
     "mole": {
       "flake": false,
       "locked": {
-        "lastModified": 1796464688,
-        "narHash": "sha256-OPfg36qdpInyiFhu73r6furdk24M0hkWIbpuZLKBJdE=",
+        "lastModified": 1797077848,
+        "narHash": "sha256-aTONxbKVSYCUk75lhWvmLhEXvCnCEtbw6ExGZRb5aY4=",
         "owner": "tw93",
         "repo": "mole",
-        "rev": "bea2c13846adee95017f175df1fe44d04ee9a80f",
+        "rev": "93c4541fecc7d2e0f1e4c590498de37b84ad42aa",
         "type": "github"
       },
       "original": {
         "owner": "tw93",
-        "ref": "V1.76.0",
+        "ref": "V1.77.0",
         "repo": "mole",
         "type": "github"
       }
