@@ -85,25 +85,19 @@ git clone git@github.com:reinmuth66/dotfiles.git ~/dotfiles && ~/dotfiles/script
    git clone https://github.com/reinmuth66/dotfiles.git ~/dotfiles
    ```
 
-5. 公式のインストーラーで入った uv を消す (Nix の uv と被るため)。
-
-   ```bash
-   rm ~/.local/bin/uv ~/.local/bin/uvx ~/.config/uv/uv-receipt.json
-   ```
-
-6. git のメールを移す。`~/.gitconfig` の `email` を `~/.config/git/config.local` に `[user]` の `email = ...` として写し、`~/.gitconfig` を退かす。
+5. git のメールを移す。`~/.gitconfig` の `email` を `~/.config/git/config.local` に `[user]` の `email = ...` として写し、`~/.gitconfig` を退かす。
 
    ```bash
    mv ~/.gitconfig ~/.gitconfig.bak
    ```
 
-7. 初回の切り替え。以後は `nh home switch` (`-b bak` が要るときは `nh home switch -b bak`)。
+6. 初回の切り替え。以後は `nh home switch` (`-b bak` が要るときは `nh home switch -b bak`)。
 
    ```bash
    nix run home-manager -- switch --impure --flake ~/dotfiles#ubuntu-server -b bak
    ```
 
-8. `~/.bashrc` の最後に、次の 1 行を足す。
+7. `~/.bashrc` の最後に、次の 1 行を足す。
 
    ```bash
    [ -f "$HOME/dotfiles/config/ubuntu-server/exec-zsh.sh" ] && . "$HOME/dotfiles/config/ubuntu-server/exec-zsh.sh"
@@ -111,15 +105,7 @@ git clone git@github.com:reinmuth66/dotfiles.git ~/dotfiles && ~/dotfiles/script
 
    対話の端末のときだけ zsh に切り替わる (`scp` や `ssh <host> 'cmd'` は bash のまま。zsh の中から起動した bash は切り替えない)。zsh が壊れたときは `NO_ZSH=1` を付けて入る (`ssh -t <host> 'NO_ZSH=1 bash -i'`)。
 
-9. ログインする: `gh auth login`、`claude` を起動してログイン、`agy` を起動してログイン。
-10. 確かめる。
-    - ssh で入ると zsh になる
-    - `ssh <host> 'echo ok'` が通る
-    - 既存の `.venv` で `python -c 'import torch'` が通る
-    - `systemctl --user list-timers` に `nix-gc` がある
-    - herdr.app で `hc machine add <host>` してサーバーの space を開き、zsh、nvim、Claude Code が動く
-    - 記録するだけのもの (動かなくても完了を妨げない): Claude Code の状態が herdr に出るか (出なければ #196)、agy の Auto mode が動くか
-11. 戻し方: `.bashrc` の 1 行を消す → `home-manager uninstall` → Nix の公式の手順でアンインストールする。
+8. 戻し方: `.bashrc` の 1 行を消す → `home-manager uninstall` → Nix の公式の手順でアンインストールする。
 
 ## 日常のワークフロー
 
