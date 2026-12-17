@@ -46,8 +46,9 @@ in
     ];
   };
 
-  # 元の Spotify を世代から参照して GC から守る。
-  xdg.dataFile."spotify-gcroot".source = pkgsSpotify.spotify;
+  # spicetify は元の dmg から作り直すので、dmg を世代から参照して GC から守る
+  # (取得元の web.archive.org が遅く、Spotify は unfree なので cache.nixos.org に無い)。
+  xdg.dataFile."spotify-gcroot".source = pkgsSpotify.spotify.src;
 
   home.activation.blockSpotifyUpdate = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     cache="$HOME/Library/Application Support/Spotify/PersistentCache"
