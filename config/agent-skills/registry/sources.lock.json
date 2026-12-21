@@ -138,16 +138,16 @@
     "pins": {
       "claude-plugins-official": {
         "branch": "main",
-        "hash": "sha256-MDW+Yv206NcPQ/jO11xsQpj+OQGO+kfI6ojcSKyguFQ=",
+        "hash": "sha256-URuxIAZKCaFV7MkCvO2aEQgp2JZGwfwFx2S6+on+L1Y=",
         "repository": {
           "owner": "anthropics",
           "repo": "claude-plugins-official",
           "type": "GitHub"
         },
-        "revision": "13c93bde72a6e3b1d001eab1bec73f9177f4fe1c",
+        "revision": "c9308d8f85c0dd11919e9c9620743e5246980241",
         "submodules": false,
         "type": "Git",
-        "url": "https://github.com/anthropics/claude-plugins-official/archive/13c93bde72a6e3b1d001eab1bec73f9177f4fe1c.tar.gz"
+        "url": "https://github.com/anthropics/claude-plugins-official/archive/c9308d8f85c0dd11919e9c9620743e5246980241.tar.gz"
       },
       "effective-html": {
         "branch": "main",
@@ -190,42 +190,42 @@
       },
       "ui-ux-pro-max": {
         "branch": "main",
-        "hash": "sha256-g9HWBQazNnyUx0KAYHJ1IfZAbwOuyo04UkDwOyrnZIs=",
+        "hash": "sha256-8bSCT4pfYa40T30Al1/8+0tt/VeC5yEfzldzKYrOPEo=",
         "repository": {
           "owner": "nextlevelbuilder",
           "repo": "ui-ux-pro-max-skill",
           "type": "GitHub"
         },
-        "revision": "8b1c52645dde6310ec1e2635b26ee59cd54a28c1",
+        "revision": "52f80ca2a9afda6bd8496ef2dfc51185c6f89034",
         "submodules": false,
         "type": "Git",
-        "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/archive/8b1c52645dde6310ec1e2635b26ee59cd54a28c1.tar.gz"
+        "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/archive/52f80ca2a9afda6bd8496ef2dfc51185c6f89034.tar.gz"
       },
       "vercel-skills": {
         "branch": "main",
-        "hash": "sha256-47CkmTmZz4y48XY4RCTQylELMxalOEHh9jiK1UDfI70=",
+        "hash": "sha256-FE0Quw96DeIviQW8tzHKn8BU1vsLJ8vNJbgcjmjZ/+c=",
         "repository": {
           "owner": "vercel-labs",
           "repo": "skills",
           "type": "GitHub"
         },
-        "revision": "5a6667828c196eb777dd1dc55189464b6f08a333",
+        "revision": "fbf1a44bbc4ba991ba6efdba08580f82dbbb8c75",
         "submodules": false,
         "type": "Git",
-        "url": "https://github.com/vercel-labs/skills/archive/5a6667828c196eb777dd1dc55189464b6f08a333.tar.gz"
+        "url": "https://github.com/vercel-labs/skills/archive/fbf1a44bbc4ba991ba6efdba08580f82dbbb8c75.tar.gz"
       },
       "yomiyasu": {
         "branch": "main",
-        "hash": "sha256-fwrwAn+KnhgNu9zdkk9v+weHOhGRikzUQErb58NP9Oc=",
+        "hash": "sha256-1CZSVUbrvraAUtgPDS9ktlnRURjyV3xz4aVUeyThLzE=",
         "repository": {
           "owner": "nanaism",
           "repo": "yomiyasu",
           "type": "GitHub"
         },
-        "revision": "f0b626fd7f7a4d466e0f6c6abb31dcd282c1164b",
+        "revision": "d0cb703cbca12320bbd800bd7a3ec3fd35a03288",
         "submodules": false,
         "type": "Git",
-        "url": "https://github.com/nanaism/yomiyasu/archive/f0b626fd7f7a4d466e0f6c6abb31dcd282c1164b.tar.gz"
+        "url": "https://github.com/nanaism/yomiyasu/archive/d0cb703cbca12320bbd800bd7a3ec3fd35a03288.tar.gz"
       }
     },
     "version": 8
