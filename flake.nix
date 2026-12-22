@@ -83,6 +83,10 @@
       url = "github:Yujonpradhananga/pdf-cli";
       flake = false;
     };
+    superpowers = {
+      url = "github:obra/superpowers/v7.1.0";
+      flake = false;
+    };
   };
 
   # 出力は flake/ 配下の flake-parts モジュールに分けてある

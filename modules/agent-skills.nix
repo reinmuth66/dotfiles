@@ -51,6 +51,26 @@ let
           ]
           original;
     };
+
+  # 説明文を会話に入れない skill。/<名前> と打てば使える (i-have-adhd と同じ disable-model-invocation)
+  hiddenFromModel = [ "design" ];
+  hideFromModel =
+    name: skill:
+    if !lib.elem name hiddenFromModel then
+      skill
+    else
+      skill
+      // {
+        transform =
+          args:
+          let
+            text = skill.transform args;
+          in
+          if lib.hasPrefix "---\n" text && !lib.hasInfix "disable-model-invocation:" text then
+            "---\ndisable-model-invocation: true\n" + lib.removePrefix "---\n" text
+          else
+            throw "${name} の SKILL.md の frontmatter が想定と違うので、disable-model-invocation を足せない";
+      };
 in
 {
   imports = [ inputs.agent-skills.homeManagerModules.default ];
@@ -59,7 +79,7 @@ in
     enable = true;
     inherit sources;
 
-    skills.explicit = lib.mapAttrs usePythonFromNix (
+    skills.explicit = lib.mapAttrs (name: skill: hideFromModel name (usePythonFromNix name skill)) (
       fromSource "yomiyasu" [ "yomiyasu" ]
       // fromSource "imozuru" [ "imozuru" ]
       // fromSource "i-have-adhd" [ "i-have-adhd" ]

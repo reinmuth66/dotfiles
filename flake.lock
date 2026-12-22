@@ -352,6 +352,7 @@
         "nixpkgs-spotify": "nixpkgs-spotify",
         "pdf-cli": "pdf-cli",
         "spicetify-nix": "spicetify-nix",
+        "superpowers": "superpowers",
         "treefmt-nix": "treefmt-nix_2",
         "yazi-flavors": "yazi-flavors",
         "yazi-plugins": "yazi-plugins",
@@ -377,6 +378,23 @@
       "original": {
         "owner": "Gerg-L",
         "repo": "spicetify-nix",
+        "type": "github"
+      }
+    },
+    "superpowers": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797033615,
+        "narHash": "sha256-uAzQlxQtuWLyT1XQqm/NOSzkT5TXpQgWLH+tUWMiXSM=",
+        "owner": "obra",
+        "repo": "superpowers",
+        "rev": "522986dabe61efd8bee711a6ffe30df679cf6195",
+        "type": "github"
+      },
+      "original": {
+        "owner": "obra",
+        "ref": "v7.1.0",
+        "repo": "superpowers",
         "type": "github"
       }
     },

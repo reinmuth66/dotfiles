@@ -20,6 +20,8 @@
         headroom = pkgs.callPackage ../pkgs/headroom { };
         # Antigravity CLI (macOS / Linux)
         antigravity-cli = pkgs.callPackage ../pkgs/antigravity-cli { };
+        # 会話の始めに指示を入れるフックを外した superpowers の Claude Code プラグイン
+        superpowers = pkgs.callPackage ../pkgs/superpowers { src = inputs.superpowers; };
       }
       // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
         cavaviz = pkgs.callPackage ../pkgs/cavaviz { };

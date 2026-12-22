@@ -18,7 +18,7 @@
 - 相談 (`peer work` 以外) は `config/agents/AGENTS.md` の「エージェントどうしの連携」に従う
 
 ## 実装の進め方
-- この節、共通の設定の「実装の進め方」、「レビュー」の節は、superpowers の skill の指示 (「1% でも当てはまれば使う」を含む) より優先する
+- この節、共通の設定の「実装の進め方」、「レビュー」の節は、superpowers の skill の指示より優先する
 - 変更が小さく (数ファイル以内で、仕様がはっきりしている) 設計の判断が要らないときは、superpowers の brainstorming と writing-plans を使わずに直接実装する
 
 ## レビュー

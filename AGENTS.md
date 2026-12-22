@@ -58,10 +58,11 @@ GitHub Actions のアクションは commit SHA で固定し、タグをコメ�
   - 部品の見た目は `components/bundle.css` にだけ書く。React の部品はその class を付けた HTML を出すだけにする
   - `marp` コマンド (`pkgs/marp/`) をシェルの関数にしない (`timeout` やエージェント越しでは関数を通らず、拡張が効かないまま変換が成功してしまう)
   - 記法や部品を変えたら、`config/marp/README.md`、`config/marp/skill/SKILL.md` (skill `marp-modern`)、`components/<部品>/README.md` を合わせて直す
-  - skill `marp-modern` は記法の一覧だけを、例ではなく形 (`<名前>`、`[省ける部分]`) で書く。スライドの作り方は書かない (Issue #74)
+  - skill `marp-modern` は記法の一覧だけを、例ではなく形 (`<名前>`、`[省ける部分]`) で書く。スライドの作り方は書かない
   - `config/design-system/` を変えたら <https://claude.ai/artifact/LvnvWfqkhouGZxRA2cieud> に publish する。`nix build .#design-system` の `result/project/` をスクラッチパッドにコピーして `root` にする。`index.d.ts` は `contentType: text/plain`。索引 `design-system.json` は直前に読み直して最後に送る
 - `claude.nix`
   - 外部のプラグインは、タグ固定の `flake = false` input にし、`home.file.".claude/skills/<名前>".source` でフォルダごと 1 本のリンクにする (`programs.claude-code.plugins` は 1 ファイルずつリンクするので、hooks が拒まれる)。フックが PATH の `node` や `python3` を呼ぶものは、`pkgs/<名前>/` で絶対パスに書き換える
+  - superpowers は、プラグインの一覧 (`/plugin`) からではなく、この方法で入れる。`pkgs/superpowers/` が、会話の始めに `using-superpowers` を毎回入れるフックと、その skill を外す
   - `settings.json` は activation で jq マージする。Claude Code が書き込むキーは残り、`hooks` だけは Nix の内容で置き換える
   - `CLAUDE.md`、`statusline.sh`、テーマは `mkOutOfStoreSymlink` なので、編集は switch なしで反映される
 - peer (`config/claude/peer/`): agy への委任 (`peer work`) と相談 (`peer ask`)

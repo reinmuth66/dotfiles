@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
@@ -133,5 +134,8 @@ in
     ".claude/peer".source = config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/peer";
     # Claude Code はこのフォルダを見張るので、テーマの編集は開いているセッションにも効く
     ".claude/themes".source = config.lib.file.mkOutOfStoreSymlink "${claudeDotfilesDir}/themes";
+    # 外部のプラグインは ~/.claude/skills/<名前> に置くと個人のプラグインとして読まれ、skill 名の superpowers: も残る
+    ".claude/skills/superpowers".source =
+      inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.superpowers;
   };
 }
