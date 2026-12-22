@@ -19,7 +19,7 @@ export function resolvePath(...segments) {
   return `/${parts.join("/")}`;
 }
 
-export const DEFAULT_MODEL = "gemini-4-hydrogen-medium";
+export const DEFAULT_MODEL = "gemini-helium-medium";
 
 const DIGEST_LIMIT = 8000;
 

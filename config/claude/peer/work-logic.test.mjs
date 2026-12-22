@@ -58,10 +58,10 @@ test("resolvePath: POSIX の path.resolve と同じ", () => {
 test("parseWorktrees: porcelain の worktree の行", () => {
   assert.deepEqual(parseWorktrees("worktree /r\nHEAD abc\nbranch refs/heads/main\n\nworktree /r-wt/feat\nHEAD def\n"), ["/r", "/r-wt/feat"]);
 });
-test("modelFrom: 指示の行を取り、なければ hydrogen の medium、不正なら error", () => {
+test("modelFrom: 指示の行を取り、なければ helium の medium、不正なら error", () => {
   assert.deepEqual(modelFrom("作業ディレクトリ: /r\nモデル: gemini-3.8-flash-high \n"), { model: "gemini-3.8-flash-high" });
-  assert.deepEqual(modelFrom("作業ディレクトリ: /r"), { model: "gemini-4-hydrogen-medium" });
-  assert.equal(DEFAULT_MODEL, "gemini-4-hydrogen-medium");
+  assert.deepEqual(modelFrom("作業ディレクトリ: /r"), { model: "gemini-helium-medium" });
+  assert.equal(DEFAULT_MODEL, "gemini-helium-medium");
   assert.ok("error" in modelFrom("モデル: x; rm -rf /"));
   assert.ok("error" in modelFrom("モデル: Gemini 4"));
 });
