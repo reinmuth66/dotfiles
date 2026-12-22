@@ -69,7 +69,7 @@ nixpkgs に存在しない npm パッケージを `importNpmLock` で nix-darwin
 
    `<bin>` が `<tool>` と違う場合も、wrapper の名前と `.bin/` の呼び先は `<bin>` にする。`<tool>` のままにすると、ビルドは通っても、実行時に `No such file or directory` で失敗する。
 
-4. **modules/home.nix の imports に `./<tool>.nix` を足す。**
+4. **imports に `./<tool>.nix` を足す。** Mac とサーバーの両方で使うなら `modules/home-common.nix` (実例の czg はここ)、Mac だけなら `modules/home.nix`。
 
 5. **flake から見えるようにする。** flake は git が追跡しているファイルしか読まない。新規ファイルは intent-to-add にする。
 
@@ -78,7 +78,7 @@ nixpkgs に存在しない npm パッケージを `importNpmLock` で nix-darwin
    ```
 
 6. **ビルドして、コマンドを実際に実行する。** ビルドが通るだけでは、次の 2 つの失敗を見逃す。
-   - モジュールを `home.nix` の imports に足し忘れても、ビルドは通る。
+   - モジュールを imports に足し忘れても、ビルドは通る。
    - wrapper が呼ぶ bin 名を間違えても、ビルドは通る。wrapper はシェルスクリプトなので、中身は実行するまで検証されない。
 
    そこで、まずシステム全体をビルドし、次にユーザーの環境に入る `home.path` を作って、コマンドを実行する。

@@ -63,7 +63,7 @@ upstream の形と、何に追従させたいかで決まる。上から順に�
    nix store prefetch-file --hash-type sha256 --json "<成果物の URL>" | jq -r .hash
    ```
 
-2. `flake/packages.nix` の `packages` に `<tool> = pkgs.callPackage ../pkgs/<tool> { };` を足す。`modules/<tool>.nix` で `inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.<tool>` を `home.packages` に追加し、`modules/home.nix` の `imports` に加える。
+2. `flake/packages.nix` の `packages` に `<tool> = pkgs.callPackage ../pkgs/<tool> { };` を足す。`modules/<tool>.nix` で `inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.<tool>` を `home.packages` に追加し、`modules/home.nix` (Mac だけ) か `modules/home-common.nix` (両方) の `imports` に加える。
 3. `assets/update-release-binary.yaml` を `.github/workflows/update-<tool>.yaml` にコピーし、プレースホルダ (`<tool>`、`<owner>/<repo>`、アセット名) を埋める。
 4. タグの接頭辞に注意する。雛形は、タグの `v` (例: `v1.2.3`) を外して `version` に入れ、URL で付け直している。upstream のタグが `v` で始まらない場合は、`sed 's/^v//'` と URL の `v${VERSION}` を調整する。
 5. 雛形のワークフローは、`version = "..."` と `hash = "..."` の全一致を `sed` で書き換える。`pkgs/<tool>/default.nix` では、`version` と `hash` を 1 回ずつだけ代入し、コメントの中にも、その形の文字列を書かない。
@@ -79,13 +79,13 @@ upstream の形と、何に追従させたいかで決まる。上から順に�
    };
    ```
 
-2. `outputs` の `home-manager.extraSpecialArgs` の `inherit (inputs) ...` に `<name>` を足す。
-3. `modules/<tool>.nix` を作り、`home.nix` の `imports` に追加する。
+2. input は `flake/hosts.nix` の `extraSpecialArgs` で `inputs` としてモジュールに渡るので、`flake/` 側に足すものは無い。
+3. `modules/<tool>.nix` を作り、`modules/home.nix` (Mac だけ) か `modules/home-common.nix` (両方) の `imports` に追加する。
 
    ```nix
-   { <name>, pkgs, ... }:
+   { inputs, pkgs, ... }:
    {
-     home.packages = [ <name>.packages.${pkgs.stdenv.hostPlatform.system}.<name> ];
+     home.packages = [ inputs.<name>.packages.${pkgs.stdenv.hostPlatform.system}.<name> ];
    }
    ```
 
