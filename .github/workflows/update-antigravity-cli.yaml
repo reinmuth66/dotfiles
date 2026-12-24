@@ -54,13 +54,13 @@ jobs:
 
           DARWIN_URL=$(jq -r '.platforms["darwin-arm"].url' <<< "$MANIFEST")
           DARWIN_SHA512=$(jq -r '.platforms["darwin-arm"].sha512' <<< "$MANIFEST")
-          LINUX_URL=$(jq -r '.platforms["linux-x64-musl"].url' <<< "$MANIFEST")
-          LINUX_SHA512=$(jq -r '.platforms["linux-x64-musl"].sha512' <<< "$MANIFEST")
+          LINUX_URL=$(jq -r '.platforms["linux-x64"].url' <<< "$MANIFEST")
+          LINUX_SHA512=$(jq -r '.platforms["linux-x64"].sha512' <<< "$MANIFEST")
 
           DARWIN_BUILD_ID=$(extract_build_id "$DARWIN_URL")
           LINUX_BUILD_ID=$(extract_build_id "$LINUX_URL")
           if [ "$DARWIN_BUILD_ID" != "$LINUX_BUILD_ID" ]; then
-            echo "::error::darwin-arm (${DARWIN_BUILD_ID}) と linux-x64-musl (${LINUX_BUILD_ID}) で buildId が異なる"
+            echo "::error::darwin-arm (${DARWIN_BUILD_ID}) と linux-x64 (${LINUX_BUILD_ID}) で buildId が異なる"
             exit 1
           fi
           BUILD_ID="$DARWIN_BUILD_ID"
