@@ -1,18 +1,18 @@
 { stdenvNoCC, fetchurl }:
 
 let
-  version = "1.6.4";
-  buildId = "6452961958821888";
+  version = "1.6.5";
+  buildId = "6498778992214016";
 
   sources = {
     aarch64-darwin = {
       url = "https://storage.googleapis.com/antigravity-public/antigravity-cli/${version}-${buildId}/darwin-arm/cli_mac_arm64.tar.gz";
-      hash = "sha512-G2qT4zm7FdBBHh5ByHm9rVVEd72eyFLf3ZCqsfunooGFvmBFTimxsdvEBAqO15NCvkPDBGkduPclJUtpkG9m/A==";
+      hash = "sha512-wF0XZaBuMwZPOiv/6zOXJ6+wzXqnYRPS6Se0X+D7/Jah2xCgB9BC2iPmzuOdbXOGh5N/bWG44JsuJ/uV0Z1HjQ==";
     };
     # glibc に動的リンクされた実行ファイル (配布元は musl 版をやめた)。Ubuntu ではそのまま動く
     x86_64-linux = {
       url = "https://storage.googleapis.com/antigravity-public/antigravity-cli/${version}-${buildId}/linux-x64/cli_linux_x64.tar.gz";
-      hash = "sha512-aWTK5tlqdsWzxfUmumBl7qjc+atlgnNEwF8s/yHo0YgxeoHYRrdzlX4VSIHEi1yOMl0le+p7dBsKD5l6TjyJZA==";
+      hash = "sha512-K5RWxG3SvnoYzy4rr4DWB3KgW2nT7WUwNRzGmBRxwCfcuT5vduqF2V6pDb9mMQFT9TDeEgeKKT8fiamh4e9AFQ==";
     };
   };
 
