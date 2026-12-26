@@ -521,16 +521,16 @@
     "zettelist": {
       "flake": false,
       "locked": {
-        "lastModified": 1798264276,
-        "narHash": "sha256-PLDzQXM1qF9bkuqBFVW0TQx8u+RfQZf2hvMbzm71wUU=",
+        "lastModified": 1798271883,
+        "narHash": "sha256-PPEmQEnJOzFR0vjvL0/Sir5srrZVoE8a/pSTAjMrdhA=",
         "owner": "reinmuth66",
         "repo": "zettelist",
-        "rev": "7e10f084ec969129058214d08f9ff177320202ee",
+        "rev": "985cae92756b1ad8f526170e118720cbdef8fb1a",
         "type": "github"
       },
       "original": {
         "owner": "reinmuth66",
-        "ref": "v0.3.0",
+        "ref": "v0.4.0",
         "repo": "zettelist",
         "type": "github"
       }
