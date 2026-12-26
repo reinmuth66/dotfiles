@@ -273,6 +273,60 @@ test("waitChild: deadlineMs が null なら blocked が続いても timeout を�
   assert.ok(io.now() > 10_000);
 });
 
+// agy は依頼を受け取る前に working から idle になり、herdr がそれを turn 1 と数える (2026-12-26 に実機で起きた)
+async function waitAfterStartupTurn(getResult) {
+  const resultFile = "/r/result.json";
+  const pendingFile = "/r/pending";
+  let waits = 0;
+  const { io, files } = makeMockIo({
+    startMs: 0,
+    files: { [pendingFile]: "" },
+    onRun(argv, { files }) {
+      if (argv[0] === "hc" && argv[1] === "wait") {
+        waits++;
+        if (waits === 1) {
+          return { status: 0, stdout: JSON.stringify({ ended: true, reason: "status", status: "idle", turn: 1 }), stderr: "", error: null };
+        }
+        assert.equal(files.has(pendingFile), true);
+        files.set(resultFile, JSON.stringify({ status: "ok", text: "DONE" }));
+        return { status: 0, stdout: JSON.stringify({ ended: true, reason: "status", status: "done", turn: 2 }), stderr: "", error: null };
+      }
+      if (argv[0] === "hc" && argv[1] === "get") return getResult;
+      throw new Error(`unexpected: ${argv.join(" ")}`);
+    },
+  });
+  const res = await waitChild(io, { terminal: "t5", childName: "agy-x", resultFile, pendingFile, initialTurn: 0, deadlineMs: null });
+  return { res, waits, files, pendingFile };
+}
+
+const getOk = (info) => ({ status: 0, stdout: JSON.stringify(info), stderr: "", error: null });
+
+test("waitChild: 起動の途中の turn の終わりで結果が無くても、子が動いていれば待ち直す", async () => {
+  for (const info of [
+    { turn: 1, status: { state: "working" } },
+    { turn: 1, status: { state: "blocked" } },
+    { turn: 2, status: { state: "done" } },
+  ]) {
+    const { res, waits } = await waitAfterStartupTurn(getOk(info));
+    assert.equal(res.status, "ok");
+    assert.equal(res.text, "DONE");
+    assert.equal(waits, 2);
+  }
+});
+
+test("waitChild: 結果が無く、子が止まったままか状態を読めなければ error を返す", async () => {
+  for (const got of [
+    getOk({ turn: 1, status: { state: "idle" } }),
+    { status: 1, stdout: "", stderr: "no such terminal", error: null },
+  ]) {
+    const { res, waits, files, pendingFile } = await waitAfterStartupTurn(got);
+    assert.equal(res.status, "error");
+    assert.match(res.reason, /10 秒以内に書かれなかった/);
+    assert.equal(waits, 1);
+    assert.equal(files.has(pendingFile), false);
+  }
+});
+
 test("peer ask: 子が blocked のまま 10 秒たったら pending を消して timeout と childStatus: blocked を返す", async () => {
   const pendingPath = "/Users/u/.config/herdr-app/data/peer/agy-abc123/pending";
   const { io, files } = makeMockIo({

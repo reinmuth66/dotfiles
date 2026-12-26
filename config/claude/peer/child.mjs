@@ -99,6 +99,14 @@ async function waitForResultFile(io, resultFile, maxWaitMs) {
   }
 }
 
+// 子が今動いているか (承認待ちを含む)、seenTurn より後の turn に進んでいれば true
+function stillRunning(io, terminal, seenTurn) {
+  const res = io.run(["hc", "get", terminal, "--json"]);
+  const info = res.status === 0 ? parseHcJson(res.stdout) : null;
+  const state = info?.status?.state;
+  return state === "working" || state === "blocked" || (typeof info?.turn === "number" && info.turn > seenTurn);
+}
+
 /**
  * 新しい子端末を起動する。state のフォルダを用意し、`hc run` する。
  * herdr のラベルを付けないので、子は pane を持たず、親のタブに属するサブエージェントになる (エージェントの一覧から peek で見る)。
@@ -309,6 +317,9 @@ export async function waitChild(io, { terminal, childName, resultFile, pendingFi
           childStatus: verdict.childStatus,
         });
       }
+      // agy は依頼を受け取る前に working から idle になり、herdr がそれも turn に数える。
+      // 子がまだ動いているなら、その turn は依頼の終わりではないので待ち直す
+      if (stillRunning(io, terminal, waitJson.turn)) continue;
       io.removeFile(pendingFile);
       return makePeerOutput({
         status: "error",

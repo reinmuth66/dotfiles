@@ -14,7 +14,7 @@
 - `status: outside`、`status: bad-model`、`status: bad-role` は委任の文の誤りなので、行を直して `peer work` で頼み直す
 - モデルは、基本は Gemini を使う。設計の判断が要るタスクの実装役は `モデル: gemini-4-neon-medium`、それ以外は `モデル` の行を省く (`gemini-helium-medium` になる)。確認役は上の行のとおり
 - `status: quota` のときは、そのセッションの残りの実装役と確認役を、agy の Claude に切り替えて頼み直す。通常のタスクは `モデル: claude-sonnet-5-5-medium`、設計の判断が要るタスクは `モデル: claude-opus-5-5-medium`
-- 直しが 4 回目以上になったとき、BLOCKED のとき、`status: no-herdr` を含め META の `status:` が ok でないとき (outside、bad-model、bad-role を除く)、DIGEST に `Status:` の行が無いとき、agy の Claude でも `status: quota` のときは、Claude の実装役 (`subagent_type: "general-purpose"`、`model: "sonnet"`。effort は渡さず、普段の superpowers の実装役と同じく settings の `modelSettings` の値に任せる) に戻す。確認役は、agy が使えなければ superpowers の reviewer に戻す。実装を任せるのに Agent を使うのは、この行の条件に当たったときだけにする
+- 直しが 4 回目以上になったとき、BLOCKED のとき、`status: no-herdr` を含め META の `status:` が ok でないとき (outside、bad-model、bad-role を除く)、DIGEST に `Status:` の行が無いとき、agy の Claude でも `status: quota` のときは、Claude の実装役 (`subagent_type: "general-purpose"`、`model: "sonnet"`。effort は渡さず、普段の superpowers の実装役と同じく settings の `modelSettings` の値に任せる) に戻す。確認役は、agy が使えなければ superpowers の reviewer に戻す。戻す前に、META の `terminal:` が `-` でなければ `hc get <terminal> --json` で子の状態を見る。`working` か `blocked` なら作業が続いているので、別の実装役を起動せず、`[peer]` の知らせで `Status:` の行が届くのを待つ (同じファイルを 2 人が触るのを防ぐ)。実装を任せるのに Agent を使うのは、この行の条件に当たったときだけにする
 - 相談 (`peer work` 以外) は `config/agents/AGENTS.md` の「エージェントどうしの連携」に従う
 
 ## 実装の進め方

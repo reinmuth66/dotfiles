@@ -70,6 +70,7 @@ GitHub Actions のアクションは commit SHA で固定し、タグをコメ�
   - Linux で bwrap を使わないのは、Ubuntu 24.04 の AppArmor の制限でユーザー名前空間を作れないから。landrun (Landlock) は権限が要らない。Landlock は無いパスを許せないので、確認役の報告ファイルが一時フォルダの外にあれば起動前に空で作る
   - agy は hook の答えが無いと deny するので、`guard.mjs` は何も無いとき `{ decision: "allow" }` を返す
   - agy は長いコマンドを背景に回して turn を終え、終わると自分で再開するので、`peer work` は transcript に終わっていない背景のタスクがある間は子を閉じずに次の turn を待つ (実装役は digest に Status: の行が無いときだけ)
+  - agy は依頼を受け取る前に一度 idle になり、herdr がそれも turn に数える。`waitChild` は turn が終わっても結果が無ければ `hc get` で子の状態を見て、動いていれば待ち直す
   - 利用者が開く agy と `peer ask` の子は、Auto mode の terminal sandbox を必ず使う (切れない)。`modules/agy.nix` の `permissions.allow` の `read_file(...)` で `/nix` などを読ませる。nix daemon の socket は許せないので、`nix shell` などは一度失敗してから sandbox の外で走り直す
 - `herdr-app.nix` (`config/herdr-app/`)
   - mod は自分のフォルダの外を `import` できない。共通の部品は `shared/` の正本を使う mod へ `cp` で写す (`shared/shared.test.js` が一致を確かめる)
