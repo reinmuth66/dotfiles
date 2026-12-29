@@ -27,8 +27,6 @@
   home.packages = with pkgs; [
     # エージェントのブラウザーの操作。/Applications の Google Chrome (darwin.nix の cask) を headless で起動する
     agent-browser
-    colima
-    docker
     sketchybar-app-font
     switchaudio-osx
   ];
