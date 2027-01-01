@@ -18,7 +18,7 @@ nix-darwin + home-manager で macOS (aarch64) の環境を管理する dotfiles 
 
 node はインストールしていない (入れない)。試験は `nix shell nixpkgs#nodejs -c node --test <ファイル>` で走らせる。
 
-ファイルを編集したら `nix fmt` で整形する (treefmt が `.nix`、`.lua`、シェルスクリプトを整形する)。`nix flake check` が、整形・statix・deadnix・gitleaks を確認する。CI (`check.yaml`) は、それに加えてシステム全体のビルドを確認する。
+ファイルを編集したら `nix fmt` で整形する (treefmt が `.nix`、`.lua`、シェルスクリプトを整形する)。`nix flake check` が、整形・statix・deadnix・gitleaks を確認する。CI (`check.yaml`) は、それに加えてシステム全体のビルドを確認する。ただし Mac のビルドからは Spotify を外している (dmg の取得元の web.archive.org が 429 を返すと、全部の PR が落ちるため)。`modules/spicetify.nix` を変えたら、手元でビルドして確かめる。
 
 同じ検査は commit 前にも走る。フックは dev shell に入ると `.git/hooks` に入る (direnv を許可してあれば自動、そうでなければ `nix develop`)。
 
