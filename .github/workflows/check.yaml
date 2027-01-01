@@ -33,8 +33,21 @@ jobs:
       - uses: ./.github/actions/setup-nix
         with:
           cache-key: build
-      - name: Build the darwin system
-        run: nix build --impure --no-link --print-build-logs '.#darwinConfigurations.mac.system'
+      # Spotify is left out of this build only: its dmg comes from web.archive.org, which answers HTTP 429 at times
+      # and fails every PR. update-spotify.yaml builds Spotify when its version changes.
+      - name: Build the darwin system without Spotify
+        run: |
+          nix build --impure --no-link --print-build-logs --expr '
+            ((builtins.getFlake (toString ./.)).darwinConfigurations.mac.extendModules {
+              modules = [
+                ({ lib, ... }: {
+                  home-manager.users.${builtins.getEnv "USER"} = {
+                    programs.spicetify.enable = lib.mkForce false;
+                    xdg.dataFile."spotify-gcroot".enable = lib.mkForce false;
+                  };
+                })
+              ];
+            }).system'
   build-linux:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
